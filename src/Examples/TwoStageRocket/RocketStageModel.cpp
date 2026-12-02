@@ -9,6 +9,7 @@
 #include <Aetherion/Examples/TwoStageRocket/RocketStageModel.h>
 
 #include <algorithm>
+#include <limits>
 #include <stdexcept>
 #include <unordered_map>
 
@@ -29,10 +30,10 @@ namespace Aetherion::Examples::TwoStageRocket {
     RocketPropulsionResult RocketStageModel::propulsion(double t_sim) const
     {
         const bool s1Firing = !m_fuel.staged &&
-                              (m_fuel.stg1FuelUsed_kg < kStg1MaxFuel_kg);
+                              (m_fuel.stg1FuelUsed_kg < kStg1MaxFuel_kg - kFuelTol_kg);
         const bool s2Firing = m_fuel.staged &&
-                              (m_fuel.stg2FuelUsed_kg < kStg2MaxFuel_kg) &&
-                              (t_sim >= stg2IgnitionTime_s);
+                              (m_fuel.stg2FuelUsed_kg < kStg2MaxFuel_kg - kFuelTol_kg) &&
+                              (t_sim >= stg2IgnitionTime_s - kEventTol_s);
 
         std::unordered_map<std::string, double> vars;
         vars["stg1firing"] = s1Firing ? 1.0 : 0.0;
@@ -55,10 +56,42 @@ namespace Aetherion::Examples::TwoStageRocket {
 
     RigidBody::InertialParameters RocketStageModel::inertialParameters() const
     {
+        return inertialParameters(m_fuel);
+    }
+
+    RocketFuelState RocketStageModel::midStepFuel(double dt_s, double mdot_kgs) const noexcept
+    {
+        RocketFuelState mid = m_fuel;
+        if (m_fuel.staged)
+            mid.stg2FuelUsed_kg = std::min(mid.stg2FuelUsed_kg + 0.5 * mdot_kgs * dt_s, kStg2MaxFuel_kg);
+        else
+            mid.stg1FuelUsed_kg = std::min(mid.stg1FuelUsed_kg + 0.5 * mdot_kgs * dt_s, kStg1MaxFuel_kg);
+        return mid;
+    }
+
+    double RocketStageModel::timeToNextEvent(double t_sim) const
+    {
+        constexpr double kNever = std::numeric_limits<double>::infinity();
+        const double mdot = propulsion(t_sim).mdot_kgs;
+
+        if (!m_fuel.staged) {
+            if (mdot <= 0.0) return kNever;
+            return std::max(0.0, (kStg1MaxFuel_kg - m_fuel.stg1FuelUsed_kg) / mdot);
+        }
+
+        // Staged: either coasting until the ignition gate opens, or burning S2.
+        if (t_sim < stg2IgnitionTime_s - kEventTol_s)
+            return stg2IgnitionTime_s - t_sim;
+        if (mdot <= 0.0) return kNever;
+        return std::max(0.0, (kStg2MaxFuel_kg - m_fuel.stg2FuelUsed_kg) / mdot);
+    }
+
+    RigidBody::InertialParameters RocketStageModel::inertialParameters(const RocketFuelState& fuel) const
+    {
         std::unordered_map<std::string, double> vars;
-        vars["stagedFlag"] = m_fuel.staged ? 1.0 : 0.0;
-        vars["stg1fuelUsed"] = m_fuel.stg1FuelUsed_kg;
-        vars["stg2fuelUsed"] = m_fuel.stg2FuelUsed_kg;
+        vars["stagedFlag"] = fuel.staged ? 1.0 : 0.0;
+        vars["stg1fuelUsed"] = fuel.stg1FuelUsed_kg;
+        vars["stg2fuelUsed"] = fuel.stg2FuelUsed_kg;
 
         const auto result = m_inertiaDml->evaluateRaw<double>(std::move(vars));
 
@@ -92,12 +125,14 @@ namespace Aetherion::Examples::TwoStageRocket {
             m_fuel.stg2FuelUsed_kg = std::min(
                 m_fuel.stg2FuelUsed_kg + mdot_kgs * dt_s,
                 kStg2MaxFuel_kg);
+            if (m_fuel.stg2FuelUsed_kg >= kStg2MaxFuel_kg - kFuelTol_kg)
+                m_fuel.stg2FuelUsed_kg = kStg2MaxFuel_kg;
             return false;
         }
 
         m_fuel.stg1FuelUsed_kg += mdot_kgs * dt_s;
 
-        if (m_fuel.stg1FuelUsed_kg >= kStg1MaxFuel_kg) {
+        if (m_fuel.stg1FuelUsed_kg >= kStg1MaxFuel_kg - kFuelTol_kg) {
             m_fuel.stg1FuelUsed_kg = kStg1MaxFuel_kg;
             m_fuel.staged = true;
             m_fuel.stg2FuelUsed_kg = 0.0;

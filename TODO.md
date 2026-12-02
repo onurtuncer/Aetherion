@@ -112,34 +112,59 @@ moves the staging event and invalidates the comparison.
       the plot scripts' alignment for the peak-error sentences. Use it for the
       next re-verification instead of reading figures.
 
-Measured against sim 06 at dt = 1 ms:
+Measured against sim 06 at dt = 1 ms, current `main` with the step-splitting fix
+(2026-12-02; the 2026-10-12 figures, 2.04 km altitude and 15.8 km down-range,
+predate the spatial-inertia fix `3600b66` of 2026-10-15):
 
 | Quantity | Peak err | at t | Final err | NASA spread |
 |---|---|---|---|---|
-| Altitude MSL | 2.04 km | 200.0 | 2.04 km | 17.0 km |
-| Down-range | 15.8 km | 200.0 | 15.8 km | 7.36 km |
-| Pitch angle | 3.20° | 158.4 | 0.46° | 10.1° |
-| Body pitch rate | 2.24°/s | 25.8 | 0.19°/s | 0.237°/s |
-| Vehicle speed | 586 m/s | 193.0 | 11.5 m/s | 45.1 m/s |
+| Altitude MSL | 13.21 km | 200.0 | 13.21 km | 17.0 km |
+| Down-range | 10.68 km | 194.8 | 9.96 km | 7.36 km |
+| Pitch angle | 6.80° | 200.0 | 6.80° | 10.1° |
+| Body pitch rate | 0.370°/s | 35.9 | 0.246°/s | 0.237°/s |
+| Vehicle speed | 562 m/s | 193.0 | 17.6 m/s | 45.1 m/s |
 
 Two things to know when reading these. Sims 04 and 05 are effectively the same
 implementation (6.6 m apart over 200 s); sim 06 is the only independent second
-reference, so the "spread" is really a two-way disagreement. And **down-range is
-outside the reference envelope** (15.8 km vs 7.36 km) — an open discrepancy,
-most likely the coast pitch rate (0.197 °/s here vs 0.163 °/s in the reference)
-rather than the integrator. It is reported as open in the paper, not absorbed.
+reference, so the "spread" is really a two-way disagreement, and Aetherion ends
+between the two (247.7 km against 251.4 and 234.5 km; 18.95° against 22.26° and
+12.16°). Down-range is still outside the sim-06 envelope (10.7 km vs 7.36 km),
+and against sims 04/05 it is 17.3 km. The remaining difference is the S2-burn
+rotational treatment (the NASA runs let the pitch rate grow as the stage
+empties, Aetherion holds omega), documented under *Known Modelling Differences*
+in `doc/examples.rst`, not the integrator.
 
-**The scenario is not step-converged, and it is not the integrator's fault.**
-Re-running at dt = 10 ms moves the final altitude by 593 m and the peak altitude
-error from 2.04 km to 1.45 km — a 29 % change for a 10x step change, i.e. first
-order, not fifth. `RocketStageModel::advance` depletes fuel with explicit Euler
-(`fuelUsed += mdot*dt`) and detects burnout only at step boundaries with no
-interpolation to the crossing. Both are O(dt) and both act exactly at the events
-that dominate the error table. Fixing it means event location on the
-fuel-exhaustion crossing plus a mass quadrature of matching order. Until then,
-quote Scenario 17 numbers *with* their step size — they are not comparable
-across dt.
+**Step-convergence: fixed (2026-12-02).** The scenario was not step-converged and
+it was not the integrator's fault: `RocketStageModel::advance` depleted fuel
+with explicit Euler and detected burnout only at step boundaries, so the last
+step of each burn carried full thrust past the end of the propellant, S2 lit at
+the next boundary after its gate, and the inertia was held at its start-of-step
+value. `TwoStageRocketSimulator::step` now splits the step at S1 burnout, S2
+ignition and S2 burnout (`RocketStageModel::timeToNextEvent`, exact because
+mdot is constant between events), and evaluates the inertia DML at the mid-step
+fuel state (`midStepFuel`, midpoint rule). Event arithmetic is pinned by
+`tests/Examples/test_RocketStageEvents.cpp`.
 
+Peak altitude difference from the dt = 1 ms run (200 s, GCC Release, Linux):
+
+| dt | before | after |
+|---|---|---|
+| 10 ms | 259 m | 9.0 mm |
+| 5 ms | 110 m | 2.4 mm |
+| 2 ms | 26.5 m | 0.23 mm |
+
+The 1 ms answer itself moved by only 20.6 m (final altitude 247 711.7 -> 247 691.0 m),
+so the comparison against NASA is unchanged by this fix: 13.2 km altitude and
+10.7 km down-range peak error against sim 06 (spread 17.0 km and 7.36 km),
+about 3.7 km altitude against sims 04/05. The residual disagreement is model,
+not step size, and is probably the 0.17.4/0.18.0 inertia and gravity-wrench
+changes; the 2026-10-12 table above predates them. Scenario 17 numbers no
+longer need their step size quoted, but every table in `doc/examples.rst`,
+`README.md` and the papers is stale until regenerated.
+
+Not done: the S2 ignition time in `TwoStageRocket.cpp` is still derived from
+`--endTime` with `kPostBurnCoast_s = 7.0`, and its comment describes a ~21 s
+coast; one of the two is out of date.
 
 ### 2. Regenerate the pre-fix figures — DONE
 
