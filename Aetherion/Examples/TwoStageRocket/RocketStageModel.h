@@ -130,6 +130,27 @@ namespace Aetherion::Examples::TwoStageRocket {
         ///         [m, +FWD] is the centre of mass forward of the MRC (body origin).
         [[nodiscard]] RigidBody::InertialParameters inertialParameters() const;
 
+        /// @brief Inertia DML evaluated at an arbitrary fuel state (not the current one).
+        [[nodiscard]] RigidBody::InertialParameters inertialParameters(const RocketFuelState& fuel) const;
+
+        /// @brief Fuel state half-way through a burning step of length @p dt_s.
+        ///
+        /// Evaluating the inertia here instead of at the start of the step turns the
+        /// zero-order hold into a midpoint rule: the error in mass, inertia and CG
+        /// offset over a step falls from O(dt) to O(dt^2).
+        [[nodiscard]] RocketFuelState midStepFuel(double dt_s, double mdot_kgs) const noexcept;
+
+        // ── Event location ────────────────────────────────────────────────────────
+
+        /// @brief Time from @p t_sim to the next discontinuity of thrust or mdot [s].
+        ///
+        /// The events are S1 propellant exhaustion, S2 ignition and S2 propellant
+        /// exhaustion, each located exactly because the burn rate is constant between
+        /// events. Returns +infinity when none is pending. The simulator splits a step
+        /// at this time, so thrust and mdot are constant over every integrated
+        /// sub-step and burnout is not detected one step late.
+        [[nodiscard]] double timeToNextEvent(double t_sim) const;
+
         // ── State advance ─────────────────────────────────────────────────────────
 
         /// @brief Advance the cumulative fuel state by one step.
@@ -139,6 +160,12 @@ namespace Aetherion::Examples::TwoStageRocket {
         /// @return @c true if a staging event occurred during this advance (S1 exhausted).
         ///         The caller must apply the @c kStg1DryMass_kg mass drop to the ODE state.
         bool advance(double dt_s, double mdot_kgs);
+
+        /// Propellant within this of a stage's capacity counts as exhausted [kg]. It
+        /// absorbs the rounding in (capacity - used) / mdot * mdot.
+        static constexpr double kFuelTol_kg = 1.0e-6;
+        /// Events closer than this are treated as already happening [s].
+        static constexpr double kEventTol_s = 1.0e-9;
 
         // ── Accessors ─────────────────────────────────────────────────────────────
 

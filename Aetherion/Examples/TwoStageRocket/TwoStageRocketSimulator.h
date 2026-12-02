@@ -29,9 +29,11 @@
 //
 // Per-step loop (ZOH)
 // ───────────────────
+//   0. split the step at S1 burnout / S2 ignition / S2 burnout (located exactly)
 //   1. query RocketStageModel.propulsion()        → update thrust_N, mdot_kgs in VF
-//   2. query RocketStageModel.inertialParameters() → rebuild M / M_inv (and DXCG) in VF
-//   3. integrate one step with SixDoFStepper
+//   2. query RocketStageModel.inertialParameters() at the mid-step fuel state
+//                                                  → rebuild M / M_inv (and DXCG) in VF
+//   3. integrate one sub-step with SixDoFStepper
 //   4. advance RocketStageModel fuel state
 //   5. on staging event: subtract kStg1DryMass_kg from m_state.m, rebuild M
 //
@@ -63,6 +65,7 @@
 #include <Aetherion/Environment/WGS84.h>
 #include <Aetherion/ODE/RKMK/Concepts.h>
 
+#include <algorithm>
 #include <memory>
 
 namespace Aetherion::Examples::TwoStageRocket {
@@ -143,25 +146,25 @@ namespace Aetherion::Examples::TwoStageRocket {
         /// advances the fuel tracker, and applies any staging event.
         StepObservation step(double h)
         {
-            updateVectorField();
-            const double mdot_kgs = m_stageModel.propulsion(m_time).mdot_kgs;
-
-            auto res = m_stepper.step(m_time, m_state, h);
-
-            if (!res.converged)
-                return { false, res.residual_norm };
-
-            m_state = Stepper::unpack(res);
-            m_time += h;
-
-            const bool staged = m_stageModel.advance(h, mdot_kgs);
-
-            if (staged) {
-                m_state.m -= RocketStageModel::kStg1DryMass_kg;
-                updateVectorField();
+            // Thrust and mdot jump at S1 burnout, S2 ignition and S2 burnout. Split the
+            // step at each one so no integrated sub-step straddles a discontinuity:
+            // burnout is not seen one step late, the last sub-step of a burn does not
+            // carry full thrust past the end of the propellant, and S2 ignites at its
+            // gate time rather than at the next step boundary.
+            StepObservation obs{ true, 0.0 };
+            double remaining = h;
+            // The loop runs until the whole of h is consumed, however small the
+            // remainder: the caller's own clock advances by what step() reports, so a
+            // skipped sliver would leave it short of its end time and spin.
+            while (remaining > 0.0) {
+                const double toEvent = m_stageModel.timeToNextEvent(m_time);
+                const double hs = std::max((toEvent < remaining) ? toEvent : remaining, 1.0e-12);
+                obs = subStep(hs);
+                if (!obs.converged)
+                    return obs;
+                remaining -= hs;
             }
-
-            return { true, res.residual_norm };
+            return obs;
         }
 
         // ── Snapshot ──────────────────────────────────────────────────────────────
@@ -221,7 +224,36 @@ namespace Aetherion::Examples::TwoStageRocket {
         }
 
     private:
-        void updateVectorField()
+        /// One integration sub-step of length @p h across which thrust and mdot are
+        /// constant (step() guarantees it by splitting at the propulsion events).
+        StepObservation subStep(double h)
+        {
+            updateVectorField(h);
+            const double mdot_kgs = m_stageModel.propulsion(m_time).mdot_kgs;
+
+            auto res = m_stepper.step(m_time, m_state, h);
+
+            if (!res.converged)
+                return { false, res.residual_norm };
+
+            m_state = Stepper::unpack(res);
+            m_time += h;
+
+            const bool staged = m_stageModel.advance(h, mdot_kgs);
+
+            if (staged) {
+                m_state.m -= RocketStageModel::kStg1DryMass_kg;
+                updateVectorField();
+            }
+
+            return { true, res.residual_norm };
+        }
+
+        /// Thrust and mdot are those of the current firing phase. The spatial inertia
+        /// is evaluated at the fuel state half-way through the sub-step of length @p h
+        /// (midpoint rule, O(h^2)); with h = 0 it is the current state, which is what
+        /// the constructor and a staging event need.
+        void updateVectorField(double h = 0.0)
         {
             auto& vf = m_stepper.vectorField();
 
@@ -229,7 +261,8 @@ namespace Aetherion::Examples::TwoStageRocket {
             vf.thrust.thrust_N = prop.thrust_N;
             vf.mass_model.mdot_kgs = -prop.mdot_kgs;
 
-            rebuildSpatialInertia(m_stageModel.inertialParameters());
+            rebuildSpatialInertia(m_stageModel.inertialParameters(
+                m_stageModel.midStepFuel(h, prop.mdot_kgs)));
         }
 
         /// The DML inertia is about the centre of mass (AIAA S-119 standard
