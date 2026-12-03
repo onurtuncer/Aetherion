@@ -133,9 +133,14 @@ readable from either. Brought in line with Hemerion `main` at `be5a19a`
       `InvariantEKF<S, C, Form>` carries both forms (`CovarianceForm`,
       default square-root; `test_CovarianceForm.cpp`: the forms agree to
       1e-8 for LI; for RI, whose P has condition number ~1e13, Joseph itself
-      is off by ~3 % in the smallest eigenvalue even in double). Open: a
-      float32 instantiation of the C++ filter, and Hemerion's embedded filter
-      has to implement the same form (its step 9 sees the new hash).
+      is off by ~3 % in the smallest eigenvalue even in double). The C++
+      filter also runs in float32 (`InvariantEKF<float, ...>`): RI with the
+      square-root form stays finite and positive definite over the 15 s test
+      and tracks the truth, RI with Joseph ends with a covariance that is
+      not positive definite (reported, not asserted); LI is fine in both
+      forms. Open: Hemerion's embedded filter has to implement the same
+      form (its step 9 sees the new hash); a long float32 C++ run (the
+      ascent, 200 s) to confirm the NumPy result.
       The 2026-10-13 "evidence" from the C++ filter on synthetic logs (RI
       0.9° tilt RMS against LI 0.11°, `test_Replay.cpp`) is **retracted**
       (2026-10-14): it was one noise seed. Over seeds 1–20 (float64, Joseph
