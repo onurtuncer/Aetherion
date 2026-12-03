@@ -82,13 +82,22 @@ namespace Aetherion::Estimation {
         template <class MatX>
         [[nodiscard]] MatX psdFactor(const MatX& M)
         {
+            // Jacobi-equilibrate first: M = D (D^-1 M D^-1) D with D = diag(sqrt(M_ii)).
+            // Qd and P0 mix entries many orders of magnitude apart; a plain pivoted LDLT
+            // carries elimination roundoff proportional to the largest entries and the
+            // clamp below then discards the small variances.
             using S = typename MatX::Scalar;
-            const Eigen::LDLT<MatX> ldlt(M);
+            const Eigen::Index n = M.rows();
+            Eigen::Matrix<S, Eigen::Dynamic, 1> sc(n);
+            for (Eigen::Index i = 0; i < n; ++i)
+                sc(i) = (M(i, i) > S(0)) ? std::sqrt(M(i, i)) : S(1);
+            const MatX Ms = sc.cwiseInverse().asDiagonal() * M * sc.cwiseInverse().asDiagonal();
+            const Eigen::LDLT<MatX> ldlt(Ms);
             const auto d = ldlt.vectorD();
             MatX L = ldlt.matrixL();
             for (Eigen::Index j = 0; j < L.cols(); ++j)
                 L.col(j) *= std::sqrt(std::max(d(j), S(0)));
-            return ldlt.transpositionsP().transpose() * L;
+            return sc.asDiagonal() * (ldlt.transpositionsP().transpose() * L);
         }
 
     } // namespace covariance_detail

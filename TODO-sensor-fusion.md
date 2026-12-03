@@ -140,18 +140,21 @@ readable from either. Brought in line with Hemerion `main` at `be5a19a`
       not positive definite (reported, not asserted); LI is fine in both
       forms. Hemerion's skeleton (PR Hemerion#78) implements the same form
       with a different algorithm (QR time update, Potter updates) and agrees
-      with the 1 s golden vectors to 1e-13 in double. **Open, found by the
-      60 s replay (`generate_golden_vectors --duration 60 --convention ri`):**
-      the reference's square-root covariance and the Joseph form (switch
-      `kCovarianceForm`) disagree on the weakly observable accel-bias z
-      variance by up to 2x (1.9e-6 against 1.0e-6 at 60 s, from about 12 s on);
-      Hemerion's Potter skeleton, in double and in long double, reproduces the
-      Joseph value. Shadow checks in EKF.h: the sqrt update equals Joseph
-      from the same pre-state to 1e-15; the sqrt predict differs from Joseph
-      by 1e-6 (normalised by sqrt(P_ii P_jj)) at some steps. Settle which is
-      right with a long-double / quad covariance recursion on the same Phi,
-      Qd, H, R; until then the 1 s golden vectors are safe, longer ones are
-      not a reference. Also open: a long float32 C++ run (the ascent, 200 s).
+      with the 1 s golden vectors to 1e-13 in double. **Found by the
+      60 s replay and fixed (2026-12-03):** the reference's square-root
+      covariance and the Joseph form disagreed on the weakly observable
+      accel-bias z variance by up to 2x. A 128-bit Joseph shadow recursion on
+      the same Phi, Qd, H, R showed the square-root form was wrong: its update
+      matched quad to 1e-14, but `psdFactor` (pivoted LDLT) factorised Qd
+      without scaling, so elimination roundoff proportional to the largest
+      entries swamped and clamped away the small variances (1e-7 to 6e-5
+      relative error per predict on the attitude/velocity/position diagonals).
+      Fix: Jacobi equilibration (D = diag sqrt(M_ii)) before the LDLT. After it
+      the 60 s accel-bias-z variance is 6.566e-7 against quad 6.567e-7 (was
+      1.06e-6), the double RI forms agree to 1e-5 (tolerances in
+      `test_CovarianceForm.cpp` tightened from 1e-3), the 1 s golden vectors
+      were regenerated, and Hemerion's float32 skeleton deviates from the
+      60 s reference by 2 % in covariance (was 48 %). Also open: a long float32 C++ run (the ascent, 200 s).
       The 2026-10-13 "evidence" from the C++ filter on synthetic logs (RI
       0.9° tilt RMS against LI 0.11°, `test_Replay.cpp`) is **retracted**
       (2026-10-14): it was one noise seed. Over seeds 1–20 (float64, Joseph
