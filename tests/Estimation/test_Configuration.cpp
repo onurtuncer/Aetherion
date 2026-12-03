@@ -63,6 +63,7 @@ TEST_CASE("First configuration descriptor and hash are pinned", "[estimation][co
     REQUIRE(kNavBaroGnss16.descriptor() == "aetherion.estimation/1\n"
                                            "group=SE2(3)\n"
                                            "error=right-invariant\n"
+                                           "covariance=square-root\n"
                                            "frame=LCI\n"
                                            "block=nav_core,9,rad[3],m/s[3],m[3],LCI,strapdown\n"
                                            "block=gyro_bias,3,rad/s[3],body,random_walk\n"
@@ -71,8 +72,19 @@ TEST_CASE("First configuration descriptor and hash are pinned", "[estimation][co
                                            "meas=gnss_position,3,nav_core\n"
                                            "meas=gnss_velocity,3,nav_core\n"
                                            "meas=barometer,1,nav_core+baro_bias\n");
-    REQUIRE(kNavBaroGnss16.hash() == 0x1e59a990edd19e83ULL);
+    REQUIRE(kNavBaroGnss16.hash() == 0x9eb76d407a6991d9ULL);
     REQUIRE(kNavBaroGnss16.hash(ErrorConvention::RightInvariant) == kNavBaroGnss16.hash());
+}
+
+// Same blocks, other covariance form: a different filter implementation contract, so a different hash.
+TEST_CASE("Covariance form is part of the hash", "[estimation][configuration]")
+{
+    const std::string j = kNavBaroGnss16.descriptor(ErrorConvention::RightInvariant, CovarianceForm::Joseph);
+    REQUIRE(j.find("covariance=joseph\n") != std::string::npos);
+    REQUIRE(kNavBaroGnss16.hash(ErrorConvention::RightInvariant, CovarianceForm::Joseph)
+            != kNavBaroGnss16.hash(ErrorConvention::RightInvariant, CovarianceForm::SquareRoot));
+    REQUIRE(toString(CovarianceForm::SquareRoot) == "square-root");
+    REQUIRE(toString(static_cast<CovarianceForm>(42)) == "?");
 }
 
 // Same blocks, other convention: a different filter, so a different hash.

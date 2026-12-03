@@ -394,9 +394,11 @@ and the same with ``li``; the golden vectors by
 ``generate_golden_vectors --out data/Estimation/GoldenVectors --convention ri``
 and ``li``, default duration 1 s.
 
-**Configuration.** Hash ``0x1e59a990edd19e83`` (right-invariant, the pinned
-value of ``test_Configuration.cpp``) and ``0x9055067ccc7acb60``
-(left-invariant). Header: ``ERROR_DIM 16``, ``NOISE_DIM 13``, block offsets
+**Configuration.** Hash ``0x9eb76d407a6991d9`` (right-invariant, square-root
+covariance, the pinned value of ``test_Configuration.cpp``) and
+``0x24fa884d9f16c890`` (left-invariant, square-root). Until 2026-12-03 the
+descriptor had no covariance line and the hashes were ``0x1e59a990edd19e83``
+and ``0x9055067ccc7acb60``. Header: ``ERROR_DIM 16``, ``NOISE_DIM 13``, block offsets
 nav core 0, gyro bias 9, accel bias 12, baro bias 15.
 
 **Generated sizes.** Generation takes 0.06–0.21 s per convention.

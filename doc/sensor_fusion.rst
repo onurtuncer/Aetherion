@@ -864,13 +864,14 @@ Configuration hash
 ^^^^^^^^^^^^^^^^^^
 
 Every configuration has a canonical text **descriptor** and a 64-bit FNV-1a
-hash of it. The descriptor names the group, the error convention and the
-navigation frame, then the blocks in rank order and the measurements with
+hash of it. The descriptor names the group, the error convention, the covariance form
+and the navigation frame, then the blocks in rank order and the measurements with
 their block dependencies::
 
    aetherion.estimation/1
    group=SE2(3)
    error=right-invariant
+   covariance=square-root
    frame=LCI
    block=nav_core,9,rad[3],m/s[3],m[3],LCI,strapdown
    block=gyro_bias,3,rad/s[3],body,random_walk
@@ -880,7 +881,10 @@ their block dependencies::
    meas=gnss_velocity,3,nav_core
    meas=barometer,1,nav_core+baro_bias
 
-(``error=right-invariant`` is provisional; see the error convention above.)
+(``error=right-invariant`` is the default; the convention stays a template
+parameter. ``covariance=square-root`` is the covariance form, also a template
+parameter of ``InvariantEKF``; see the follow-up study above. The descriptor
+text and hash changed on 2026-12-03 when this line was added.)
 Generated code and golden vectors carry the hash, so the flight software can
 reject a mismatch. The hash of the first configuration is pinned in
 ``tests/Estimation/test_Configuration.cpp``: changing a block, a measurement

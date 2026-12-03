@@ -127,8 +127,15 @@ readable from either. Brought in line with Hemerion `main` at `be5a19a`
       under large heading error and on the Scenario 17 rocket ascent (ANEES
       15.3 against 319, 20 seeds); LI still wins in long straight flight far
       from the origin. Decision: keep the convention a template parameter,
-      rocket default RI + square-root covariance; add the covariance form to
-      the configuration descriptor (pinned hash is already right-invariant).
+      rocket default RI + square-root covariance. Implemented the same day: the
+      covariance form is in the configuration descriptor
+      (`covariance=square-root`; hash changed, golden vectors regenerated) and
+      `InvariantEKF<S, C, Form>` carries both forms (`CovarianceForm`,
+      default square-root; `test_CovarianceForm.cpp`: the forms agree to
+      1e-8 for LI; for RI, whose P has condition number ~1e13, Joseph itself
+      is off by ~3 % in the smallest eigenvalue even in double). Open: a
+      float32 instantiation of the C++ filter, and Hemerion's embedded filter
+      has to implement the same form (its step 9 sees the new hash).
       The 2026-10-13 "evidence" from the C++ filter on synthetic logs (RI
       0.9° tilt RMS against LI 0.11°, `test_Replay.cpp`) is **retracted**
       (2026-10-14): it was one noise seed. Over seeds 1–20 (float64, Joseph
@@ -199,7 +206,8 @@ Hemerion's `AETHERION_ROOT` at that prefix; its
 - [x] Vehicle configuration and hash: `Aetherion/Estimation/Configuration.h`.
       Hash is FNV-1a 64 over a canonical text descriptor that also names
       group, error convention and frame. First configuration
-      `kNavBaroGnss16`, hash `0x1e59a990edd19e83`, pinned in
+      `kNavBaroGnss16`, hash `0x9eb76d407a6991d9` (was `0x1e59a990edd19e83`
+      until 2026-12-03, when the `covariance=` line was added), pinned in
       `tests/Estimation/test_Configuration.cpp`.
 - [x] Measurement → block dependencies (`kMeasurementLibrary`);
       `Configuration::valid()` rejects a measurement without its blocks.

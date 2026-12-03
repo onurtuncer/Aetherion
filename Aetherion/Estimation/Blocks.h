@@ -65,6 +65,31 @@ namespace Aetherion::Estimation {
         return "?";
     }
 
+    /// How the filter carries its covariance (doc/sensor_fusion.rst, "Square-root
+    /// covariance"). Joseph: P itself, updated in Joseph form; fails for the
+    /// right-invariant error in float32. SquareRoot: a factor S with P = S S^T,
+    /// propagated by QR (time update) and the Kailath pre-array (measurement
+    /// update); equivalent in conditioning to UD, and what makes the
+    /// right-invariant filter usable in float32. Part of the configuration
+    /// descriptor, so each form has its own hash.
+    enum class CovarianceForm : std::uint8_t
+    {
+        Joseph,
+        SquareRoot,
+    };
+
+    [[nodiscard]] constexpr std::string_view toString(CovarianceForm f)
+    {
+        switch (f)
+        {
+            case CovarianceForm::Joseph:
+                return "joseph";
+            case CovarianceForm::SquareRoot:
+                return "square-root";
+        }
+        return "?";
+    }
+
     enum class BlockId : std::uint8_t
     {
         NavCore,   ///< SE2(3) attitude, velocity, position
