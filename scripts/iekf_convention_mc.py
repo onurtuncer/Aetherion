@@ -177,6 +177,7 @@ class Scenario:
     pos_sigma_m: float = 5.0
     gnss_outage_s: tuple | None = None
     cov_dtype: str = "float64"
+    ascent_csv: str | None = None     # profile "ascent": Aetherion Scenario 17 CSV (env AETHERION_ASCENT_CSV)
     # sensors (MEMS class)
     gyro_nd: float = 5e-5             # rad/s/sqrt(Hz)
     accel_nd: float = 7e-4            # m/s^2/sqrt(Hz)
@@ -202,6 +203,11 @@ SCENARIOS = {
     "far_weak_yaw_f32": Scenario("far_weak_yaw_f32", profile="straight", start_offset_m=(150e3, 50e3, 0.0),
                                  yaw_sigma_deg=10.0, cov_dtype="float32"),
     "nominal_f32": Scenario("nominal_f32", cov_dtype="float32"),
+    # Two-stage rocket ascent (Scenario 17) as truth: pad-surveyed attitude, no baro above 30 km.
+    "ascent_f64": Scenario("ascent_f64", profile="ascent", duration_s=200.0, baro_hz=1e-3,
+                           yaw_sigma_deg=1.0, tilt_sigma_deg=0.2, vel_sigma_mps=0.1, pos_sigma_m=2.0),
+    "ascent_f32": Scenario("ascent_f32", profile="ascent", duration_s=200.0, baro_hz=1e-3, cov_dtype="float32",
+                           yaw_sigma_deg=1.0, tilt_sigma_deg=0.2, vel_sigma_mps=0.1, pos_sigma_m=2.0),
 }
 
 
@@ -213,6 +219,8 @@ def make_truth(sc: Scenario, rng):
     dt = 1.0 / sc.imu_hz
     n = int(round(sc.duration_s * sc.imu_hz))
     t = np.arange(n + 1) * dt
+    if sc.profile == "ascent":
+        return make_truth_ascent(sc, t, dt, n)
 
     # Heading rate: S-turns (bank up to ~35 deg) or straight; light "turbulence"
     # as a sum of incommensurate sinusoids on roll/pitch/yaw.
@@ -247,6 +255,42 @@ def make_truth(sc: Scenario, rng):
         p[k + 1] = p[k] + v[k] * dt + 0.5 * a_w * dt * dt
         v[k + 1] = v[k] + a_w * dt
         R[k + 1] = R[k] @ so3_exp(w_b[k] * dt)
+    return t, R, v, p, w_b, f_b
+
+
+def make_truth_ascent(sc: Scenario, t, dt, n):
+    """Truth from a vehicle trajectory file (Aetherion Scenario 17, Earth-fixed X radial,
+    Y east, Z north at the pad). Velocity is taken from the file and mapped to NED about the
+    launch point; attitude puts body x along the specific-force (thrust) direction with body y
+    toward east (fixed roll). Integrated with the filter's own scheme, as for the other profiles."""
+    import os
+    path = sc.ascent_csv or os.environ.get(
+        "AETHERION_ASCENT_CSV", os.path.join(os.path.dirname(__file__), "data", "atmos17_ascent_velocity.csv"))
+    d = np.loadtxt(path, delimiter=",", skiprows=1, usecols=(0, 1, 2, 3) if path.endswith("velocity.csv") else (0, 4, 5, 6))
+    vx = lambda c: np.interp(t, d[:, 0], d[:, c])
+    v_des = np.stack([vx(3), vx(2), -vx(1)], axis=1)          # NED = (north=Z, east=Y, down=-X)
+    east = np.array([0.0, 1.0, 0.0])
+    R = np.empty((n + 1, 3, 3)); v = np.empty((n + 1, 3)); p = np.empty((n + 1, 3))
+    w_b = np.empty((n, 3)); f_b = np.empty((n, 3))
+    p[0] = 0.0; v[0] = v_des[0]
+
+    def att(k, pk, vk):
+        a_w = (v_des[min(k + 1, n)] - vk) / dt
+        f = a_w - gravity(pk)
+        xb = f / np.linalg.norm(f)
+        yb = east - (east @ xb) * xb
+        yb /= np.linalg.norm(yb)
+        return np.stack([xb, yb, np.cross(xb, yb)], axis=1)
+
+    R[0] = att(0, p[0], v[0])
+    # attitude sequence needs next-step specific force; build forward with a one-step lookahead
+    for k in range(n):
+        a_w = (v_des[k + 1] - v[k]) / dt
+        p[k + 1] = p[k] + v[k] * dt + 0.5 * a_w * dt * dt
+        v[k + 1] = v_des[k + 1]
+        R[k + 1] = att(k + 1, p[k + 1], v[k + 1])
+        w_b[k] = so3_log(R[k].T @ R[k + 1]) / dt
+        f_b[k] = R[k].T @ (a_w - gravity(p[k]))
     return t, R, v, p, w_b, f_b
 
 

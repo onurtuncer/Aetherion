@@ -120,8 +120,15 @@ readable from either. Brought in line with Hemerion `main` at `be5a19a`
       120° initial heading error, and at the onset of heading
       observability, where LI becomes overconfident); RI fails in float32
       with a Joseph-form covariance (every run), LI unaffected. Next:
-      covariance reset after updates in both; RI with UD / square-root in
-      float32; initial-heading sweep (5–20°) for LI; rocket trajectory.
+      covariance reset after updates in both (still open); initial-heading
+      sweep (5–20°) for LI (still open). Done 2026-12-03
+      (`scripts/iekf_sqrt_f32.py`, `doc/sensor_fusion.rst`): RI with a
+      float32 square-root covariance works in every scenario and beats LI
+      under large heading error and on the Scenario 17 rocket ascent (ANEES
+      15.3 against 319, 20 seeds); LI still wins in long straight flight far
+      from the origin. Decision: keep the convention a template parameter,
+      rocket default RI + square-root covariance; add the covariance form to
+      the configuration descriptor (pinned hash is already right-invariant).
       The 2026-10-13 "evidence" from the C++ filter on synthetic logs (RI
       0.9° tilt RMS against LI 0.11°, `test_Replay.cpp`) is **retracted**
       (2026-10-14): it was one noise seed. Over seeds 1–20 (float64, Joseph

@@ -522,7 +522,67 @@ ANEES in the 20 s after reacquisition was 1.06 and 0.96.
    grows to about 50°. Both filters become overconfident, RI more so (ANEES
    14.9 against 7.3).
 
-**Caveats.** One trajectory family and one sensor grade; no covariance
+**Follow-up: square-root covariance and a rocket ascent (2026-12-03).**
+``scripts/iekf_sqrt_f32.py`` adds a float32 square-root covariance (QR
+time update, Kailath pre-array measurement update; equivalent in conditioning
+to UD) to the same paired runs, 20 seeds per scenario. Second-half RMS and
+ANEES, float32; LI with Joseph and with square-root covariance agree to the
+digit shown.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Scenario
+     - LI yaw° / tilt° / ANEES
+     - RI + Joseph
+     - RI + square-root
+   * - Nominal
+     - 0.05 / 0.069 / 16.3
+     - fails 20/20
+     - 0.05 / 0.068 / 15.5
+   * - GNSS outage
+     - 0.10 / 0.083 / 18.9
+     - fails 20/20
+     - 0.09 / 0.079 / 16.0
+   * - 45° heading error
+     - 0.07 / 0.212 / 283
+     - fails 20/20
+     - 0.05 / 0.071 / 18.4
+   * - 120° heading error
+     - 0.21 / 1.22 / 28 500
+     - fails 20/20
+     - 0.06 / 0.141 / 150
+   * - 150 km out, straight, weak yaw
+     - 32 / 0.86 / 94
+     - fails 20/20
+     - 41 / 1.40 / 6 363
+   * - Rocket ascent (Scenario 17, 0 to 200 s)
+     - 0.42 / 0.911 / 319
+     - fails 20/20
+     - 0.28 / 0.323 / 15.3
+
+(ANEES here is the mean NEES; about 16 is consistent for the 16-state
+filter.) The rocket case takes the Aetherion Scenario 17 velocity profile as
+truth, with body x along the specific force, pad-surveyed initial attitude
+(1° yaw, 0.2° tilt), GNSS only and the same MEMS-class sensors.
+
+* RI fails with the Joseph form in every scenario; with the square-root
+  form it is as good as LI in normal operation and clearly better under
+  large heading error (finding 2).
+* On the rocket ascent LI is about twenty times overconfident and RI is
+  consistent. Thrust and gravity-turn acceleration keep yaw observable, so
+  the weak-yaw failure of RI seen in 150 km straight flight does not appear.
+* RI is still worse in long, non-accelerating flight far from the origin
+  (the 150 km row), so LI remains the better choice for coast phases.
+
+**Decision (2026-12-03).** The convention stays a template parameter. The
+default for the rocket is right-invariant with a square-root covariance; the
+covariance form is part of the configuration descriptor. Caveats: NumPy
+prototype, idealised thrust-aligned attitude, no Earth rotation, MEMS-grade
+sensors, and a flight computer with a double-precision FPU could use a
+Joseph-form float64 covariance instead.
+
+**Caveats (first study).** One trajectory family and one sensor grade; no covariance
 reset after updates; float32 tested only with the Joseph form. A covariance
 reset (re-anchoring :math:`P` with :math:`\Ad_{\Exp(\delta)}` or the
 corresponding Jacobian after each update) acts exactly on the second-order
