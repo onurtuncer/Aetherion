@@ -1298,7 +1298,10 @@ The gain and covariance update are the standard ones,
    \hat x^+ = \hat x \boxplus_C \delta, \qquad
    P^+ = (I - KH)\,P\,(I - KH)^{\mathsf T} + K R K^{\mathsf T}.
 
-The Joseph form is algebraically equal to :math:`(I - KH)P` for the
+This is the Joseph form of the covariance update, the ``Joseph`` option of
+``CovarianceForm``; the default ``SquareRoot`` form is described in
+:ref:`sensor-fusion-sqrt-covariance` and gives the same result in exact
+arithmetic. The Joseph form is algebraically equal to :math:`(I - KH)P` for the
 optimal gain. It stays symmetric and positive semi-definite for *any*
 :math:`K`, including one perturbed by rounding, which is why it was chosen
 and why it is the baseline for the float32 question of step 7b. :math:`S`
@@ -1314,6 +1317,99 @@ observable) is therefore applied as a rotation of the whole extended pose,
 which carries velocity and position with it. This, together with the
 missing covariance reset below, is where the two conventions part company
 (:ref:`sensor-fusion-convention-evidence`).
+
+.. _sensor-fusion-sqrt-covariance:
+
+Square-root covariance
+^^^^^^^^^^^^^^^^^^^^^^
+
+``InvariantEKF<S, C, Form>`` carries the covariance in one of two forms,
+selected by the third template parameter ``CovarianceForm`` (default
+``kCovarianceForm`` in ``Configuration.h``, currently ``SquareRoot``). The
+form is part of the configuration descriptor (``covariance=square-root`` or
+``covariance=joseph``) and therefore of the hash, so goldens and generated
+code generated for one form are refused by a build expecting the other.
+
+``Joseph``
+   :math:`P` is stored and updated as written above.
+
+``SquareRoot``
+   A factor :math:`F` with :math:`P = F F^{\mathsf T}` is stored; :math:`P`
+   is only formed as a cached product for scoring and read-back.
+
+   *Initialisation.* :math:`F_0` is a factor of :math:`P_0`
+   (``covariance_detail::psdFactor``, below).
+
+   *Predict.* With :math:`L_q` a factor of :math:`Q_d`, the QR
+   decomposition
+
+   .. math::
+
+      \begin{bmatrix} (\Phi F)^{\mathsf T} \\ L_q^{\mathsf T}\end{bmatrix}
+      = Q \begin{bmatrix} F^{+\mathsf T} \\ 0 \end{bmatrix}
+
+   gives the new factor :math:`F^{+}` without ever forming
+   :math:`\Phi P \Phi^{\mathsf T} + Q_d`, so the condition number seen by the
+   arithmetic is that of :math:`F`, the square root of that of :math:`P`.
+
+   *Update.* The Kailath pre-array: with :math:`R = L_r L_r^{\mathsf T}`,
+   triangularise :math:`\begin{bmatrix} L_r & H F \\ 0 & F \end{bmatrix}`
+   (rows signed so the diagonal is positive). The blocks give the factor of
+   :math:`S`, :math:`\bar K = P H^{\mathsf T} L_e^{-\mathsf T}` and the new
+   :math:`F^{+}`; the gain is :math:`K = \bar K L_e^{-1}`. The result is
+   positive semi-definite by construction for any rounding in the factors.
+
+Why it is the default. In single precision the right-invariant :math:`P` of
+the rocket ascent has a condition number near :math:`10^{13}` (world-frame
+coordinates coupled through :math:`[\hat p]_\times` and :math:`[\hat v]_\times`).
+Joseph loses positive definiteness there; the square-root form does not
+(:ref:`sensor-fusion-convention-evidence`, follow-up of 2026-12-03).
+
+``psdFactor`` and equilibration
+"""""""""""""""""""""""""""""""
+
+A factor of a positive semi-definite matrix :math:`M` comes from a pivoted
+LDLᵀ, :math:`M = P^{\mathsf T} L D L^{\mathsf T} P`, with
+:math:`F = P^{\mathsf T} L \sqrt{\max(D, 0)}`. :math:`Q_d` and :math:`P_0` mix
+entries many orders of magnitude apart (position variances of :math:`10^{4}`
+beside bias-walk variances of :math:`10^{-14}`). The elimination error of
+LDLᵀ scales with the *largest* entries, so on such a matrix it swamps the
+small pivots, and the clamp then discards them: those variances never enter
+the filter. Until v0.19.0 ``psdFactor`` did exactly this. The visible
+symptom was a weakly observable direction (accelerometer-bias :math:`z`,
+index 14) whose variance came out up to 1.6 times too large after 60 s,
+with errors of :math:`10^{-7}` to :math:`6\cdot10^{-5}` (relative) on the
+attitude, velocity and position diagonals at individual predicts.
+
+Since v0.19.1 ``psdFactor`` equilibrates first: with
+:math:`D_s = \mathrm{diag}(\sqrt{M_{ii}})` it factorises
+:math:`D_s^{-1} M D_s^{-1}`, whose diagonal is one, and multiplies :math:`D_s`
+back into the factor. The same routine factors :math:`P_0`, :math:`Q_d` and
+:math:`R`. Any new code that factors a covariance must go through it, never
+through a bare ``Eigen::LDLT``.
+
+How it was found. The 60 s replay (``generate_golden_vectors --duration 60
+--convention ri``) disagreed between the reference's square-root form and
+the Joseph form, while Hemerion's Potter-form skeleton (float32, double and
+long double) agreed with Joseph. A recursion in ``__float128`` (Joseph form,
+the recorded :math:`\Phi`, :math:`Q_d`, :math:`H`, :math:`R`) then decided it:
+the quad value of that variance after 60 s was :math:`6.567\cdot10^{-7}`;
+the square-root form gave :math:`1.06\cdot10^{-6}` and Joseph
+:math:`6.5\cdot10^{-7}`. Per-step comparison against the quad recursion
+(each step restarted from the quad copy of the filter's own
+:math:`P`) put the update at :math:`10^{-14}` and the predict at the
+errors quoted above, which led to the factorisation. After the fix the same
+variance is :math:`6.566\cdot10^{-7}`, the two double forms agree to
+:math:`10^{-5}` relative on the right-invariant run
+(``test_CovarianceForm.cpp``), and Hemerion's float32 skeleton deviates from
+the corrected 60 s reference by 2 % in covariance (it was 48 %).
+
+The lesson for later changes to the covariance code: a disagreement between
+two correct-looking forms is settled by a higher-precision recursion on the
+same :math:`\Phi`, :math:`Q_d`, :math:`H`, :math:`R`, not by deciding which
+form is more trustworthy, and not by loosening the test tolerance. The 1 s
+golden vectors were not affected by the order of magnitude that matters for
+replay, but they were regenerated.
 
 Initial covariance
 ^^^^^^^^^^^^^^^^^^
@@ -1723,8 +1819,10 @@ Reference filter (step 6)
 ``Aetherion/Estimation/EKF.h`` is the reference filter,
 ``InvariantEKF<S, C>``: ``predict()`` through ``ProcessModel::step<C>``,
 ``updateGnssPosition()``, ``updateGnssVelocity()``, ``updateBarometer()``
-through the measurement models, with the Joseph-form covariance update and
-the state corrected by ``retract<C>``. A measurement the configuration does
+through the measurement models, with the covariance carried in the form
+chosen by the ``Form`` template parameter (square-root by default, Joseph
+available; :ref:`sensor-fusion-sqrt-covariance`) and the state corrected by
+``retract<C>``. A measurement the configuration does
 not carry is skipped and the result says so. An update whose ``R`` is not
 finite, symmetric and positive semi-definite is refused
 (``UpdateResult::rejected``) and changes nothing; a singular ``R`` -- a
