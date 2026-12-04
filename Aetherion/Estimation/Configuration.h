@@ -150,7 +150,7 @@ namespace Aetherion::Estimation {
         /// named explicitly because the same block set linearised the other way
         /// is a different filter (different F, H and corrected state).
         [[nodiscard]] std::string descriptor(ErrorConvention convention = kErrorConvention,
-                                             CovarianceForm form = kCovarianceForm) const
+            CovarianceForm form = kCovarianceForm) const
         {
             std::string d;
             auto line = [&d](std::initializer_list<std::string_view> parts) {
@@ -191,7 +191,7 @@ namespace Aetherion::Estimation {
 
         /// FNV-1a 64 of descriptor(convention, form).
         [[nodiscard]] std::uint64_t hash(ErrorConvention convention = kErrorConvention,
-                                         CovarianceForm form = kCovarianceForm) const
+            CovarianceForm form = kCovarianceForm) const
         {
             std::uint64_t h = 0xcbf29ce484222325ULL;
             for (unsigned char c : descriptor(convention, form))

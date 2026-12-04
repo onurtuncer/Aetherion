@@ -81,8 +81,7 @@ TEST_CASE("Covariance form is part of the hash", "[estimation][configuration]")
 {
     const std::string j = kNavBaroGnss16.descriptor(ErrorConvention::RightInvariant, CovarianceForm::Joseph);
     REQUIRE(j.find("covariance=joseph\n") != std::string::npos);
-    REQUIRE(kNavBaroGnss16.hash(ErrorConvention::RightInvariant, CovarianceForm::Joseph)
-            != kNavBaroGnss16.hash(ErrorConvention::RightInvariant, CovarianceForm::SquareRoot));
+    REQUIRE(kNavBaroGnss16.hash(ErrorConvention::RightInvariant, CovarianceForm::Joseph) != kNavBaroGnss16.hash(ErrorConvention::RightInvariant, CovarianceForm::SquareRoot));
     REQUIRE(toString(CovarianceForm::SquareRoot) == "square-root");
     REQUIRE(toString(static_cast<CovarianceForm>(42)) == "?");
 }

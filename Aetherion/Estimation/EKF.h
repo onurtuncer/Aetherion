@@ -303,7 +303,7 @@ namespace Aetherion::Estimation {
                 return r;
             }
             const auto ReL = Re.template triangularView<Eigen::Lower>();
-            const VecX w = ReL.solve(z);                          // Re^-1 z
+            const VecX w = ReL.solve(z);                                                            // Re^-1 z
             const MatX K = ReL.transpose().solve(L.bottomLeftCorner(n, m).transpose()).transpose(); // Kbar Re^-1
 
             r.applied = true;

@@ -40,7 +40,7 @@ namespace {
         double nisSum = 0.0;
         bool finite = true;
         bool positiveDefinite = true;
-        double nees = 0.0; ///< mean over the second half, against the true state and biases
+        double nees = 0.0;                                  ///< mean over the second half, against the true state and biases
         double posErr = 0.0, velErr = 0.0, attErrDeg = 0.0; ///< final error against the truth
     };
 
@@ -145,7 +145,7 @@ namespace {
         // without equilibration and discarded small variances. With equilibration the
         // forms agree to the limits below.
         const bool ri = C == ErrorConvention::RightInvariant;
-        const double tolX = ri ? 1e-6 : 1e-8, tolR = ri ? 1e-7 : 1e-9, tolNis = ri ? 1e-6 : 1e-6, tolP = ri ? 1e-5 : 1e-8;
+        const double tolX = ri ? 1e-6 : 1e-8, tolR = ri ? 1e-7 : 1e-9, tolNis = 1e-6, tolP = ri ? 1e-5 : 1e-8;
         CHECK((j.x.X.p - r.x.X.p).norm() < tolX);
         CHECK((j.x.X.v - r.x.X.v).norm() < tolX);
         CHECK((j.x.X.R - r.x.X.R).norm() < tolR);
@@ -192,7 +192,7 @@ TEST_CASE("float32 right-invariant filter with square-root covariance follows th
 
     const Result j = run<float, ErrorConvention::RightInvariant, CovarianceForm::Joseph>();
     WARN("float32 Joseph, right-invariant: finite " << j.finite << ", positive definite " << j.positiveDefinite << ", NEES "
-         << j.nees << " (square-root " << f.nees << ")");
+                                                    << j.nees << " (square-root " << f.nees << ")");
 }
 
 TEST_CASE("float32 left-invariant filter agrees in both covariance forms", "[estimation][ekf][covariance][float32]")
@@ -209,4 +209,3 @@ TEST_CASE("float32 left-invariant filter agrees in both covariance forms", "[est
         CHECK(x->attErrDeg < 3.0);
     }
 }
-
