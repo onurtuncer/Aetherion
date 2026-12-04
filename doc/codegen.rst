@@ -595,9 +595,10 @@ generator reproduces both files byte for byte, and the reference filter
 reproduces them exactly (``test_GoldenVectors.cpp``).
 
 An independent filter made only of the generated C, with its own covariance
-algebra (an explicit inverse of the innovation covariance instead of the
-reference's LDLT solve), replays them within tolerance. Largest deviation as
-a fraction of the allowed one, over all 155 records:
+algebra (the Joseph form with an explicit inverse of the innovation
+covariance, where the reference carries a square-root factor), replays them
+within tolerance. Largest deviation as a fraction of the allowed one, over
+all 155 records:
 
 .. list-table::
    :header-rows: 1
@@ -607,35 +608,40 @@ a fraction of the allowed one, over all 155 records:
      - RI
      - LI
    * - attitude
-     - 0.051
+     - 0.060
      - 0.0014
    * - velocity
-     - 6.3e-4
+     - 4.3e-4
      - 2.7e-4
    * - position
-     - 1.3e-3
+     - 2.1e-4
      - 8.7e-5
    * - gyro bias
-     - 4.4e-4
+     - 5.3e-4
      - 3.4e-5
    * - accel bias
-     - 1.9e-3
+     - 3.0e-3
      - 1.1e-3
    * - baro bias
      - 8.1e-3
      - 6.2e-3
    * - covariance
-     - 1.4e-3
-     - 6.7e-6
+     - 1.0e-3
+     - 6.9e-6
    * - innovation
      - 0.092
      - 0.10
    * - NIS
-     - 0.091
+     - 0.057
      - 0.074
 
 The worst is 0.10: at least a factor of ten of margin for a correct
-double-precision implementation. The comparison is shown to fail when it
+double-precision implementation. The independence matters: this replay is what
+caught the rank defect of ``psdFactor`` (:doc:`sensor_fusion`, "``psdFactor``:
+equilibration and a rank-revealing factorisation"). Against the right-invariant
+golden vectors of that intermediate state it missed by up to 386 times the
+tolerance on every CI platform, because the reference's square-root
+covariance, not the replay, was wrong. The comparison is shown to fail when it
 should:
 
 * every predict's :math:`dt` scaled by :math:`1 + 10^{-6}`: every quantity

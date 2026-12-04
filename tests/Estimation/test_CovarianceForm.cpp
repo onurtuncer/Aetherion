@@ -139,13 +139,15 @@ namespace {
         const Result r = run<double, C, CovarianceForm::SquareRoot>();
         INFO(toString(C));
         // Right-invariant P has a condition number near 1e13 here (world-frame
-        // coordinates coupled through [p]x, [v]x). The two forms were once 1e-3 apart
-        // in the weakest directions; a 128-bit shadow recursion showed the Joseph form
-        // was right and the square-root form wrong, because psdFactor() factorised Qd
-        // without equilibration and discarded small variances. With equilibration the
-        // forms agree to the limits below.
-        const bool ri = C == ErrorConvention::RightInvariant;
-        const double tolX = ri ? 1e-6 : 1e-8, tolR = ri ? 1e-7 : 1e-9, tolNis = 1e-6, tolP = ri ? 1e-5 : 1e-8;
+        // coordinates coupled through [p]x, [v]x). Twice the square-root form was the
+        // wrong one, both times through psdFactor() and both times settled by a
+        // __float128 Joseph recursion (doc/sensor_fusion.rst): first it factorised Qd
+        // without equilibration (forms 1e-3 apart), then Eigen::LDLT took a rounding
+        // pivot on the rank-deficient Qd (7e-5 apart here, platform-dependent). With
+        // the rank-revealing pivoted Cholesky the square-root form is 3e-13 from the
+        // quad recursion and Joseph 6e-11, so both conventions share one set of limits,
+        // about 100 times the observed differences.
+        const double tolX = 1e-8, tolR = 1e-9, tolNis = 1e-9, tolP = 1e-8;
         CHECK((j.x.X.p - r.x.X.p).norm() < tolX);
         CHECK((j.x.X.v - r.x.X.v).norm() < tolX);
         CHECK((j.x.X.R - r.x.X.R).norm() < tolR);

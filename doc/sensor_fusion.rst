@@ -1365,51 +1365,93 @@ coordinates coupled through :math:`[\hat p]_\times` and :math:`[\hat v]_\times`)
 Joseph loses positive definiteness there; the square-root form does not
 (:ref:`sensor-fusion-convention-evidence`, follow-up of 2026-12-03).
 
-``psdFactor`` and equilibration
-"""""""""""""""""""""""""""""""
+``psdFactor``: equilibration and a rank-revealing factorisation
+""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 
-A factor of a positive semi-definite matrix :math:`M` comes from a pivoted
-LDLᵀ, :math:`M = P^{\mathsf T} L D L^{\mathsf T} P`, with
-:math:`F = P^{\mathsf T} L \sqrt{\max(D, 0)}`. :math:`Q_d` and :math:`P_0` mix
-entries many orders of magnitude apart (position variances of :math:`10^{4}`
-beside bias-walk variances of :math:`10^{-14}`). The elimination error of
-LDLᵀ scales with the *largest* entries, so on such a matrix it swamps the
-small pivots, and the clamp then discards them: those variances never enter
-the filter. Until v0.19.0 ``psdFactor`` did exactly this. The visible
-symptom was a weakly observable direction (accelerometer-bias :math:`z`,
-index 14) whose variance came out up to 1.6 times too large after 60 s,
-with errors of :math:`10^{-7}` to :math:`6\cdot10^{-5}` (relative) on the
-attitude, velocity and position diagonals at individual predicts.
+``covariance_detail::psdFactor`` returns :math:`F` with :math:`F F^{\mathsf T} = M`
+for a symmetric positive semi-definite :math:`M`. It factors :math:`P_0`,
+:math:`Q_d` and :math:`R`. Any new code that factors a covariance must go
+through it, never through a bare ``Eigen::LDLT`` or ``Eigen::LLT``. Two
+properties of the inputs shape it, and each one was learnt from a defect.
 
-Since v0.19.1 ``psdFactor`` equilibrates first: with
+*Scale.* :math:`Q_d` and :math:`P_0` mix entries many orders of magnitude
+apart (position variances of :math:`10^{4}` beside bias-walk variances of
+:math:`10^{-14}`). Elimination error scales with the *largest* entries, so
+on such a matrix it swamps the small pivots, and a clamp of negative pivots
+then discards them. ``psdFactor`` therefore equilibrates first: with
 :math:`D_s = \mathrm{diag}(\sqrt{M_{ii}})` it factorises
 :math:`D_s^{-1} M D_s^{-1}`, whose diagonal is one, and multiplies :math:`D_s`
-back into the factor. The same routine factors :math:`P_0`, :math:`Q_d` and
-:math:`R`. Any new code that factors a covariance must go through it, never
-through a bare ``Eigen::LDLT``.
+back into the factor.
 
-How it was found. The 60 s replay (``generate_golden_vectors --duration 60
---convention ri``) disagreed between the reference's square-root form and
-the Joseph form, while Hemerion's Potter-form skeleton (float32, double and
-long double) agreed with Joseph. A recursion in ``__float128`` (Joseph form,
-the recorded :math:`\Phi`, :math:`Q_d`, :math:`H`, :math:`R`) then decided it:
-the quad value of that variance after 60 s was :math:`6.567\cdot10^{-7}`;
-the square-root form gave :math:`1.06\cdot10^{-6}` and Joseph
-:math:`6.5\cdot10^{-7}`. Per-step comparison against the quad recursion
-(each step restarted from the quad copy of the filter's own
-:math:`P`) put the update at :math:`10^{-14}` and the predict at the
-errors quoted above, which led to the factorisation. After the fix the same
-variance is :math:`6.566\cdot10^{-7}`, the two double forms agree to
-:math:`10^{-5}` relative on the right-invariant run
-(``test_CovarianceForm.cpp``), and Hemerion's float32 skeleton deviates from
-the corrected 60 s reference by 2 % in covariance (it was 48 %).
+*Rank.* :math:`Q_d = G Q_c G^{\mathsf T} \Delta t` with :math:`G` of size
+:math:`16 \times 13` has rank 13 by construction, so three pivots of any
+factorisation are rounding. The factorisation must notice that and stop.
+``psdFactor`` is a pivoted Cholesky with complete diagonal pivoting and a
+rank cutoff (LAPACK ``pstrf``): every step eliminates on the largest
+remaining diagonal, and once that is below :math:`n\,\varepsilon` (the
+equilibrated diagonal is one) the rest is zero. :math:`F` is a row
+permutation of the lower-triangular factor, which the QR steps do not mind.
+
+How it was found. Until v0.19.0 ``psdFactor`` was an unscaled pivoted LDLᵀ
+whose negative pivots were clamped to zero. The 60 s replay
+(``generate_golden_vectors --duration 60 --convention ri``) disagreed between
+the square-root and the Joseph form, while Hemerion's Potter-form skeleton
+(float32, double and long double) agreed with Joseph. A recursion in
+``__float128`` (Joseph form, the recorded :math:`\Phi`, :math:`Q_d`, :math:`H`,
+:math:`R`) decided it: the accelerometer-bias :math:`z` variance (index 14)
+after 60 s was :math:`6.567\cdot10^{-7}` in quad, :math:`6.5\cdot10^{-7}` in
+Joseph and :math:`1.06\cdot10^{-6}` in the square-root form. Equilibration
+fixed that symptom (:math:`6.566\cdot10^{-7}`) but not the cause underneath:
+``Eigen::LDLT`` is not rank-revealing. On the right-invariant :math:`Q_d` it
+sometimes took a pivot of :math:`3\cdot10^{-16}` while unit pivots remained;
+dividing by it produced a later pivot of :math:`-4.1`, the clamp dropped it,
+and the factor rebuilt the position block of :math:`Q_d` up to four times too
+large. That happened in 154 of the 1500 predicts of
+``test_CovarianceForm.cpp``, whose right-invariant check then failed on every
+CI platform by different amounts (the replay of the generated C against the
+golden vectors failed too: rounding-level differences in :math:`Q_d` changed
+which wrong factor came out). The same ``__float128`` recursion on the test
+scenario measured the damage, as the largest error of :math:`P` relative to
+:math:`\sqrt{P_{ii} P_{jj}}`:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 50 25 25
+
+   * - Right-invariant, double, against ``__float128`` Joseph
+     - 15 s
+     - 60 s
+   * - square-root, equilibrated LDLᵀ (the intermediate state)
+     - :math:`7.0\cdot10^{-5}`
+     - :math:`2.6\cdot10^{-3}`
+   * - square-root, pivoted Cholesky with rank cutoff (v0.19.1)
+     - :math:`3.4\cdot10^{-13}`
+     - :math:`5.0\cdot10^{-12}`
+   * - Joseph
+     - :math:`6.0\cdot10^{-11}`
+     - :math:`3.1\cdot10^{-9}`
+
+An eigendecomposition of the equilibrated matrix and the structured factor
+:math:`G\,\sqrt{Q_c \Delta t}` (no factorisation at all) did as well as the
+pivoted Cholesky; the pivoted Cholesky was chosen because it needs neither an
+iterative solver nor :math:`G` at the call site. The left-invariant :math:`Q_d` has exact zeros
+where the right-invariant one has rounding, so no pivot was ever clamped and
+both forms were within :math:`10^{-13}` of quad throughout. On the committed
+60 s replay (9300 records) the reference is now within :math:`3.6\cdot10^{-12}`
+of the quad recursion at every record and the index-14 variance is
+:math:`6.476091\cdot10^{-7}` in the square-root form, in Joseph and in quad
+(a different trajectory from the numbers above: the gains, and with them the
+recorded :math:`\Phi`, depend on the covariance). ``test_CovarianceForm.cpp``
+now holds both conventions to the same limits, about a hundred times the
+observed differences.
 
 The lesson for later changes to the covariance code: a disagreement between
 two correct-looking forms is settled by a higher-precision recursion on the
 same :math:`\Phi`, :math:`Q_d`, :math:`H`, :math:`R`, not by deciding which
-form is more trustworthy, and not by loosening the test tolerance. The 1 s
-golden vectors were not affected by the order of magnitude that matters for
-replay, but they were regenerated.
+form is more trustworthy, and not by loosening the test tolerance. A fix is
+finished when the higher-precision recursion agrees, not when the symptom
+that started the search is gone. The golden vectors were regenerated after
+each fix.
 
 Initial covariance
 ^^^^^^^^^^^^^^^^^^

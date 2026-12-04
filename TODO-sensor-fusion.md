@@ -151,10 +151,25 @@ readable from either. Brought in line with Hemerion `main` at `be5a19a`
       relative error per predict on the attitude/velocity/position diagonals).
       Fix: Jacobi equilibration (D = diag sqrt(M_ii)) before the LDLT. After it
       the 60 s accel-bias-z variance is 6.566e-7 against quad 6.567e-7 (was
-      1.06e-6), the double RI forms agree to 1e-5 (tolerances in
-      `test_CovarianceForm.cpp` tightened from 1e-3), the 1 s golden vectors
-      were regenerated, and Hemerion's float32 skeleton deviates from the
-      60 s reference by 2 % in covariance (was 48 %). Also open: a long float32 C++ run (the ascent, 200 s).
+      1.06e-6), the 1 s golden vectors were regenerated, and Hemerion's
+      float32 skeleton deviates from the 60 s reference by 2 % in covariance
+      (was 48 %). **That fix was incomplete (found 2026-12-04, CI of PR
+      #137):** `Eigen::LDLT` is not rank-revealing, and Qd = G Qc G^T dt has
+      rank 13 of 16. On the RI Qd it took a 3e-16 pivot while unit pivots
+      remained, the next pivot came out -4.1, the clamp dropped it, and the
+      factor rebuilt Qd's position block up to 4x wrong (154 of 1500
+      predicts). Against a __float128 Joseph recursion the square-root P was
+      off by 7e-5 (15 s) and 2.6e-3 (60 s); the RI form check and the
+      generated-C golden replay failed on every CI platform. Fix:
+      `psdFactor` is now a pivoted Cholesky with complete diagonal pivoting
+      and a rank cutoff (LAPACK pstrf), after the equilibration: 3.4e-13
+      (15 s) and 5.0e-12 (60 s) from quad, Joseph 6.0e-11 and 3.1e-9. Both
+      conventions now share the `test_CovarianceForm.cpp` limits (1e-8 on
+      P), golden vectors regenerated again; on the new 60 s run the
+      accel-bias-z variance is 6.476091e-7 in square-root, Joseph and quad
+      alike (different trajectory, so not comparable with the numbers
+      above). **Open:** rerun Hemerion's float32 skeleton against the new
+      60 s reference; the 2 % figure predates this fix. Also open: a long float32 C++ run (the ascent, 200 s).
       The 2026-10-13 "evidence" from the C++ filter on synthetic logs (RI
       0.9° tilt RMS against LI 0.11°, `test_Replay.cpp`) is **retracted**
       (2026-10-14): it was one noise seed. Over seeds 1–20 (float64, Joseph

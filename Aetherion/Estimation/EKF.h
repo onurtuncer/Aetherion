@@ -50,6 +50,10 @@
 #pragma once
 
 #include <algorithm>
+#include <cstddef>
+#include <limits>
+#include <utility>
+#include <vector>
 
 #include <Eigen/Cholesky>
 #include <Eigen/Dense>
@@ -76,28 +80,62 @@ namespace Aetherion::Estimation {
 
     namespace covariance_detail {
 
-        /// F with F F^T = M for a symmetric positive semi-definite M, from the
-        /// pivoted LDLT (F = P^T L sqrt(D)); negative pivots from rounding are
-        /// clamped to zero. F is not triangular, which the QR steps do not need.
+        /// F with F F^T = M for a symmetric positive semi-definite M, possibly
+        /// rank-deficient (Qd = G Qc G^T dt has rank 13 of 16). F is a row
+        /// permutation of a lower-triangular factor, not triangular itself,
+        /// which the QR steps do not need. A non-finite M gives a non-finite F,
+        /// so the callers' finiteness checks still see it.
         template <class MatX>
         [[nodiscard]] MatX psdFactor(const MatX& M)
         {
-            // Jacobi-equilibrate first: M = D (D^-1 M D^-1) D with D = diag(sqrt(M_ii)).
-            // Qd and P0 mix entries many orders of magnitude apart; a plain pivoted LDLT
-            // carries elimination roundoff proportional to the largest entries and the
-            // clamp below then discards the small variances.
             using S = typename MatX::Scalar;
             const Eigen::Index n = M.rows();
+            if (!M.allFinite())
+                return MatX::Constant(n, n, std::numeric_limits<S>::quiet_NaN());
+            // Jacobi-equilibrate first: M = D (D^-1 M D^-1) D with D = diag(sqrt(M_ii)).
+            // Qd and P0 mix entries many orders of magnitude apart; without it the
+            // elimination roundoff scales with the largest entries and swamps the
+            // small variances.
             Eigen::Matrix<S, Eigen::Dynamic, 1> sc(n);
             for (Eigen::Index i = 0; i < n; ++i)
                 sc(i) = (M(i, i) > S(0)) ? std::sqrt(M(i, i)) : S(1);
-            const MatX Ms = sc.cwiseInverse().asDiagonal() * M * sc.cwiseInverse().asDiagonal();
-            const Eigen::LDLT<MatX> ldlt(Ms);
-            const auto d = ldlt.vectorD();
-            MatX L = ldlt.matrixL();
-            for (Eigen::Index j = 0; j < L.cols(); ++j)
-                L.col(j) *= std::sqrt(std::max(d(j), S(0)));
-            return sc.asDiagonal() * (ldlt.transpositionsP().transpose() * L);
+            MatX A = sc.cwiseInverse().asDiagonal() * M * sc.cwiseInverse().asDiagonal();
+            // Pivoted Cholesky with complete diagonal pivoting and a rank cutoff
+            // (LAPACK pstrf): always eliminate on the largest remaining diagonal and
+            // stop once it is rounding. Eigen::LDLT is not rank-revealing on such a
+            // matrix: on the right-invariant Qd it took a 3e-16 pivot while unit
+            // pivots remained, the next pivot came out -4.1, clamping it rebuilt the
+            // position block of Qd up to 4x wrong, and P drifted 7e-5 (15 s) to
+            // 2.6e-3 (60 s) from a __float128 recursion (doc/sensor_fusion.rst).
+            MatX L = MatX::Zero(n, n);
+            std::vector<Eigen::Index> perm(static_cast<std::size_t>(n));
+            for (Eigen::Index i = 0; i < n; ++i)
+                perm[static_cast<std::size_t>(i)] = i;
+            const S tol = S(n) * std::numeric_limits<S>::epsilon() * std::max(A.diagonal().maxCoeff(), S(0));
+            for (Eigen::Index k = 0; k < n; ++k)
+            {
+                Eigen::Index j = 0;
+                const S dmax = A.diagonal().tail(n - k).maxCoeff(&j);
+                j += k;
+                if (!(dmax > tol))
+                    break; // the rest is rounding: rank k
+                if (j != k)
+                {
+                    A.row(k).swap(A.row(j));
+                    A.col(k).swap(A.col(j));
+                    L.row(k).swap(L.row(j));
+                    std::swap(perm[static_cast<std::size_t>(k)], perm[static_cast<std::size_t>(j)]);
+                }
+                const S lkk = std::sqrt(A(k, k));
+                L(k, k) = lkk;
+                const Eigen::Index m = n - k - 1;
+                L.col(k).tail(m) = A.col(k).tail(m) / lkk;
+                A.bottomRightCorner(m, m) -= L.col(k).tail(m) * L.col(k).tail(m).transpose();
+            }
+            MatX F(n, n);
+            for (Eigen::Index i = 0; i < n; ++i)
+                F.row(perm[static_cast<std::size_t>(i)]) = L.row(i);
+            return sc.asDiagonal() * F;
         }
 
     } // namespace covariance_detail
