@@ -7,6 +7,7 @@
 add_executable(
   test_estimation
   test_Configuration.cpp
+  test_CovarianceForm.cpp
   test_EKF.cpp
   test_GoldenVectors.cpp
   test_LogContract.cpp

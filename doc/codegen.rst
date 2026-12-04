@@ -281,6 +281,77 @@ Gaussian); the outputs are whatever ``InvariantEKF<double, C>`` computes from
 them. The files are committed. Regenerate them only when the reference filter
 changes deliberately, and say so: Hemerion's replay test reads them.
 
+Long runs
+"""""""""
+
+``--duration`` takes seconds. The committed files are 1 s (155 records). A
+longer run exercises what a second cannot: weakly observable states, whose
+variance moves over tens of seconds, and rounding that accumulates. For
+example
+
+.. code-block:: console
+
+   generate_golden_vectors --out /tmp/g60 --convention ri --duration 60
+
+writes 9300 records (about 33 MB). Do not commit it; pass it to the replay
+under test instead (Hemerion's ``test_hemerion_gnc_replay`` takes the file as
+``argv[1]``). Compare a long run in :math:`\sigma`-normalised terms (the
+deviation of each state divided by the reference's own standard deviation
+for it, the covariance entry by entry relative to
+:math:`\sqrt{P_{ii}P_{jj}}`), not against the absolute tolerances of the 1 s
+file, which were set for a different thing: they check that two
+implementations compute the same arithmetic, not that they stay close for a
+minute.
+
+A long golden is only as good as the reference that wrote it. Before
+v0.19.1 the 60 s file recorded a square-root covariance whose accelerometer-bias
+variance was off by up to 1.6 times, because the covariance factorisation
+dropped small variances (:ref:`sensor-fusion-sqrt-covariance`). If a long
+replay shows a disagreement that persists across precisions of the
+implementation under test (float32, double and long double all agree with
+each other and not with the reference), suspect the reference and check it as
+in the next section.
+
+Checking the reference against a wide recursion
+"""""""""""""""""""""""""""""""""""""""""""""""
+
+The covariance recursion is linear in :math:`P` given
+:math:`\Phi_k, Q_{d,k}, H_k, R_k`. Those matrices are what the filter itself
+produced, so a second recursion on the same matrices in a wider type is an
+independent check of the *covariance arithmetic* (factorisation, QR,
+update), isolated from the model and from the state. It does not check the
+matrices themselves.
+
+Procedure, as used on 2026-12-03:
+
+1. In a scratch copy of ``EKF.h`` (never committed), keep a ``__float128``
+   copy ``Pq`` of the covariance. At ``initialise`` set it from :math:`P_0`.
+2. After each predict set :math:`P_q \leftarrow \Phi P_q \Phi^{\mathsf T}
+   + Q_d`, with :math:`\Phi` and :math:`Q_d` converted from the filter's
+   double values.
+3. At each update run the Joseph update on :math:`P_q` in quad, using the
+   filter's :math:`H` and :math:`R`; the gain comes from :math:`P_q` itself
+   (invert :math:`S` by Gauss-Jordan; :math:`S` is at most 3 x 3).
+4. Periodically print the quad diagonal next to the filter's. Agreement to
+   about :math:`10^{-6}` relative after 60 s is the target; the
+   weakly observable entries (accelerometer-bias :math:`z`, index 14, and
+   index 13 in the right-invariant run) are where an error shows first.
+5. To localise a defect, restart the quad copy from the filter's own
+   :math:`P` at the start of every step and record the worst relative error
+   of the diagonal after the predict and after the update separately.
+   Errors that do not accumulate point to the step; errors that do point to
+   the recursion.
+
+Joseph is the right shadow because, evaluated in quad, it has no rounding
+to speak of and it makes no assumption about the factor of :math:`P`: whatever
+form the filter uses, the answer must agree with it.
+
+The result when this was done: the update was accurate to :math:`10^{-14}`
+and the predict was not, down to the factorisation of :math:`Q_d`
+(:ref:`sensor-fusion-sqrt-covariance`). ``__float128`` is a GCC/Clang
+extension; on MSVC use ``boost::multiprecision::cpp_bin_float_quad``. The
+whole instrument is about sixty lines.
+
 5. The file format
 ~~~~~~~~~~~~~~~~~~
 
@@ -394,9 +465,11 @@ and the same with ``li``; the golden vectors by
 ``generate_golden_vectors --out data/Estimation/GoldenVectors --convention ri``
 and ``li``, default duration 1 s.
 
-**Configuration.** Hash ``0x1e59a990edd19e83`` (right-invariant, the pinned
-value of ``test_Configuration.cpp``) and ``0x9055067ccc7acb60``
-(left-invariant). Header: ``ERROR_DIM 16``, ``NOISE_DIM 13``, block offsets
+**Configuration.** Hash ``0x9eb76d407a6991d9`` (right-invariant, square-root
+covariance, the pinned value of ``test_Configuration.cpp``) and
+``0x24fa884d9f16c890`` (left-invariant, square-root). Until 2026-12-03 the
+descriptor had no covariance line and the hashes were ``0x1e59a990edd19e83``
+and ``0x9055067ccc7acb60``. Header: ``ERROR_DIM 16``, ``NOISE_DIM 13``, block offsets
 nav core 0, gyro bias 9, accel bias 12, baro bias 15.
 
 **Generated sizes.** Generation takes 0.06–0.21 s per convention.
@@ -522,9 +595,10 @@ generator reproduces both files byte for byte, and the reference filter
 reproduces them exactly (``test_GoldenVectors.cpp``).
 
 An independent filter made only of the generated C, with its own covariance
-algebra (an explicit inverse of the innovation covariance instead of the
-reference's LDLT solve), replays them within tolerance. Largest deviation as
-a fraction of the allowed one, over all 155 records:
+algebra (the Joseph form with an explicit inverse of the innovation
+covariance, where the reference carries a square-root factor), replays them
+within tolerance. Largest deviation as a fraction of the allowed one, over
+all 155 records:
 
 .. list-table::
    :header-rows: 1
@@ -534,35 +608,40 @@ a fraction of the allowed one, over all 155 records:
      - RI
      - LI
    * - attitude
-     - 0.051
+     - 0.060
      - 0.0014
    * - velocity
-     - 6.3e-4
+     - 4.3e-4
      - 2.7e-4
    * - position
-     - 1.3e-3
+     - 2.1e-4
      - 8.7e-5
    * - gyro bias
-     - 4.4e-4
+     - 5.3e-4
      - 3.4e-5
    * - accel bias
-     - 1.9e-3
+     - 3.0e-3
      - 1.1e-3
    * - baro bias
      - 8.1e-3
      - 6.2e-3
    * - covariance
-     - 1.4e-3
-     - 6.7e-6
+     - 1.0e-3
+     - 6.9e-6
    * - innovation
      - 0.092
      - 0.10
    * - NIS
-     - 0.091
+     - 0.057
      - 0.074
 
 The worst is 0.10: at least a factor of ten of margin for a correct
-double-precision implementation. The comparison is shown to fail when it
+double-precision implementation. The independence matters: this replay is what
+caught the rank defect of ``psdFactor`` (:doc:`sensor_fusion`, "``psdFactor``:
+equilibration and a rank-revealing factorisation"). Against the right-invariant
+golden vectors of that intermediate state it missed by up to 386 times the
+tolerance on every CI platform, because the reference's square-root
+covariance, not the replay, was wrong. The comparison is shown to fail when it
 should:
 
 * every predict's :math:`dt` scaled by :math:`1 + 10^{-6}`: every quantity
