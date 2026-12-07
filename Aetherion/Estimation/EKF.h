@@ -24,7 +24,10 @@
 //   update*(...)        z, H, R from MeasurementModels<S>::*<C>;
 //                       S = H P H^T + R,  K = P H^T S^-1,
 //                       x <- x.retract<C>(K z),
-//                       P <- (I - K H) P (I - K H)^T + K R K^T  (Joseph form).
+//                       P <- (I - K H) P (I - K H)^T + K R K^T  (Joseph form), or,
+//                       in the default square-root form (CovarianceForm), the
+//                       factor F of P = F F^T by QR (time update) and the Kailath
+//                       pre-array (measurement update); covariance() is F F^T.
 //                       A measurement the configuration does not carry is
 //                       skipped (state dimension never changes); the result
 //                       says so.
@@ -47,6 +50,10 @@
 #pragma once
 
 #include <algorithm>
+#include <cstddef>
+#include <limits>
+#include <utility>
+#include <vector>
 
 #include <Eigen/Cholesky>
 #include <Eigen/Dense>
@@ -71,7 +78,69 @@ namespace Aetherion::Estimation {
         S nis = S(0);          ///< normalised innovation squared, z^T S^-1 z (chi^2 with `dim` dof if consistent)
     };
 
-    template <class S, ErrorConvention C>
+    namespace covariance_detail {
+
+        /// F with F F^T = M for a symmetric positive semi-definite M, possibly
+        /// rank-deficient (Qd = G Qc G^T dt has rank 13 of 16). F is a row
+        /// permutation of a lower-triangular factor, not triangular itself,
+        /// which the QR steps do not need. A non-finite M gives a non-finite F,
+        /// so the callers' finiteness checks still see it.
+        template <class MatX>
+        [[nodiscard]] MatX psdFactor(const MatX& M)
+        {
+            using S = typename MatX::Scalar;
+            const Eigen::Index n = M.rows();
+            if (!M.allFinite())
+                return MatX::Constant(n, n, std::numeric_limits<S>::quiet_NaN());
+            // Jacobi-equilibrate first: M = D (D^-1 M D^-1) D with D = diag(sqrt(M_ii)).
+            // Qd and P0 mix entries many orders of magnitude apart; without it the
+            // elimination roundoff scales with the largest entries and swamps the
+            // small variances.
+            Eigen::Matrix<S, Eigen::Dynamic, 1> sc(n);
+            for (Eigen::Index i = 0; i < n; ++i)
+                sc(i) = (M(i, i) > S(0)) ? std::sqrt(M(i, i)) : S(1);
+            MatX A = sc.cwiseInverse().asDiagonal() * M * sc.cwiseInverse().asDiagonal();
+            // Pivoted Cholesky with complete diagonal pivoting and a rank cutoff
+            // (LAPACK pstrf): always eliminate on the largest remaining diagonal and
+            // stop once it is rounding. Eigen::LDLT is not rank-revealing on such a
+            // matrix: on the right-invariant Qd it took a 3e-16 pivot while unit
+            // pivots remained, the next pivot came out -4.1, clamping it rebuilt the
+            // position block of Qd up to 4x wrong, and P drifted 7e-5 (15 s) to
+            // 2.6e-3 (60 s) from a __float128 recursion (doc/sensor_fusion.rst).
+            MatX L = MatX::Zero(n, n);
+            std::vector<Eigen::Index> perm(static_cast<std::size_t>(n));
+            for (Eigen::Index i = 0; i < n; ++i)
+                perm[static_cast<std::size_t>(i)] = i;
+            const S tol = S(n) * std::numeric_limits<S>::epsilon() * std::max(A.diagonal().maxCoeff(), S(0));
+            for (Eigen::Index k = 0; k < n; ++k)
+            {
+                Eigen::Index j = 0;
+                const S dmax = A.diagonal().tail(n - k).maxCoeff(&j);
+                j += k;
+                if (!(dmax > tol))
+                    break; // the rest is rounding: rank k
+                if (j != k)
+                {
+                    A.row(k).swap(A.row(j));
+                    A.col(k).swap(A.col(j));
+                    L.row(k).swap(L.row(j));
+                    std::swap(perm[static_cast<std::size_t>(k)], perm[static_cast<std::size_t>(j)]);
+                }
+                const S lkk = std::sqrt(A(k, k));
+                L(k, k) = lkk;
+                const Eigen::Index m = n - k - 1;
+                L.col(k).tail(m) = A.col(k).tail(m) / lkk;
+                A.bottomRightCorner(m, m) -= L.col(k).tail(m) * L.col(k).tail(m).transpose();
+            }
+            MatX F(n, n);
+            for (Eigen::Index i = 0; i < n; ++i)
+                F.row(perm[static_cast<std::size_t>(i)]) = L.row(i);
+            return sc.asDiagonal() * F;
+        }
+
+    } // namespace covariance_detail
+
+    template <class S, ErrorConvention C, CovarianceForm Form = kCovarianceForm>
     class InvariantEKF
     {
     public:
@@ -82,6 +151,7 @@ namespace Aetherion::Estimation {
         using State = EstimationState<S>;
 
         static constexpr ErrorConvention kConvention = C;
+        static constexpr CovarianceForm kForm = Form;
 
         InvariantEKF(Configuration cfg, LciFrame<S> frame, ProcessNoise<S> noise)
             : cfg_(cfg)
@@ -89,6 +159,7 @@ namespace Aetherion::Estimation {
             , measurements_(frame)
             , Qc_(model_.continuousNoiseCovariance(cfg, noise))
             , P_(MatX::Zero(cfg.dimension(), cfg.dimension()))
+            , F_(MatX::Zero(cfg.dimension(), cfg.dimension()))
         {
         }
 
@@ -98,6 +169,11 @@ namespace Aetherion::Estimation {
         {
             x_ = x0;
             P_ = P0;
+            if constexpr (Form == CovarianceForm::SquareRoot)
+            {
+                F_ = covariance_detail::psdFactor<MatX>(P0);
+                P_ = F_ * F_.transpose();
+            }
         }
 
         [[nodiscard]] const State& state() const { return x_; }
@@ -137,8 +213,22 @@ namespace Aetherion::Estimation {
         {
             MatX Phi, Qd;
             x_ = model_.template step<C>(cfg_, x_, u, dt, Qc_, Phi, Qd);
-            P_ = Phi * P_ * Phi.transpose() + Qd;
-            symmetrise();
+            if constexpr (Form == CovarianceForm::SquareRoot)
+            {
+                // QR of the pre-array [Phi F, Lq]^T: R^T is the new factor.
+                const int n = cfg_.dimension();
+                MatX A(2 * n, n);
+                A.topRows(n) = (Phi * F_).transpose();
+                A.bottomRows(n) = covariance_detail::psdFactor<MatX>(Qd).transpose();
+                const Eigen::HouseholderQR<MatX> qr(A);
+                const MatX R = qr.matrixQR().topRows(n).template triangularView<Eigen::Upper>();
+                F_ = R.transpose();
+                P_ = F_ * F_.transpose();
+            } else
+            {
+                P_ = Phi * P_ * Phi.transpose() + Qd;
+                symmetrise();
+            }
         }
 
         /// GNSS position in LCI with its covariance in LCI (MeasurementModels::gnssPositionLci / nedToLci).
@@ -186,7 +276,8 @@ namespace Aetherion::Estimation {
         MeasurementModels<S> measurements_;
         MatX Qc_;
         State x_;
-        MatX P_;
+        MatX P_; ///< the covariance; in square-root form always F_ F_^T
+        MatX F_; ///< square-root form only: P = F_ F_^T
 
         UpdateResult<S> update(const VecX& z, const MatX& H, const MatX& R)
         {
@@ -220,6 +311,49 @@ namespace Aetherion::Estimation {
                 }
             }
 
+            if constexpr (Form == CovarianceForm::SquareRoot)
+                return updateSquareRoot(z, H, R, r);
+            else
+                return updateJoseph(z, H, R, r);
+        }
+
+        UpdateResult<S> updateSquareRoot(const VecX& z, const MatX& H, const MatX& R, UpdateResult<S> r)
+        {
+            // Kailath pre-array B = [[Rc, H F], [0, F]] with R = Rc Rc^T. Triangularise
+            // by QR of B^T: B Theta = L, lower triangular, L = [[Re, 0], [Kbar, F+]]
+            // with S = Re Re^T, K = Kbar Re^-1, P+ = F+ F+^T (P+ = (I-KH)P, the
+            // factored form of the Joseph update).
+            const int n = cfg_.dimension();
+            const int m = static_cast<int>(z.size());
+            MatX B = MatX::Zero(m + n, m + n);
+            B.topLeftCorner(m, m) = covariance_detail::psdFactor<MatX>(R);
+            B.topRightCorner(m, n) = H * F_;
+            B.bottomRightCorner(n, n) = F_;
+            const Eigen::HouseholderQR<MatX> qr(B.transpose().eval());
+            MatX L = MatX(qr.matrixQR().template triangularView<Eigen::Upper>()).transpose();
+            for (int j = 0; j < m + n; ++j) // positive diagonal: fixes Re's sign
+                if (L(j, j) < S(0))
+                    L.col(j) *= S(-1);
+            const MatX Re = L.topLeftCorner(m, m);
+            if (!L.allFinite() || Re.diagonal().minCoeff() <= S(0))
+            {
+                r.rejected = true;
+                return r;
+            }
+            const auto ReL = Re.template triangularView<Eigen::Lower>();
+            const VecX w = ReL.solve(z);                                                            // Re^-1 z
+            const MatX K = ReL.transpose().solve(L.bottomLeftCorner(n, m).transpose()).transpose(); // Kbar Re^-1
+
+            r.applied = true;
+            r.nis = w.squaredNorm();
+            x_ = x_.template retract<C>(cfg_, K * z);
+            F_ = L.bottomRightCorner(n, n);
+            P_ = F_ * F_.transpose();
+            return r;
+        }
+
+        UpdateResult<S> updateJoseph(const VecX& z, const MatX& H, const MatX& R, UpdateResult<S> r)
+        {
             const int n = cfg_.dimension();
             const MatX PHt = P_ * H.transpose();
             const MatX Sm = H * PHt + R;

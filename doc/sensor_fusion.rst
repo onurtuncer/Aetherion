@@ -522,7 +522,67 @@ ANEES in the 20 s after reacquisition was 1.06 and 0.96.
    grows to about 50°. Both filters become overconfident, RI more so (ANEES
    14.9 against 7.3).
 
-**Caveats.** One trajectory family and one sensor grade; no covariance
+**Follow-up: square-root covariance and a rocket ascent (2026-12-03).**
+``scripts/iekf_sqrt_f32.py`` adds a float32 square-root covariance (QR
+time update, Kailath pre-array measurement update; equivalent in conditioning
+to UD) to the same paired runs, 20 seeds per scenario. Second-half RMS and
+ANEES, float32; LI with Joseph and with square-root covariance agree to the
+digit shown.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Scenario
+     - LI yaw° / tilt° / ANEES
+     - RI + Joseph
+     - RI + square-root
+   * - Nominal
+     - 0.05 / 0.069 / 16.3
+     - fails 20/20
+     - 0.05 / 0.068 / 15.5
+   * - GNSS outage
+     - 0.10 / 0.083 / 18.9
+     - fails 20/20
+     - 0.09 / 0.079 / 16.0
+   * - 45° heading error
+     - 0.07 / 0.212 / 283
+     - fails 20/20
+     - 0.05 / 0.071 / 18.4
+   * - 120° heading error
+     - 0.21 / 1.22 / 28 500
+     - fails 20/20
+     - 0.06 / 0.141 / 150
+   * - 150 km out, straight, weak yaw
+     - 32 / 0.86 / 94
+     - fails 20/20
+     - 41 / 1.40 / 6 363
+   * - Rocket ascent (Scenario 17, 0 to 200 s)
+     - 0.42 / 0.911 / 319
+     - fails 20/20
+     - 0.28 / 0.323 / 15.3
+
+(ANEES here is the mean NEES; about 16 is consistent for the 16-state
+filter.) The rocket case takes the Aetherion Scenario 17 velocity profile as
+truth, with body x along the specific force, pad-surveyed initial attitude
+(1° yaw, 0.2° tilt), GNSS only and the same MEMS-class sensors.
+
+* RI fails with the Joseph form in every scenario; with the square-root
+  form it is as good as LI in normal operation and clearly better under
+  large heading error (finding 2).
+* On the rocket ascent LI is about twenty times overconfident and RI is
+  consistent. Thrust and gravity-turn acceleration keep yaw observable, so
+  the weak-yaw failure of RI seen in 150 km straight flight does not appear.
+* RI is still worse in long, non-accelerating flight far from the origin
+  (the 150 km row), so LI remains the better choice for coast phases.
+
+**Decision (2026-12-03).** The convention stays a template parameter. The
+default for the rocket is right-invariant with a square-root covariance; the
+covariance form is part of the configuration descriptor. Caveats: NumPy
+prototype, idealised thrust-aligned attitude, no Earth rotation, MEMS-grade
+sensors, and a flight computer with a double-precision FPU could use a
+Joseph-form float64 covariance instead.
+
+**Caveats (first study).** One trajectory family and one sensor grade; no covariance
 reset after updates; float32 tested only with the Joseph form. A covariance
 reset (re-anchoring :math:`P` with :math:`\Ad_{\Exp(\delta)}` or the
 corresponding Jacobian after each update) acts exactly on the second-order
@@ -804,13 +864,14 @@ Configuration hash
 ^^^^^^^^^^^^^^^^^^
 
 Every configuration has a canonical text **descriptor** and a 64-bit FNV-1a
-hash of it. The descriptor names the group, the error convention and the
-navigation frame, then the blocks in rank order and the measurements with
+hash of it. The descriptor names the group, the error convention, the covariance form
+and the navigation frame, then the blocks in rank order and the measurements with
 their block dependencies::
 
    aetherion.estimation/1
    group=SE2(3)
    error=right-invariant
+   covariance=square-root
    frame=LCI
    block=nav_core,9,rad[3],m/s[3],m[3],LCI,strapdown
    block=gyro_bias,3,rad/s[3],body,random_walk
@@ -820,7 +881,10 @@ their block dependencies::
    meas=gnss_velocity,3,nav_core
    meas=barometer,1,nav_core+baro_bias
 
-(``error=right-invariant`` is provisional; see the error convention above.)
+(``error=right-invariant`` is the default; the convention stays a template
+parameter. ``covariance=square-root`` is the covariance form, also a template
+parameter of ``InvariantEKF``; see the follow-up study above. The descriptor
+text and hash changed on 2026-12-03 when this line was added.)
 Generated code and golden vectors carry the hash, so the flight software can
 reject a mismatch. The hash of the first configuration is pinned in
 ``tests/Estimation/test_Configuration.cpp``: changing a block, a measurement
@@ -1234,7 +1298,10 @@ The gain and covariance update are the standard ones,
    \hat x^+ = \hat x \boxplus_C \delta, \qquad
    P^+ = (I - KH)\,P\,(I - KH)^{\mathsf T} + K R K^{\mathsf T}.
 
-The Joseph form is algebraically equal to :math:`(I - KH)P` for the
+This is the Joseph form of the covariance update, the ``Joseph`` option of
+``CovarianceForm``; the default ``SquareRoot`` form is described in
+:ref:`sensor-fusion-sqrt-covariance` and gives the same result in exact
+arithmetic. The Joseph form is algebraically equal to :math:`(I - KH)P` for the
 optimal gain. It stays symmetric and positive semi-definite for *any*
 :math:`K`, including one perturbed by rounding, which is why it was chosen
 and why it is the baseline for the float32 question of step 7b. :math:`S`
@@ -1250,6 +1317,141 @@ observable) is therefore applied as a rotation of the whole extended pose,
 which carries velocity and position with it. This, together with the
 missing covariance reset below, is where the two conventions part company
 (:ref:`sensor-fusion-convention-evidence`).
+
+.. _sensor-fusion-sqrt-covariance:
+
+Square-root covariance
+^^^^^^^^^^^^^^^^^^^^^^
+
+``InvariantEKF<S, C, Form>`` carries the covariance in one of two forms,
+selected by the third template parameter ``CovarianceForm`` (default
+``kCovarianceForm`` in ``Configuration.h``, currently ``SquareRoot``). The
+form is part of the configuration descriptor (``covariance=square-root`` or
+``covariance=joseph``) and therefore of the hash, so goldens and generated
+code generated for one form are refused by a build expecting the other.
+
+``Joseph``
+   :math:`P` is stored and updated as written above.
+
+``SquareRoot``
+   A factor :math:`F` with :math:`P = F F^{\mathsf T}` is stored; :math:`P`
+   is only formed as a cached product for scoring and read-back.
+
+   *Initialisation.* :math:`F_0` is a factor of :math:`P_0`
+   (``covariance_detail::psdFactor``, below).
+
+   *Predict.* With :math:`L_q` a factor of :math:`Q_d`, the QR
+   decomposition
+
+   .. math::
+
+      \begin{bmatrix} (\Phi F)^{\mathsf T} \\ L_q^{\mathsf T}\end{bmatrix}
+      = Q \begin{bmatrix} F^{+\mathsf T} \\ 0 \end{bmatrix}
+
+   gives the new factor :math:`F^{+}` without ever forming
+   :math:`\Phi P \Phi^{\mathsf T} + Q_d`, so the condition number seen by the
+   arithmetic is that of :math:`F`, the square root of that of :math:`P`.
+
+   *Update.* The Kailath pre-array: with :math:`R = L_r L_r^{\mathsf T}`,
+   triangularise :math:`\begin{bmatrix} L_r & H F \\ 0 & F \end{bmatrix}`
+   (rows signed so the diagonal is positive). The blocks give the factor of
+   :math:`S`, :math:`\bar K = P H^{\mathsf T} L_e^{-\mathsf T}` and the new
+   :math:`F^{+}`; the gain is :math:`K = \bar K L_e^{-1}`. The result is
+   positive semi-definite by construction for any rounding in the factors.
+
+Why it is the default. In single precision the right-invariant :math:`P` of
+the rocket ascent has a condition number near :math:`10^{13}` (world-frame
+coordinates coupled through :math:`[\hat p]_\times` and :math:`[\hat v]_\times`).
+Joseph loses positive definiteness there; the square-root form does not
+(:ref:`sensor-fusion-convention-evidence`, follow-up of 2026-12-03).
+
+``psdFactor``: equilibration and a rank-revealing factorisation
+""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
+
+``covariance_detail::psdFactor`` returns :math:`F` with :math:`F F^{\mathsf T} = M`
+for a symmetric positive semi-definite :math:`M`. It factors :math:`P_0`,
+:math:`Q_d` and :math:`R`. Any new code that factors a covariance must go
+through it, never through a bare ``Eigen::LDLT`` or ``Eigen::LLT``. Two
+properties of the inputs shape it, and each one was learnt from a defect.
+
+*Scale.* :math:`Q_d` and :math:`P_0` mix entries many orders of magnitude
+apart (position variances of :math:`10^{4}` beside bias-walk variances of
+:math:`10^{-14}`). Elimination error scales with the *largest* entries, so
+on such a matrix it swamps the small pivots, and a clamp of negative pivots
+then discards them. ``psdFactor`` therefore equilibrates first: with
+:math:`D_s = \mathrm{diag}(\sqrt{M_{ii}})` it factorises
+:math:`D_s^{-1} M D_s^{-1}`, whose diagonal is one, and multiplies :math:`D_s`
+back into the factor.
+
+*Rank.* :math:`Q_d = G Q_c G^{\mathsf T} \Delta t` with :math:`G` of size
+:math:`16 \times 13` has rank 13 by construction, so three pivots of any
+factorisation are rounding. The factorisation must notice that and stop.
+``psdFactor`` is a pivoted Cholesky with complete diagonal pivoting and a
+rank cutoff (LAPACK ``pstrf``): every step eliminates on the largest
+remaining diagonal, and once that is below :math:`n\,\varepsilon` (the
+equilibrated diagonal is one) the rest is zero. :math:`F` is a row
+permutation of the lower-triangular factor, which the QR steps do not mind.
+
+How it was found. Until v0.19.0 ``psdFactor`` was an unscaled pivoted LDLᵀ
+whose negative pivots were clamped to zero. The 60 s replay
+(``generate_golden_vectors --duration 60 --convention ri``) disagreed between
+the square-root and the Joseph form, while Hemerion's Potter-form skeleton
+(float32, double and long double) agreed with Joseph. A recursion in
+``__float128`` (Joseph form, the recorded :math:`\Phi`, :math:`Q_d`, :math:`H`,
+:math:`R`) decided it: the accelerometer-bias :math:`z` variance (index 14)
+after 60 s was :math:`6.567\cdot10^{-7}` in quad, :math:`6.5\cdot10^{-7}` in
+Joseph and :math:`1.06\cdot10^{-6}` in the square-root form. Equilibration
+fixed that symptom (:math:`6.566\cdot10^{-7}`) but not the cause underneath:
+``Eigen::LDLT`` is not rank-revealing. On the right-invariant :math:`Q_d` it
+sometimes took a pivot of :math:`3\cdot10^{-16}` while unit pivots remained;
+dividing by it produced a later pivot of :math:`-4.1`, the clamp dropped it,
+and the factor rebuilt the position block of :math:`Q_d` up to four times too
+large. That happened in 154 of the 1500 predicts of
+``test_CovarianceForm.cpp``, whose right-invariant check then failed on every
+CI platform by different amounts (the replay of the generated C against the
+golden vectors failed too: rounding-level differences in :math:`Q_d` changed
+which wrong factor came out). The same ``__float128`` recursion on the test
+scenario measured the damage, as the largest error of :math:`P` relative to
+:math:`\sqrt{P_{ii} P_{jj}}`:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 50 25 25
+
+   * - Right-invariant, double, against ``__float128`` Joseph
+     - 15 s
+     - 60 s
+   * - square-root, equilibrated LDLᵀ (the intermediate state)
+     - :math:`7.0\cdot10^{-5}`
+     - :math:`2.6\cdot10^{-3}`
+   * - square-root, pivoted Cholesky with rank cutoff (v0.19.1)
+     - :math:`3.4\cdot10^{-13}`
+     - :math:`5.0\cdot10^{-12}`
+   * - Joseph
+     - :math:`6.0\cdot10^{-11}`
+     - :math:`3.1\cdot10^{-9}`
+
+An eigendecomposition of the equilibrated matrix and the structured factor
+:math:`G\,\sqrt{Q_c \Delta t}` (no factorisation at all) did as well as the
+pivoted Cholesky; the pivoted Cholesky was chosen because it needs neither an
+iterative solver nor :math:`G` at the call site. The left-invariant :math:`Q_d` has exact zeros
+where the right-invariant one has rounding, so no pivot was ever clamped and
+both forms were within :math:`10^{-13}` of quad throughout. On the committed
+60 s replay (9300 records) the reference is now within :math:`3.6\cdot10^{-12}`
+of the quad recursion at every record and the index-14 variance is
+:math:`6.476091\cdot10^{-7}` in the square-root form, in Joseph and in quad
+(a different trajectory from the numbers above: the gains, and with them the
+recorded :math:`\Phi`, depend on the covariance). ``test_CovarianceForm.cpp``
+now holds both conventions to the same limits, about a hundred times the
+observed differences.
+
+The lesson for later changes to the covariance code: a disagreement between
+two correct-looking forms is settled by a higher-precision recursion on the
+same :math:`\Phi`, :math:`Q_d`, :math:`H`, :math:`R`, not by deciding which
+form is more trustworthy, and not by loosening the test tolerance. A fix is
+finished when the higher-precision recursion agrees, not when the symptom
+that started the search is gone. The golden vectors were regenerated after
+each fix.
 
 Initial covariance
 ^^^^^^^^^^^^^^^^^^
@@ -1659,8 +1861,10 @@ Reference filter (step 6)
 ``Aetherion/Estimation/EKF.h`` is the reference filter,
 ``InvariantEKF<S, C>``: ``predict()`` through ``ProcessModel::step<C>``,
 ``updateGnssPosition()``, ``updateGnssVelocity()``, ``updateBarometer()``
-through the measurement models, with the Joseph-form covariance update and
-the state corrected by ``retract<C>``. A measurement the configuration does
+through the measurement models, with the covariance carried in the form
+chosen by the ``Form`` template parameter (square-root by default, Joseph
+available; :ref:`sensor-fusion-sqrt-covariance`) and the state corrected by
+``retract<C>``. A measurement the configuration does
 not carry is skipped and the result says so. An update whose ``R`` is not
 finite, symmetric and positive semi-definite is refused
 (``UpdateResult::rejected``) and changes nothing; a singular ``R`` -- a

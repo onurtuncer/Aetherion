@@ -18,7 +18,7 @@
 // - Measurement availability at run time is handled by skipping updates, never
 //   by changing the configuration: the state dimension is fixed at build time.
 // - The hash is FNV-1a 64 over a canonical text descriptor that also names the
-//   group, the error convention and the navigation frame. Generated code and
+//   group, the error convention, the covariance form and the navigation frame. Generated code and
 //   golden vectors (step 8) carry it, so Hemerion can reject a mismatch.
 // ------------------------------------------------------------------------------
 
@@ -82,6 +82,10 @@ namespace Aetherion::Estimation {
     // this is only the default, i.e. the one generated code carries until the
     // decision is taken. Changing it changes the default configuration hash.
     inline constexpr ErrorConvention kErrorConvention = ErrorConvention::RightInvariant;
+    // Decided 2026-12-03 (doc/sensor_fusion.rst, rocket ascent): right-invariant
+    // needs a square-root covariance in float32. Default form of the filter and
+    // of the hash; Joseph stays available (e.g. a double-precision target).
+    inline constexpr CovarianceForm kCovarianceForm = CovarianceForm::SquareRoot;
     inline constexpr std::string_view kNavigationFrame = "LCI";
 
     class Configuration
@@ -145,7 +149,8 @@ namespace Aetherion::Estimation {
         /// rank order, measurements in library order. The error convention is
         /// named explicitly because the same block set linearised the other way
         /// is a different filter (different F, H and corrected state).
-        [[nodiscard]] std::string descriptor(ErrorConvention convention = kErrorConvention) const
+        [[nodiscard]] std::string descriptor(ErrorConvention convention = kErrorConvention,
+            CovarianceForm form = kCovarianceForm) const
         {
             std::string d;
             auto line = [&d](std::initializer_list<std::string_view> parts) {
@@ -156,6 +161,7 @@ namespace Aetherion::Estimation {
             line({ kDescriptorVersion });
             line({ "group=", kGroup });
             line({ "error=", toString(convention) });
+            line({ "covariance=", toString(form) });
             line({ "frame=", kNavigationFrame });
             for (const BlockSpec& s : kBlockLibrary)
             {
@@ -183,11 +189,12 @@ namespace Aetherion::Estimation {
             return d;
         }
 
-        /// FNV-1a 64 of descriptor(convention).
-        [[nodiscard]] std::uint64_t hash(ErrorConvention convention = kErrorConvention) const
+        /// FNV-1a 64 of descriptor(convention, form).
+        [[nodiscard]] std::uint64_t hash(ErrorConvention convention = kErrorConvention,
+            CovarianceForm form = kCovarianceForm) const
         {
             std::uint64_t h = 0xcbf29ce484222325ULL;
-            for (unsigned char c : descriptor(convention))
+            for (unsigned char c : descriptor(convention, form))
             {
                 h ^= c;
                 h *= 0x100000001b3ULL;

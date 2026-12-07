@@ -120,8 +120,56 @@ readable from either. Brought in line with Hemerion `main` at `be5a19a`
       120° initial heading error, and at the onset of heading
       observability, where LI becomes overconfident); RI fails in float32
       with a Joseph-form covariance (every run), LI unaffected. Next:
-      covariance reset after updates in both; RI with UD / square-root in
-      float32; initial-heading sweep (5–20°) for LI; rocket trajectory.
+      covariance reset after updates in both (still open); initial-heading
+      sweep (5–20°) for LI (still open). Done 2026-12-03
+      (`scripts/iekf_sqrt_f32.py`, `doc/sensor_fusion.rst`): RI with a
+      float32 square-root covariance works in every scenario and beats LI
+      under large heading error and on the Scenario 17 rocket ascent (ANEES
+      15.3 against 319, 20 seeds); LI still wins in long straight flight far
+      from the origin. Decision: keep the convention a template parameter,
+      rocket default RI + square-root covariance. Implemented the same day: the
+      covariance form is in the configuration descriptor
+      (`covariance=square-root`; hash changed, golden vectors regenerated) and
+      `InvariantEKF<S, C, Form>` carries both forms (`CovarianceForm`,
+      default square-root; `test_CovarianceForm.cpp`: the forms agree to
+      1e-8 for LI; for RI, whose P has condition number ~1e13, Joseph itself
+      is off by ~3 % in the smallest eigenvalue even in double). The C++
+      filter also runs in float32 (`InvariantEKF<float, ...>`): RI with the
+      square-root form stays finite and positive definite over the 15 s test
+      and tracks the truth, RI with Joseph ends with a covariance that is
+      not positive definite (reported, not asserted); LI is fine in both
+      forms. Hemerion's skeleton (PR Hemerion#78) implements the same form
+      with a different algorithm (QR time update, Potter updates) and agrees
+      with the 1 s golden vectors to 1e-13 in double. **Found by the
+      60 s replay and fixed (2026-12-03):** the reference's square-root
+      covariance and the Joseph form disagreed on the weakly observable
+      accel-bias z variance by up to 2x. A 128-bit Joseph shadow recursion on
+      the same Phi, Qd, H, R showed the square-root form was wrong: its update
+      matched quad to 1e-14, but `psdFactor` (pivoted LDLT) factorised Qd
+      without scaling, so elimination roundoff proportional to the largest
+      entries swamped and clamped away the small variances (1e-7 to 6e-5
+      relative error per predict on the attitude/velocity/position diagonals).
+      Fix: Jacobi equilibration (D = diag sqrt(M_ii)) before the LDLT. After it
+      the 60 s accel-bias-z variance is 6.566e-7 against quad 6.567e-7 (was
+      1.06e-6), the 1 s golden vectors were regenerated, and Hemerion's
+      float32 skeleton deviates from the 60 s reference by 2 % in covariance
+      (was 48 %). **That fix was incomplete (found 2026-12-04, CI of PR
+      #137):** `Eigen::LDLT` is not rank-revealing, and Qd = G Qc G^T dt has
+      rank 13 of 16. On the RI Qd it took a 3e-16 pivot while unit pivots
+      remained, the next pivot came out -4.1, the clamp dropped it, and the
+      factor rebuilt Qd's position block up to 4x wrong (154 of 1500
+      predicts). Against a __float128 Joseph recursion the square-root P was
+      off by 7e-5 (15 s) and 2.6e-3 (60 s); the RI form check and the
+      generated-C golden replay failed on every CI platform. Fix:
+      `psdFactor` is now a pivoted Cholesky with complete diagonal pivoting
+      and a rank cutoff (LAPACK pstrf), after the equilibration: 3.4e-13
+      (15 s) and 5.0e-12 (60 s) from quad, Joseph 6.0e-11 and 3.1e-9. Both
+      conventions now share the `test_CovarianceForm.cpp` limits (1e-8 on
+      P), golden vectors regenerated again; on the new 60 s run the
+      accel-bias-z variance is 6.476091e-7 in square-root, Joseph and quad
+      alike (different trajectory, so not comparable with the numbers
+      above). **Open:** rerun Hemerion's float32 skeleton against the new
+      60 s reference; the 2 % figure predates this fix. Also open: a long float32 C++ run (the ascent, 200 s).
       The 2026-10-13 "evidence" from the C++ filter on synthetic logs (RI
       0.9° tilt RMS against LI 0.11°, `test_Replay.cpp`) is **retracted**
       (2026-10-14): it was one noise seed. Over seeds 1–20 (float64, Joseph
@@ -192,7 +240,8 @@ Hemerion's `AETHERION_ROOT` at that prefix; its
 - [x] Vehicle configuration and hash: `Aetherion/Estimation/Configuration.h`.
       Hash is FNV-1a 64 over a canonical text descriptor that also names
       group, error convention and frame. First configuration
-      `kNavBaroGnss16`, hash `0x1e59a990edd19e83`, pinned in
+      `kNavBaroGnss16`, hash `0x9eb76d407a6991d9` (was `0x1e59a990edd19e83`
+      until 2026-12-03, when the `covariance=` line was added), pinned in
       `tests/Estimation/test_Configuration.cpp`.
 - [x] Measurement → block dependencies (`kMeasurementLibrary`);
       `Configuration::valid()` rejects a measurement without its blocks.
