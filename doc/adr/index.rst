@@ -14,3 +14,8 @@ the record with a reference to their replacement.
    :maxdepth: 1
 
    0001-modular-estimation-architecture
+   0002-reference-frames-units-conventions
+   0003-lie-groups-manifolds
+   0004-scalar-genericity-ad
+   0005-numerical-precision-tolerances
+   0006-mathematical-verification-validation
