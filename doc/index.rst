@@ -35,6 +35,7 @@ Flight Dynamics with Spatial Vector Algebra
    kinematics_forces_dynamics
    launch_initialization
    software_impl
+   adr/index
    product_manifolds
    group_exp_log
    rkmk
