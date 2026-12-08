@@ -1,0 +1,265 @@
+.. SPDX-License-Identifier: MIT
+
+ADR implementation evidence
+===========================
+
+:Audited commit: 9ab8ff37d15303bdd06b4dba5a0321a513f02e8c
+:Audit date: 2026-12-08
+:Scope: ADR-0001 through ADR-0006
+:Method: repository tree, selected implementation and test source inspection, recorded results and GitHub CI metadata; no fresh numerical execution
+
+Decision acceptance is separate from implementation conformance. PRs #141
+and #142 were merged with maintainer authorization. No ADR is classified
+as fully implemented. Repository paths and line numbers below refer to the
+audited commit unless explicitly stated otherwise.
+
+Status definitions
+------------------
+
+* Partial: implementation/test evidence exists, but required acceptance
+  criteria remain missing or unverified.
+* Open: a required capability or enforcement mechanism is absent in the
+  inspected configuration.
+* Unverified: insufficient evidence; not a pass.
+* Complete: all applicable criteria have reproducible reviewed evidence.
+
+Baseline CI
+-----------
+
+Both ADR PR heads reported four successful workflows (six jobs): GCC
+Release including installed consumer, Windows static build, CMake format,
+ASan and UBSan. These were documentation changes, not a new scientific
+qualification campaign.
+
+* https://github.com/onurtuncer/Aetherion/pull/141/checks
+* https://github.com/onurtuncer/Aetherion/pull/142/checks
+
+At inspection the post-merge main workflows had not completed. The
+documentation workflow runs on main; its run was queued at inspection:
+https://github.com/onurtuncer/Aetherion/actions/runs/48137320245.
+Its outcome is unverified in this snapshot.
+
+Implementation matrix
+---------------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 16 14 36 34
+
+   * - Decision
+     - Status
+     - Existing evidence
+     - Outstanding acceptance
+   * - :ref:`adr-0001`
+     - Partial
+     - Aggregate target, installed consumer, documented Hemerion artifact
+       boundary.
+     - Component DAG, independent build/install, optional dependency
+       isolation, automated boundary guards, relocation and compatibility.
+   * - :ref:`adr-0002`
+     - Partial
+     - Frame notation, coordinate round trips, basis rotations, spatial
+       power invariance, LCI tests.
+     - Public frame/unit/epoch inventory, boundary schemas and additional
+       relative-motion and covariance verification.
+   * - :ref:`adr-0003`
+     - Partial
+     - SO(3), SE(3), SE_2(3) tests, retraction/error inverse, RK4 and Radau
+       convergence.
+     - Canonical Math ownership, dexp caller inventory, independent
+       two-sided differential/chart tests and domain coverage.
+   * - :ref:`adr-0004`
+     - Partial
+     - Scalar wrappers, CppAD, kept-tape and branch-crossing tests,
+       optional generated-code checks.
+     - Scalar capability matrix, branch safety and tape lifecycle
+       inventory, concurrency and derivative contracts.
+   * - :ref:`adr-0005`
+     - Partial
+     - Stable series, covariance comparisons, short float32 tests,
+       documented higher-precision adjudication.
+     - Threshold inventory, scale and precision contracts, longer
+       qualification and tolerance-change governance.
+   * - :ref:`adr-0006`
+     - Partial
+     - Independent convergence reference, exact-model tests, NASA
+       comparisons, golden vectors and CI.
+     - Claim-to-evidence register, negative controls, pinned extended
+       campaigns, statistical and release gates.
+
+Detailed evidence and gaps
+-------------------------
+
+ADR-0001: Modular architecture
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* src/CMakeLists.txt:17-52 creates a single STATIC/SHARED Aetherion
+  target, links Eigen and CppAD and adds Coordinate, FlightDynamics,
+  ODE and Serialization. Independent component exports are absent.
+* CMakeLists.txt:91 configures vendor FMI export infrastructure
+  independently of the optional FMU build switch. The package config
+  (cmake/AetherionConfig.cmake.in:42-47) loads the aggregate exports
+  and FMI helper unconditionally. The existing installed consumer
+  links the aggregate (tests/InstallConsumer/CMakeLists.txt:23-26).
+* Aetherion/Estimation/SE23.h:36-37 and MeasurementModels.h:74-84
+  depend on shared ODE/RKMK and Spatial primitives. These are
+  extraction candidates, not evidence that estimation requires
+  vehicle dynamics.
+* tests/Estimation/CMakeLists.txt:21-61 links estimator tests and
+  generator targets to the aggregate. Generator ownership remains
+  in the test build structure.
+* The tree has 156 public-tree headers/inlines. This is a count,
+  not a complete include-edge graph. No dependency-boundary
+  checker was identified in the inspected tree/workflow names.
+  Hemerion's target was not rebuilt.
+
+Open: inventory and classify every include/target edge; extract Math
+with forwarding headers, split component targets, isolate optional
+dependencies, test independent install and relocation, enforce the
+DAG including a negative fixture. Preserve the numerical baseline
+and generated-artifact contract.
+
+ADR-0002: Frames and units
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* :doc:`../frames_notation`, :doc:`../unified_notation` and
+  :doc:`../sensor_fusion` define reference conventions.
+* tests/Coordinate/test_RandomRoundTripConversion.cpp:91 exercises
+  ECI/local NED round trips; test_ECEFtoECI.cpp:41-133 tests
+  identity, basis rotations and round trips.
+* tests/Spatial/test_Power.cpp:102 checks power invariance;
+  tests/Estimation/test_ProcessModel.cpp:139 checks LCI mapping,
+  gravity and its gradient.
+
+Open: public interface, serialization and FMI frame/unit/epoch
+register; audit relative-motion transport, poles, longitude wrap,
+quaternion ordering, origins and covariance transformation coverage.
+Test gaps with independent oracles. Current evidence does not establish
+exhaustive compliance.
+
+ADR-0003: Lie groups and manifolds
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* tests/ODE/test_SO3.cpp:42-239 covers identity, known rotations,
+  Exp/Log, small angles, near-pi and AD of Log(Exp).
+* tests/ODE/test_SE3.cpp:164-282 covers composition, inverse,
+  Exp against Eigen, approximate dexp inversion and AD.
+* tests/Estimation/test_ProcessModel.cpp:101-182 covers SE_2(3),
+  retraction/error inverses and the LI/RI adjoint relation.
+* tests/RigidBody/test_ConvergenceOrder.cpp:297-380 contains
+  method-independent reference and order-4/order-5 tests.
+* Shared SO(3) remains under ODE/RKMK and SE_2(3) under Estimation.
+  The covariance chart diagnostic in PR #140 is outside this
+  main snapshot and not trajectory-level evidence.
+
+Open: map every legacy dexp caller to the ADR definition, verify both
+sides independently including translational blocks, document domains,
+add missing invalid-input cases, extract Math without behavior changes.
+
+ADR-0004: Scalar genericity and AD
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* Aetherion/ODE/RKMK/Core/Scalar.h implements generic AD detection,
+  conditional wrappers and safe series.
+* tests/ODE/test_Scalar.cpp:100-283 includes near-zero, threshold,
+  CppAD and independent integral comparisons.
+* tests/ODE/test_RadauKeptTape.cpp:175-284 covers kept vs fresh tape,
+  branch crossing, changed constants, copy isolation and stale-tape
+  rejection; test_RadauBranchCrossing.cpp:61-87 covers branch crossings.
+* tests/Estimation/test_ProcessModel.cpp:244-313 compares discrete
+  transition with finite differences and exercises CppAD.
+* tests/Estimation/codegen/test_EkfCodeGen.cpp:291-438 tests hash,
+  reference values, AD derivatives, golden replay, provenance and
+  a negative perturbation. It is conditional on optional codegen;
+  ordinary CI does not prove that these tests executed.
+
+Open: per-kernel scalar capability matrix, active conversion and
+branch audit, inactive expression safety, tape ownership and
+invalidation, qualified concurrency and optional-configuration CI.
+
+ADR-0005: Numerical precision
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* tests/ODE/test_Scalar.cpp:100-129 covers series and threshold
+  continuity.
+* tests/Estimation/test_CovarianceForm.cpp:168-208 compares Joseph
+  and square-root forms and short float32 behavior.
+* :doc:`../sensor_fusion` records ill-conditioned covariance,
+  higher-precision comparisons and equilibrated rank-revealing
+  factorization. These are historical experiments, not fresh runs.
+* Aetherion/Estimation/EKF.h:41 explicitly documents omitted
+  covariance reset; issue #139 remains open.
+
+Open: threshold inventory by purpose, units and scale; qualified
+floating-point modes; rank/reconstruction across scales; longer
+float32 qualification; reviewable tolerance changes. Agreement
+of filters does not establish physical consistency.
+
+ADR-0006: Verification and validation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* tests/RigidBody/test_ConvergenceOrder.cpp:261-387 contains exact
+  constant-twist, self- and independent-reference convergence checks.
+* tests/Estimation/test_EKF.cpp:241-298 includes exact-start and
+  paired-convention synthetic checks. The broad NEES/NIS thresholds
+  at lines 206-211 are regression checks, not a calibrated
+  independent-seed statistical acceptance campaign.
+* tests/Estimation/codegen/test_EkfCodeGen.cpp:364 deliberately
+  perturbs a generated result to test defect detection.
+* :doc:`../examples`, :doc:`../rkmk`, :doc:`../sensor_fusion`
+  and :doc:`../codegen` describe prior scientific evidence.
+  No new numerical campaigns were run in this audit.
+* Issue #139 remains unresolved:
+  https://github.com/onurtuncer/Aetherion/issues/139.
+  Golden vectors and benchmark comparisons are not independent
+  experimental validation.
+
+Open: claim-to-evidence register with equations, assumptions, test
+locations, commands, versioned datasets and environment; tiered
+verification and release gates; critical negative controls; calibrated
+statistical acceptance. Explicitly record stale and failed evidence.
+
+Prioritized implementation backlog
+----------------------------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 12 48 40
+
+   * - Priority
+     - Work item
+     - Exit evidence
+   * - P0
+     - Include/target dependency inventory (0001, 0003).
+     - Machine-readable graph, classified edges and negative fixture.
+   * - P0
+     - Mathematical convention inventory (0002, 0003).
+     - Frame/unit/epoch and dexp caller tables; tests linked per contract.
+   * - P0
+     - Extract foundational Math (0001, 0003, 0004).
+     - Independent target, forwarding headers, isolated tests, unchanged
+       numerical regressions.
+   * - P1
+     - Scalar and tolerance registers (0004, 0005).
+     - Declared capabilities, scale rationale, branch and precision tests.
+   * - P1
+     - Complete component isolation (0001).
+     - Linux/Windows build and relocatable install evidence; no
+       prohibited edges or optional dependency leakage.
+   * - P1
+     - Claim-to-evidence register and verification gates (0006).
+     - Versioned commands/data, CI links, negative controls and
+       explicit unverified claims.
+   * - Parallel
+     - Existing numerical consistency investigation (#139).
+     - Separate numerical evidence and review; architecture-only
+       changes do not claim resolution.
+
+Updating this record
+--------------------
+
+Update evidence when relevant implementation PRs merge. Pin the audited
+commit, link actual results and record remaining criteria. A design,
+test file or unrelated green workflow does not close a criterion.
+Keep historical snapshots or commit links to distinguish regressions
+from prior gaps.
