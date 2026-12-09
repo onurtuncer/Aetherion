@@ -302,10 +302,16 @@ Progress since the audited commit
   all-options tree builds and matches the earlier test results; relocated installs
   of both configurations build their consumers; ``Dynamics`` is rejected as a
   required component of the Dynamics-off install and skipped when optional.
+* Estimator-only CI (``.github/workflows/estimator_only.yml``): configures
+  with ``AETHERION_BUILD_DYNAMICS=OFF`` on a checkout without submodules,
+  rejects Dynamics, ecos, simulation and plant-FMU build targets, builds, runs
+  the tests, installs, relocates the prefix and builds
+  ``tests/InstallConsumer/EstimationOnly`` against it. Reproduced locally
+  (189/189 tests, consumer runs, a full install fails the consumer's
+  Dynamics-absent check); the workflow itself has not yet run on GitHub.
 * Still open for ADR-0001: a separate FMU infrastructure component
   (``Aetherion::fmu`` still exists as before), the estimator generator
-  directory move (step 4), MSVC evidence, a CI job for the estimator-only
-  configuration, and the seven baselined include edges (plant FMUs and
+  directory move (step 4), MSVC evidence, and the seven baselined include edges (plant FMUs and
   ``Aetherion.h`` including Simulation/Examples headers).
 
 Updating this record
