@@ -14,8 +14,9 @@ readable from either. Brought in line with Hemerion `main` at `be5a19a`
   `LogContract.h`, `SE23.h`, `LciFrame.h`, `EstimationState.h`,
   `ProcessModel.h`, `MeasurementModels.h`, the reference filter `EKF.h`
   (`InvariantEKF<S, C>`, both conventions) and the replay harness (`Replay/`,
-  `EkfReplay`). Step 8's generator and golden vectors are done; their hand-off
-  to Hemerion, and steps 7 and 7b, are open. The theory is written out in
+  `EkfReplay`). Step 8 is complete, including the 2026-12-07 re-delivery to Hemerion.
+  Step 7 remains open; step 7b is partly complete (long float32 reference
+  runs and shared tolerances remain). The theory is written out in
   `doc/sensor_fusion.rst` ("Filter equations").
 - `vcpkg.json` lists `cppad`; CppADCodeGen is an optional host-side feature
   (`codegen`, 2026-11-13) used only by the code-generation tests and the
@@ -25,6 +26,22 @@ readable from either. Brought in line with Hemerion `main` at `be5a19a`
 - Sensor models are **not** here and are not going to be. Hemerion owns all
   five (GPS, IMU, BMP390, MMC5983MA, radar altimeter) as FMUs, together with
   the drivers and arrival stamping.
+
+## Cross-repository status (2026-12-08)
+
+Source: [Hemerion sensor-fusion TODO, steps 9–11](https://github.com/onurtuncer/Hemerion/blob/main/TODO-sensor-fusion.md), reporting 2026-12-07 work against Aetherion `eb787c2` (PR #137).
+
+- Step 8 hand-off complete: generated C and golden vectors re-delivered from `eb787c2` with pinned CppADCodeGen 2.5.0, configuration hash `0x9eb76d407a6991d9`. Generated C remains Hemerion-only under the existing licensing decision.
+- Hemerion step 9: fixed-size, heap-free float32 square-root skeleton and one-second golden replay pass. The corrected 60 s comparison reports 0.053 sigma maximum attitude/gyro-bias differences, 0.010 sigma accel-bias difference, at most 0.007 sigma elsewhere, and 0.0203 relative covariance difference. Its long-run test gates at 0.5 sigma; covariance is reported only. Joint float32 tolerances remain open.
+- Step 10: flight-computer and GNC FMU integration, delayed-measurement rewind/replay and state/update logging exist. Linux 50-seed, 200 s case-11 Monte Carlo (W20 = 8 m/s) reports velocity ANEES 3.01 and GNSS NIS 3.03/2.98, but position ANEES 14 and yaw error 12–14 degrees with about 1 degree sigma. Similar yaw inconsistency occurs in calm air. This is an unresolved consistency defect; noise inflation is not a demonstrated remedy.
+- Case 12 diverged in all seeds (baro NIS 91 with an out-of-envelope barometer and no GNSS). Hemerion owns sensor validity/gating; the accepted degraded-mode test still requires a converged initial period followed by loss of GNSS. Case 13.x GNC integration and target/fault qualification remain open.
+
+### Next acceptance work (proposed priority)
+
+- [ ] Investigate case-11 false observability and covariance consistency: reproduce from pinned logs; distinguish reference mathematics from embedded implementation, preprocessing, timing and model mismatch; verify covariance transport after retraction and compare LI/RI without retuning.
+- [ ] Add deterministic regression for any established defect and multi-seed consistency evidence, using independent-run chi-square intervals rather than treating time samples as independent. Report yaw and position in physical coordinates as well as invariant errors.
+- [ ] Complete long-duration float32 reference replay and jointly agree state, covariance and innovation tolerances with Hemerion; keep hash/provenance checks.
+- [ ] Complete the corrected-timestamp case-11/13.x campaign and valid-sensor degraded-mode case 12 campaign before changing replay Q/R defaults.
 
 ## Decided (2026-10-08)
 
@@ -112,8 +129,8 @@ readable from either. Brought in line with Hemerion `main` at `be5a19a`
 
 ## Still open
 
-- [ ] **Error convention: left- or right-invariant.** Not decided, and no
-      longer blocking: step 5 takes it as a template parameter. Evidence so
+- [x] **Error convention and covariance form.** Keep both conventions;
+      square-root covariance is the default (2026-12-03). Historical evidence: step 5 takes it as a template parameter. Evidence so
       far: `scripts/iekf_convention_mc.py` (NumPy Monte Carlo, paired LI/RI
       runs; results in `doc/sensor_fusion.rst`, 2026-10-08): equivalent in
       normal operation; RI clearly better under large corrections (45° and
@@ -168,8 +185,8 @@ readable from either. Brought in line with Hemerion `main` at `be5a19a`
       P), golden vectors regenerated again; on the new 60 s run the
       accel-bias-z variance is 6.476091e-7 in square-root, Joseph and quad
       alike (different trajectory, so not comparable with the numbers
-      above). **Open:** rerun Hemerion's float32 skeleton against the new
-      60 s reference; the 2 % figure predates this fix. Also open: a long float32 C++ run (the ascent, 200 s).
+      above). **Done 2026-12-07:** Hemerion reran its float32 skeleton against the new
+      60 s reference; covariance difference 2.03% (see cross-repo status). Also open: a long float32 C++ run (the ascent, 200 s).
       The 2026-10-13 "evidence" from the C++ filter on synthetic logs (RI
       0.9° tilt RMS against LI 0.11°, `test_Replay.cpp`) is **retracted**
       (2026-10-14): it was one noise seed. Over seeds 1–20 (float64, Joseph
@@ -706,9 +723,9 @@ vectors, which do not use them, are untouched either way.
 
 ### Step 7b — Numerical form
 
-- [ ] Rerun the reference filter in float32.
-- [ ] Choose between Joseph-form and UD or square-root covariance, here, where
-      truth is available. The choice is an input to Hemerion's skeleton.
+- [x] Choose square-root covariance by default; retain Joseph as a diagnostic (PR #137).
+- [x] Short C++ float32 tests in both conventions (PR #137).
+- [ ] Long-duration C++ float32 reference replay and agreed long-run tolerances, including covariance and innovation.
 
 ### Step 8 — Code generation and golden vectors
 
@@ -780,9 +797,9 @@ vectors, which do not use them, are untouched either way.
       inverse, not LDLT) passes at worst 0.10 of tolerance (RI innovation
       0.092, LI 0.10); dt × (1 + 1e-6) fails every quantity at 9.6–4232×;
       a hash mismatch is refused. Regenerating gives byte-identical files.
-- [ ] Hand both to Hemerion; they are checked in there. The generated C goes
-      to Hemerion only and is never committed or installed here (Decided
-      2026-11-13).
+- [x] Hand both to Hemerion (re-delivered 2026-12-07 from `eb787c2`;
+      see cross-repo status). Generated C goes to Hemerion only and is never
+      committed or installed here (Decided 2026-11-13).
 
 ## Things to check
 
