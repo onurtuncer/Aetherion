@@ -23,9 +23,8 @@ set_target_properties(AetherionMath PROPERTIES EXPORT_NAME Math)
 target_compile_features(AetherionMath PUBLIC cxx_std_23)
 
 target_include_directories(
-  AetherionMath
-  PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}> $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/vendor/eigen>
-         $<INSTALL_INTERFACE:include>)
+  AetherionMath PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}> $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/vendor/eigen>
+                       $<INSTALL_INTERFACE:include>)
 
 target_link_libraries(AetherionMath PUBLIC Eigen3::Eigen CppAD::cppad)
 

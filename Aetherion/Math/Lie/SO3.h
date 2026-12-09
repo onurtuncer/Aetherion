@@ -38,8 +38,8 @@
 #include <Eigen/Dense>
 
 #include <Aetherion/Math/Lie/Math.h>
-#include <Aetherion/Math/Scalar.h> // Core::so3_ABC  (canonical A/B/C)
-#include <Aetherion/Spatial/Skew.h>         // Spatial::skew<S>()
+#include <Aetherion/Math/Scalar.h>  // Core::so3_ABC  (canonical A/B/C)
+#include <Aetherion/Spatial/Skew.h> // Spatial::skew<S>()
 
 namespace Aetherion::ODE::RKMK::Lie::SO3 {
 
