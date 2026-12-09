@@ -90,6 +90,7 @@ foreach(
   if(TARGET Aetherion::${_core})
     aetherion_assert_no_link_path(
       Aetherion::${_core}
+      Aetherion::FMU
       fmu4cpp_base
       fmu4cpp_fmi2
       fmu4cpp_fmi3

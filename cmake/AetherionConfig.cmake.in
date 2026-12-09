@@ -50,7 +50,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/AetherionTargets.cmake")
 # ── Components ────────────────────────────────────────────────────────────────
 # All targets are imported by the file above; this records which components exist so that a missing or unknown
 # component named in COMPONENTS fails (or is skipped, if OPTIONAL_COMPONENTS) through check_required_components().
-set(_aetherion_known_components Math Environment Estimation Replay Dynamics)
+set(_aetherion_known_components Math Environment Estimation Replay Dynamics FMU)
 foreach(_aetherion_component IN LISTS _aetherion_known_components)
   if(TARGET Aetherion::${_aetherion_component})
     set(Aetherion_${_aetherion_component}_FOUND TRUE)
