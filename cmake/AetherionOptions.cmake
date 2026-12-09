@@ -26,6 +26,12 @@ include_guard(GLOBAL)
 option(AETHERION_BUILD_TESTS "Build the Aetherion unit and integration test suite (requires CTest)"
        ${PROJECT_IS_TOP_LEVEL})
 
+option(
+  AETHERION_BUILD_DYNAMICS
+  "Build Aetherion::Dynamics (rigid-body dynamics, integrators, serialization) and everything that needs it: \
+the simulation layer, FMUs, examples and the dynamics tests. OFF gives an estimator-only tree (Math, Environment, \
+Estimation, Replay)."
+  ON)
 option(AETHERION_BUILD_SIMULATION "Build the Aetherion application layer" ${PROJECT_IS_TOP_LEVEL})
 
 option(AETHERION_BUILD_EXAMPLES "Build the example executables under src/Examples" ${PROJECT_IS_TOP_LEVEL})
@@ -110,6 +116,16 @@ endif()
 # Summary
 # ==============================================================================
 
+if(NOT AETHERION_BUILD_DYNAMICS)
+  foreach(_aetherion_option AETHERION_BUILD_SIMULATION AETHERION_BUILD_FMUS AETHERION_BUILD_EXAMPLES)
+    if(${_aetherion_option})
+      message(STATUS "[Aetherion] ${_aetherion_option} needs Dynamics: disabled because AETHERION_BUILD_DYNAMICS=OFF")
+      set(${_aetherion_option} OFF CACHE BOOL "Disabled: AETHERION_BUILD_DYNAMICS=OFF" FORCE)
+    endif()
+  endforeach()
+  unset(_aetherion_option)
+endif()
+
 message(STATUS "--------------------------------------------------------------")
 message(STATUS "  Aetherion build configuration")
 message(STATUS "--------------------------------------------------------------")
@@ -119,6 +135,7 @@ message(STATUS "  C++ standard             : 23")
 message(STATUS "")
 message(STATUS "  Build targets")
 message(STATUS "    Shared library         : ${AETHERION_BUILD_SHARED}")
+message(STATUS "    Dynamics               : ${AETHERION_BUILD_DYNAMICS}")
 message(STATUS "    Simulation layer       : ${AETHERION_BUILD_SIMULATION}")
 message(STATUS "    FMUs                   : ${AETHERION_BUILD_FMUS}")
 message(STATUS "    Tests                  : ${AETHERION_BUILD_TESTS}")

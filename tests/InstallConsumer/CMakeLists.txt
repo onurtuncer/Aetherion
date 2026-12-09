@@ -42,9 +42,9 @@ find_package(Aetherion REQUIRED)
 
 add_executable(aetherion_consumer main.cpp)
 
-# A consumer of the estimation component alone: no Dynamics (Serialization/DAVEML) library is linked.
+# A consumer of the estimation and replay components alone: no Dynamics (Serialization/DAVEML) library is linked.
 add_executable(aetherion_estimation_consumer estimation_main.cpp)
-target_link_libraries(aetherion_estimation_consumer PRIVATE Aetherion::Estimation)
+target_link_libraries(aetherion_estimation_consumer PRIVATE Aetherion::Replay)
 if(MSVC)
   target_compile_options(aetherion_estimation_consumer PRIVATE /utf-8 /bigobj)
 endif()

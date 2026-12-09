@@ -15,6 +15,7 @@
 #include <Aetherion/Coordinate/InertialToLocal.h>
 #include <Aetherion/Environment/Atmosphere.h>
 #include <Aetherion/Estimation/EKF.h>
+#include <Aetherion/Estimation/Replay/Replay.h>
 
 int main()
 {
