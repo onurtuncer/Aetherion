@@ -12,6 +12,7 @@
 # through the transitive link interface of <target>.
 # ------------------------------------------------------------------------------
 
+# Creates the component target Aetherion<name> (COMPILED or INTERFACE) with the alias Aetherion::<name>.
 function(aetherion_add_component name kind)
   set(target "Aetherion${name}")
   if(kind STREQUAL "INTERFACE")
@@ -94,6 +95,7 @@ function(_aetherion_link_closure target out_var)
   set(${out_var} "${seen}" PARENT_SCOPE)
 endfunction()
 
+# Fails configuration if any existing <forbidden> target is in the transitive link closure of <target>.
 function(aetherion_assert_no_link_path target)
   _aetherion_link_closure(${target} closure)
   foreach(forbidden IN LISTS ARGN)
