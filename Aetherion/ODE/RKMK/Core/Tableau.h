@@ -19,7 +19,7 @@
 
 #include <Eigen/Dense>
 
-#include <Aetherion/ODE/RKMK/Core/Scalar.h>
+#include <Aetherion/Math/Scalar.h>
 #include <Aetherion/ODE/RKMK/Core/Concepts.h>
 
 namespace Aetherion::ODE::RKMK::Core {

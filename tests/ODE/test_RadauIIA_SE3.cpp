@@ -17,8 +17,8 @@
 
 #include <Aetherion/ODE/RKMK/Core/NewtonOptions.h>
 #include <Aetherion/ODE/RKMK/Core/StagePack.h>
-#include <Aetherion/ODE/RKMK/Lie/SE3.h>
-#include <Aetherion/ODE/RKMK/Lie/SE3EigenInterop.h>
+#include <Aetherion/Math/Lie/SE3.h>
+#include <Aetherion/Math/Lie/SE3EigenInterop.h>
 #include <Aetherion/ODE/RKMK/Integrators/RadauIIA_RKMK_SE3.h>
 
 namespace {

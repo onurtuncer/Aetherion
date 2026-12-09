@@ -40,8 +40,8 @@
 #include <Aetherion/ODE/RKMK/Core/NewtonOptions.h>
 //#include <Aetherion/ODE/RKMK/Core/CppADResidualJacobian.h>
 #include <Aetherion/ODE/RKMK/Core/StageResidualIRKProductSE3.h>
-#include <Aetherion/ODE/RKMK/Lie/SE3.h>
-#include <Aetherion/ODE/RKMK/Lie/SE3EigenInterop.h>
+#include <Aetherion/Math/Lie/SE3.h>
+#include <Aetherion/Math/Lie/SE3EigenInterop.h>
 
 namespace Aetherion::ODE::RKMK::Integrators {
 
@@ -245,8 +245,8 @@ namespace Aetherion::ODE::RKMK::Integrators {
 //#include <Aetherion/ODE/RKMK/Core/Newton.h>
 //#include <Aetherion/ODE/RKMK/Core/NewtonOptions.h>
 //#include <Aetherion/ODE/RKMK/Core/StageResidualIRKProductSE3.h>
-//#include <Aetherion/ODE/RKMK/Lie/SE3.h>
-//#include <Aetherion/ODE/RKMK/Lie/SE3EigenInterop.h>
+//#include <Aetherion/Math/Lie/SE3.h>
+//#include <Aetherion/Math/Lie/SE3EigenInterop.h>
 //
 //namespace Aetherion::ODE::RKMK::Integrators {
 //

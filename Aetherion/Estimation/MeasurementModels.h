@@ -80,7 +80,7 @@
 #include <Aetherion/Estimation/Configuration.h>
 #include <Aetherion/Estimation/EstimationState.h>
 #include <Aetherion/Estimation/LciFrame.h>
-#include <Aetherion/ODE/RKMK/Core/Scalar.h>
+#include <Aetherion/Math/Scalar.h>
 #include <Aetherion/Spatial/Skew.h>
 
 namespace Aetherion::Estimation {

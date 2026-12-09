@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "commit": "e849a5a619cfca094f815e509a41cf103f0c1ad4",
+  "commit": "e4228d82056d52ea38e4cccf700acac6c01e819e",
   "components": {
     "Aggregate": [
       "Aetherion/Aetherion.h"
@@ -178,7 +178,6 @@
       "Aetherion/Serialization/Json/VelocityNED.h",
       "Aetherion/Serialization/LoadConfig.h",
       "Aetherion/Serialization/LoadConfigFromString.h",
-      "src/ODE/RKMK/Lie/SE3.cpp",
       "src/Serialization/DAVEML/DAVEMLAeroModel.cpp",
       "src/Serialization/DAVEML/DAVEMLControlModel.cpp",
       "src/Serialization/DAVEML/DAVEMLReader.cpp",
@@ -300,10 +299,16 @@
     ],
     "Math": [
       "Aetherion/Estimation/SE23.h",
+      "Aetherion/Math/Lie/Math.h",
+      "Aetherion/Math/Lie/SE3.h",
+      "Aetherion/Math/Lie/SE3.inl",
+      "Aetherion/Math/Lie/SE3EigenInterop.h",
+      "Aetherion/Math/Lie/SO3.h",
+      "Aetherion/Math/SE23.h",
+      "Aetherion/Math/Scalar.h",
       "Aetherion/ODE/RKMK/Core/Scalar.h",
       "Aetherion/ODE/RKMK/Lie/Math.h",
       "Aetherion/ODE/RKMK/Lie/SE3.h",
-      "Aetherion/ODE/RKMK/Lie/SE3.inl",
       "Aetherion/ODE/RKMK/Lie/SE3EigenInterop.h",
       "Aetherion/ODE/RKMK/Lie/SO3.h",
       "Aetherion/Spatial/Adjoint.h",
@@ -318,6 +323,9 @@
       "Aetherion/Spatial/Wrench.h",
       "Aetherion/Spatial/WrenchOps.h",
       "Aetherion/Spatial/WrenchShift.h",
+      "src/Math/Lie/SE3.cpp",
+      "tests/Math/test_ForwardingHeaders.cpp",
+      "tests/Math/test_MathTarget.cpp",
       "tests/Spatial/test_Adjoint.cpp",
       "tests/Spatial/test_CrossForce.cpp",
       "tests/Spatial/test_CrossMotion.cpp",
@@ -422,7 +430,7 @@
     {
       "from": "Dynamics",
       "to": "Math",
-      "count": 48,
+      "count": 47,
       "forbidden": 0,
       "kind": [
         "allowed",
@@ -554,14 +562,14 @@
       "Aetherion/Aerodynamics/AerodynamicForces.h",
       "Aetherion/Aerodynamics/AerodynamicMoments.h",
       "Aetherion/Aerodynamics/Math.h",
-      "Aetherion/Estimation/SE23.h",
       "Aetherion/FlightDynamics/Policies/PolicyConcepts.h",
       "Aetherion/FlightDynamics/Trim/TrimSolver.h",
+      "Aetherion/Math/Lie/Math.h",
+      "Aetherion/Math/SE23.h",
+      "Aetherion/Math/Scalar.h",
       "Aetherion/ODE/RKMK/Core/Newton.h",
-      "Aetherion/ODE/RKMK/Core/Scalar.h",
       "Aetherion/ODE/RKMK/Core/TapeParameters.h",
       "Aetherion/ODE/RKMK/Integrators/RadauIIA_RKMK_ProductSE3.h",
-      "Aetherion/ODE/RKMK/Lie/Math.h",
       "Aetherion/RigidBody/KinematicsXiField.h",
       "Aetherion/RigidBody/State.h",
       "src/Serialization/DAVEML/DAVEMLAeroModel.cpp",
@@ -621,7 +629,6 @@
       "Aetherion/Estimation/Replay/Logs.h",
       "Aetherion/Estimation/Replay/Replay.h",
       "Aetherion/Estimation/Replay/TruthState.h",
-      "Aetherion/Estimation/SE23.h",
       "Aetherion/Examples/DroppedSphereSteadyWind/DroppedSphereSteadyWindSimulator.h",
       "Aetherion/Examples/TwoStageRocket/RocketAeroPolicy.h",
       "Aetherion/FlightDynamics/GeodesicCallbackWind.h",
@@ -630,6 +637,10 @@
       "Aetherion/FlightDynamics/Policies/F16/F16PropPolicy.h",
       "Aetherion/FlightDynamics/Policies/PolicyConcepts.h",
       "Aetherion/FlightDynamics/Trim/TrimSolver.h",
+      "Aetherion/Math/Lie/SE3.h",
+      "Aetherion/Math/Lie/SE3EigenInterop.h",
+      "Aetherion/Math/Lie/SO3.h",
+      "Aetherion/Math/SE23.h",
       "Aetherion/ODE/RKMK/Concepts.h",
       "Aetherion/ODE/RKMK/Core/Concepts.h",
       "Aetherion/ODE/RKMK/Core/Newton.h",
@@ -641,9 +652,6 @@
       "Aetherion/ODE/RKMK/Integrators/ExplicitRK4_RKMK_ProductSE3.h",
       "Aetherion/ODE/RKMK/Integrators/RadauIIA_RKMK_ProductSE3.h",
       "Aetherion/ODE/RKMK/Integrators/RadauIIA_RKMK_SE3.h",
-      "Aetherion/ODE/RKMK/Lie/SE3.h",
-      "Aetherion/ODE/RKMK/Lie/SE3EigenInterop.h",
-      "Aetherion/ODE/RKMK/Lie/SO3.h",
       "Aetherion/RigidBody/BuildInitialState.h",
       "Aetherion/RigidBody/GravitationalWrench.h",
       "Aetherion/RigidBody/InertialParameters.h",
@@ -682,6 +690,7 @@
       "tests/FlightDynamics/test_MassPropulsionAeroPolicies.cpp",
       "tests/FlightDynamics/test_TrimWeight.cpp",
       "tests/FlightDynamics/test_WindModels.cpp",
+      "tests/Math/test_MathTarget.cpp",
       "tests/ODE/RKMK/test_ConceptConformance.cpp",
       "tests/ODE/test_Concepts.cpp",
       "tests/ODE/test_Newton.cpp",
@@ -751,6 +760,7 @@
   "cmake_link_edges": {
     "src/CMakeLists.txt": {
       "Aetherion": [
+        "Aetherion::Math",
         "Eigen3::Eigen",
         "CppAD::cppad"
       ]
@@ -869,6 +879,12 @@
       "TwoStageRocket": [
         "Aetherion::Aetherion",
         "Aetherion::Simulation",
+        "CppAD::cppad"
+      ]
+    },
+    "src/Math/CMakeLists.txt": {
+      "AetherionMath": [
+        "Eigen3::Eigen",
         "CppAD::cppad"
       ]
     },
@@ -995,6 +1011,16 @@
     "tests/InstallConsumer/CMakeLists.txt": {
       "aetherion_consumer": [
         "Aetherion::Aetherion"
+      ]
+    },
+    "tests/Math/CMakeLists.txt": {
+      "test_math_target": [
+        "Aetherion::Math",
+        "Catch2::Catch2WithMain"
+      ],
+      "test_math_forwarding_headers": [
+        "Aetherion",
+        "Catch2::Catch2WithMain"
       ]
     },
     "tests/ODE/CMakeLists.txt": {

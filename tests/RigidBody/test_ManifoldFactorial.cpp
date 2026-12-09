@@ -39,7 +39,7 @@
 #include <Aetherion/RigidBody/InertialParameters.h>
 #include <Aetherion/RigidBody/State.h>
 #include <Aetherion/FlightDynamics/Policies/GravityPolicies.h>
-#include <Aetherion/ODE/RKMK/Lie/SE3.h>
+#include <Aetherion/Math/Lie/SE3.h>
 #include <Aetherion/ODE/RKMK/Integrators/ExplicitRK4_RKMK_ProductSE3.h>
 #include <Aetherion/ODE/RKMK/Core/NewtonOptions.h>
 

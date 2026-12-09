@@ -7,7 +7,7 @@
 // ------------------------------------------------------------------------------
 
 //
-// Catch2 tests for: Aetherion/ODE/RKMK/Lie/SE3.h
+// Catch2 tests for: Aetherion/Math/Lie/SE3.h
 //
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
@@ -21,7 +21,7 @@
 
 #include <cppad/cppad.hpp>
 
-#include <Aetherion/ODE/RKMK/Lie/SE3.h>
+#include <Aetherion/Math/Lie/SE3.h>
 
 //*****
 #include <Aetherion/ODE/RKMK/Core/NewtonOptions.h>

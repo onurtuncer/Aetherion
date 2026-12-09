@@ -51,7 +51,7 @@
 #include <Aetherion/RigidBody/State.h>
 #include <Aetherion/FlightDynamics/Policies/GravityPolicies.h>
 #include <Aetherion/Environment/WGS84.h>
-#include <Aetherion/ODE/RKMK/Lie/SE3.h>
+#include <Aetherion/Math/Lie/SE3.h>
 
 #include <Eigen/Dense>
 #include <cmath>

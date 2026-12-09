@@ -14,7 +14,7 @@
 #include <concepts>
 #include <Eigen/Dense>
 #include <cppad/cppad.hpp>
-#include <Aetherion/ODE/RKMK/Lie/SE3.h>
+#include <Aetherion/Math/Lie/SE3.h>
 #include <Aetherion/Spatial/Wrench.h>
 
 namespace Aetherion::FlightDynamics {

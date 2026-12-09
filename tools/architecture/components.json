@@ -1,5 +1,5 @@
 {
-  "_comment": "Provisional classification of the current source tree into the ADR-0001 target components. Rules are matched in order; the first match wins. 'Math' entries listed here are extraction candidates: they still live under their legacy paths (ADR-0001, ADR-0003). tests/ rules classify test sources by the component they exercise; their edges are inventoried (kind 'test') but not enforced.",
+  "_comment": "Classification of the source tree into the ADR-0001 target components. Rules are matched in order; the first match wins. Math lives in Aetherion/Math and Aetherion/Spatial; the legacy paths under ODE/RKMK/Lie, ODE/RKMK/Core/Scalar.h and Estimation/SE23.h are forwarding headers owned by Math. tests/ rules classify test sources by the component they exercise; their edges are inventoried (kind 'test') but not enforced.",
   "scan_roots": [
     "Aetherion",
     "src",
@@ -10,6 +10,18 @@
     "src"
   ],
   "rules": [
+    {
+      "prefix": "Aetherion/Math/",
+      "component": "Math"
+    },
+    {
+      "prefix": "src/Math/",
+      "component": "Math"
+    },
+    {
+      "prefix": "tests/Math/",
+      "component": "Math"
+    },
     {
       "prefix": "Aetherion/ODE/RKMK/Lie/",
       "component": "Math"

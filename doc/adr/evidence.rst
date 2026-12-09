@@ -258,12 +258,21 @@ Prioritized implementation backlog
 Progress since the audited commit
 ---------------------------------
 
-P0 inventories are started in :doc:`inventory`; no status in the matrix above
-changes. The include-boundary check and its negative fixtures
-(``tools/architecture``) cover include edges only. CMake dependency checks,
-component targets, the Math extraction, the full frame/unit/epoch register and
-independent dexp verification remain open. Their CI evidence is the
-``Architecture`` workflow on the implementing PR.
+* P0 inventories: :doc:`inventory`. The include-boundary check and its negative
+  fixtures (``tools/architecture``) cover include edges only.
+* P0 Math extraction (ADR-0001 step 2, ADR-0003, ADR-0004): SO(3)/SE(3) Lie
+  primitives, the scalar/AD layer and SE_2(3) moved to ``Aetherion/Math`` and
+  ``src/Math`` and are built as ``Aetherion::Math``, which ``Aetherion::Aetherion``
+  links. Namespaces, algorithms and the Spatial headers are unchanged;
+  forwarding headers remain at the old paths. Evidence recorded on the
+  implementing PR: Math has no outgoing include edge in the boundary check;
+  a Math-only test and a forwarding-header test pass; the existing suite
+  matches the pre-change run (see the PR); a relocated install builds a
+  consumer that links only ``Aetherion::Math``.
+* Still open for ADR-0001: Environment as its own target, Dynamics and
+  Estimation siblings, component-aware ``find_package``, estimator-only
+  builds without FMU/dynamics, MSVC evidence, CMake link-edge enforcement.
+  ``SE23`` still lives in namespace ``Aetherion::Estimation``.
 
 Updating this record
 --------------------

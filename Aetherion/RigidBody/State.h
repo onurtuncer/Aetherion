@@ -18,7 +18,7 @@
 #pragma once
 
 #include <Eigen/Dense>
-#include <Aetherion/ODE/RKMK/Lie/SE3.h>
+#include <Aetherion/Math/Lie/SE3.h>
 
 namespace Aetherion::RigidBody {
 

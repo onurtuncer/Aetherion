@@ -16,7 +16,7 @@
 #include <Eigen/Dense>
 #include <cppad/cppad.hpp>
 
-#include <Aetherion/ODE/RKMK/Lie/SO3.h>
+#include <Aetherion/Math/Lie/SO3.h>
 
 namespace {
     using Vec3d = Eigen::Vector3d;
