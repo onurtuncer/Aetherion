@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "violations": [
+    {
+      "from": "Aetherion/Aetherion.h",
+      "to": "Aetherion/Simulation/Application.h",
+      "from_component": "Aggregate",
+      "to_component": "Application"
+    },
+    {
+      "from": "Aetherion/Aetherion.h",
+      "to": "Aetherion/Simulation/EntryPoint.h",
+      "from_component": "Aggregate",
+      "to_component": "Application"
+    },
+    {
+      "from": "src/FMU/F16Plant/F16PlantFMU.cpp",
+      "to": "Aetherion/Examples/F16SteadyFlight/F16Types.h",
+      "from_component": "PlantFMU",
+      "to_component": "Application"
+    },
+    {
+      "from": "src/FMU/F16Plant/F16PlantFMU.cpp",
+      "to": "Aetherion/Simulation/BodySpecificForce.h",
+      "from_component": "PlantFMU",
+      "to_component": "Application"
+    },
+    {
+      "from": "src/FMU/F16Plant/F16PlantFMU.cpp",
+      "to": "Aetherion/Simulation/MakeSnapshot1.h",
+      "from_component": "PlantFMU",
+      "to_component": "Application"
+    },
+    {
+      "from": "src/FMU/F16Plant/F16PlantFMU.cpp",
+      "to": "Aetherion/Simulation/Snapshot1.h",
+      "from_component": "PlantFMU",
+      "to_component": "Application"
+    },
+    {
+      "from": "src/FMU/TwoStageRocket/TwoStageRocketFMU.cpp",
+      "to": "Aetherion/Examples/TwoStageRocket/TwoStageRocketSimulator.h",
+      "from_component": "PlantFMU",
+      "to_component": "Application"
+    }
+  ]
+}
