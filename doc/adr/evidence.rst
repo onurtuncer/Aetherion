@@ -281,8 +281,14 @@ Progress since the audited commit
   building Dynamics; the full suite matches the pre-change run; a relocated
   install builds consumers of ``Aetherion::Aetherion`` and of
   ``Aetherion::Estimation`` alone.
-* Still open for ADR-0001: component-aware ``find_package(Aetherion COMPONENTS
-  ...)``, Plant FMU/Replay targets, estimator builds that skip Dynamics through
+* Component-aware ``find_package(Aetherion [REQUIRED] [OPTIONAL_COMPONENTS]
+  COMPONENTS Math Environment Estimation Dynamics)``: unknown components are
+  rejected, optional ones skipped, and no COMPONENTS keeps the old behaviour.
+  All targets are still imported from one export file, so a consumer sees
+  every ``Aetherion::<Component>`` target but links only what it names.
+  ``tests/InstallConsumer`` checks the components and an Estimation-only
+  consumer on the relocated install.
+* Still open for ADR-0001: Plant FMU/Replay targets, estimator builds that skip Dynamics through
   a project-level option, MSVC evidence, CMake link-edge enforcement beyond the
   configure-time assertions. ``SE23`` still lives in namespace
   ``Aetherion::Estimation``.

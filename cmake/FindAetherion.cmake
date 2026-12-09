@@ -22,7 +22,8 @@ find_package(
   Aetherion
   ${Aetherion_FIND_VERSION}
   QUIET
-  CONFIG)
+  CONFIG
+  COMPONENTS ${Aetherion_FIND_COMPONENTS})
 
 if(Aetherion_FOUND)
   find_package_handle_standard_args(Aetherion CONFIG_MODE)

@@ -22,7 +22,32 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Aetherion REQUIRED)
 
+# Component-aware find_package (ADR-0001): the components exist as targets and an unknown one is rejected.
+foreach(
+  _component
+  Math
+  Environment
+  Estimation
+  Dynamics)
+  find_package(Aetherion REQUIRED COMPONENTS ${_component})
+  if(NOT TARGET Aetherion::${_component} OR NOT Aetherion_${_component}_FOUND)
+    message(FATAL_ERROR "Aetherion::${_component} is missing from the installed package")
+  endif()
+endforeach()
+find_package(Aetherion QUIET COMPONENTS NoSuchComponent)
+if(Aetherion_FOUND)
+  message(FATAL_ERROR "find_package(Aetherion COMPONENTS NoSuchComponent) must fail")
+endif()
+find_package(Aetherion REQUIRED)
+
 add_executable(aetherion_consumer main.cpp)
+
+# A consumer of the estimation component alone: no Dynamics (Serialization/DAVEML) library is linked.
+add_executable(aetherion_estimation_consumer estimation_main.cpp)
+target_link_libraries(aetherion_estimation_consumer PRIVATE Aetherion::Estimation)
+if(MSVC)
+  target_compile_options(aetherion_estimation_consumer PRIVATE /utf-8 /bigobj)
+endif()
 target_link_libraries(aetherion_consumer PRIVATE Aetherion::Aetherion)
 if(MSVC)
   target_compile_options(aetherion_consumer PRIVATE /utf-8 /bigobj)
