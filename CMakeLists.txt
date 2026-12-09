@@ -164,6 +164,9 @@ if(AETHERION_INSTALL)
   install(
     TARGETS Aetherion
             AetherionMath
+            AetherionEnvironment
+            AetherionDynamics
+            AetherionEstimation
             aetherion_fmu4cpp_base
             aetherion_fmu4cpp_fmi2
             aetherion_fmu4cpp_fmi3

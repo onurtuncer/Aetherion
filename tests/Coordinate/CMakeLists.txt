@@ -18,7 +18,7 @@ add_executable(
 
 target_link_libraries(
   test_coordinate
-  PRIVATE Aetherion
+  PRIVATE Aetherion::Environment
           Catch2::Catch2WithMain
           CppAD::cppad
           Eigen3::Eigen)

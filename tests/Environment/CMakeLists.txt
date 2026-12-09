@@ -8,7 +8,7 @@ add_executable(test_atmosphere test_atmosphere.cpp test_atmosphere_offsets.cpp)
 
 target_link_libraries(
   test_atmosphere
-  PRIVATE Aetherion
+  PRIVATE Aetherion::Environment
           Catch2::Catch2WithMain
           CppAD::cppad
           Eigen3::Eigen)
@@ -22,7 +22,7 @@ add_executable(test_gravity test_gravity.cpp "../RigidBody/test_GravitationalWre
 
 target_link_libraries(
   test_gravity
-  PRIVATE Aetherion
+  PRIVATE Aetherion::Environment
           Catch2::Catch2WithMain
           CppAD::cppad
           Eigen3::Eigen)
@@ -36,7 +36,7 @@ add_executable(test_wind_geometry test_wind_geometry.cpp)
 
 target_link_libraries(
   test_wind_geometry
-  PRIVATE Aetherion
+  PRIVATE Aetherion::Environment
           Catch2::Catch2WithMain
           CppAD::cppad
           Eigen3::Eigen)
@@ -54,7 +54,7 @@ target_compile_options(test_dryden_turbulence PRIVATE $<$<CXX_COMPILER_ID:MSVC>:
 
 target_link_libraries(
   test_dryden_turbulence
-  PRIVATE Aetherion
+  PRIVATE Aetherion::Environment
           Catch2::Catch2WithMain
           CppAD::cppad
           Eigen3::Eigen)
