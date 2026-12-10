@@ -5,51 +5,67 @@
 # ------------------------------------------------------------------------------
 # src/CMakeLists.txt
 #
-# Defines the Aetherion static (or shared) library target and delegates source registration to each module subdirectory
-# via target_sources(). FMU targets are defined in src/FMU/CMakeLists.txt and are independent executables/shared
-# libraries -- they do not contribute to the Aetherion target.
+# Defines the component library targets (Math, Environment, Dynamics, Estimation) and the Aetherion aggregate over them.
+# Module subdirectories register their .cpp files on the component they belong to via target_sources(). FMU targets are
+# defined in src/FMU/CMakeLists.txt and are independent shared libraries.
 # ------------------------------------------------------------------------------
 
 # ------------------------------------------------------------------------------
-# Library target
+# Component targets (ADR-0001)
+#
+# Math         -> (nothing) Environment  -> Math Dynamics     -> Math, Environment Estimation   -> Math, Environment
+# (header-only; never Dynamics) Aetherion    -> all of the above              (legacy aggregate, kept for existing
+# consumers)
+#
+# The allowed include directions are enforced by tools/architecture/check_dependencies.py; the link directions by
+# aetherion_assert_no_link_path() below.
 # ------------------------------------------------------------------------------
-if(AETHERION_BUILD_SHARED)
-  add_library(Aetherion SHARED)
-else()
-  add_library(Aetherion STATIC)
-endif()
+include(${PROJECT_SOURCE_DIR}/cmake/AetherionComponents.cmake)
 
-add_library(Aetherion::Aetherion ALIAS Aetherion)
+add_subdirectory(Math)
 
-# ------------------------------------------------------------------------------
-# Language standard
-# ------------------------------------------------------------------------------
-target_compile_features(Aetherion PUBLIC cxx_std_23)
-
-# ------------------------------------------------------------------------------
-# Include directories
-# ------------------------------------------------------------------------------
-target_include_directories(
-  Aetherion
-  PUBLIC # During build: project root so that includes like <FlightDynamics/Serialization/SimulationConfigJson.hpp>
-         # resolve.
-         $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}>
-         $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/vendor/eigen>
-         # <nlohmann/json.hpp>, included by public Serialization headers
-         $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/vendor>
-         # During install (if AETHERION_INSTALL=ON):
-         $<INSTALL_INTERFACE:include>)
-
-target_link_libraries(Aetherion PUBLIC Eigen3::Eigen CppAD::cppad)
-
-# ------------------------------------------------------------------------------
-# Module subdirectories Each subdirectory calls target_sources(Aetherion PRIVATE ...) to register its own .cpp files. No
-# source globbing -- every file is listed explicitly.
-# ------------------------------------------------------------------------------
+aetherion_add_component(Environment COMPILED)
+target_link_libraries(AetherionEnvironment PUBLIC Aetherion::Math)
 add_subdirectory(Coordinate)
+
+aetherion_add_component(Dynamics COMPILED)
+# <nlohmann/json.hpp> is included by public Serialization headers.
+target_include_directories(AetherionDynamics PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/vendor>)
+target_link_libraries(AetherionDynamics PUBLIC Aetherion::Math Aetherion::Environment)
 add_subdirectory(FlightDynamics)
 add_subdirectory(ODE)
 add_subdirectory(Serialization)
+
+aetherion_add_component(Estimation INTERFACE)
+target_link_libraries(AetherionEstimation INTERFACE Aetherion::Math Aetherion::Environment)
+
+# ------------------------------------------------------------------------------
+# Aggregate target. Existing consumers keep linking Aetherion::Aetherion and get every component.
+# ------------------------------------------------------------------------------
+add_library(Aetherion INTERFACE)
+add_library(Aetherion::Aetherion ALIAS Aetherion)
+
+target_link_libraries(
+  Aetherion
+  INTERFACE Aetherion::Math
+            Aetherion::Environment
+            Aetherion::Dynamics
+            Aetherion::Estimation
+            Eigen3::Eigen
+            CppAD::cppad)
+
+aetherion_assert_no_link_path(Aetherion::Estimation Aetherion::Dynamics Aetherion::Aetherion)
+aetherion_assert_no_link_path(
+  Aetherion::Environment
+  Aetherion::Dynamics
+  Aetherion::Estimation
+  Aetherion::Aetherion)
+aetherion_assert_no_link_path(
+  Aetherion::Math
+  Aetherion::Environment
+  Aetherion::Dynamics
+  Aetherion::Estimation
+  Aetherion::Aetherion)
 
 # ------------------------------------------------------------------------------
 # Simulation targets (optional, independent of the Aetherion library target)

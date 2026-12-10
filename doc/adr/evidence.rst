@@ -255,6 +255,38 @@ Prioritized implementation backlog
      - Separate numerical evidence and review; architecture-only
        changes do not claim resolution.
 
+Progress since the audited commit
+---------------------------------
+
+* P0 inventories: :doc:`inventory`. The include-boundary check and its negative
+  fixtures (``tools/architecture``) cover include edges only.
+* P0 Math extraction (ADR-0001 step 2, ADR-0003, ADR-0004): SO(3)/SE(3) Lie
+  primitives, the scalar/AD layer and SE_2(3) moved to ``Aetherion/Math`` and
+  ``src/Math`` and are built as ``Aetherion::Math``, which ``Aetherion::Aetherion``
+  links. Namespaces, algorithms and the Spatial headers are unchanged;
+  forwarding headers remain at the old paths. Evidence recorded on the
+  implementing PR: Math has no outgoing include edge in the boundary check;
+  a Math-only test and a forwarding-header test pass; the existing suite
+  matches the pre-change run (see the PR); a relocated install builds a
+  consumer that links only ``Aetherion::Math``.
+* P0 Estimation/Dynamics split (ADR-0001 steps 2-3): ``Aetherion::Environment``
+  (Coordinate sources), ``Aetherion::Dynamics`` (Serialization/DAVEML sources)
+  and the header-only ``Aetherion::Estimation`` are separate exported targets;
+  ``Aetherion::Aetherion`` is now an INTERFACE aggregate over them and the
+  legacy ``FindAetherion`` fallback locates the component libraries. Configure
+  fails if Estimation, Environment or Math reaches a forbidden target through
+  its link interface (``cmake/AetherionComponents.cmake``). The estimation,
+  environment, coordinate and spatial tests link only their own component.
+  Evidence recorded on the implementing PR: those test targets build without
+  building Dynamics; the full suite matches the pre-change run; a relocated
+  install builds consumers of ``Aetherion::Aetherion`` and of
+  ``Aetherion::Estimation`` alone.
+* Still open for ADR-0001: component-aware ``find_package(Aetherion COMPONENTS
+  ...)``, Plant FMU/Replay targets, estimator builds that skip Dynamics through
+  a project-level option, MSVC evidence, CMake link-edge enforcement beyond the
+  configure-time assertions. ``SE23`` still lives in namespace
+  ``Aetherion::Estimation``.
+
 Updating this record
 --------------------
 

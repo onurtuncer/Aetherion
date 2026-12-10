@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 // License-Filename: LICENSE
 // ------------------------------------------------------------------------------
-#include <Aetherion/ODE/RKMK/Lie/SE3.h>
+#include <Aetherion/Math/Lie/SE3.h>
 
 namespace Aetherion::ODE::RKMK::Lie {
 

@@ -37,7 +37,7 @@
 
 #include <Aetherion/ODE/RKMK/Core/StagePack.h>
 #include <Aetherion/ODE/RKMK/Core/Tableau.h>
-#include <Aetherion/ODE/RKMK/Lie/SE3.h>
+#include <Aetherion/Math/Lie/SE3.h>
 
 namespace Aetherion::ODE::RKMK::Core {
 

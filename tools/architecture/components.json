@@ -1,0 +1,235 @@
+{
+  "_comment": "Classification of the source tree into the ADR-0001 target components. Rules are matched in order; the first match wins. Math lives in Aetherion/Math and Aetherion/Spatial; the legacy paths under ODE/RKMK/Lie, ODE/RKMK/Core/Scalar.h and Estimation/SE23.h are forwarding headers owned by Math. tests/ rules classify test sources by the component they exercise; their edges are inventoried (kind 'test') but not enforced.",
+  "scan_roots": [
+    "Aetherion",
+    "src",
+    "tests"
+  ],
+  "enforced_scopes": [
+    "public",
+    "src"
+  ],
+  "rules": [
+    {
+      "prefix": "Aetherion/Math/",
+      "component": "Math"
+    },
+    {
+      "prefix": "src/Math/",
+      "component": "Math"
+    },
+    {
+      "prefix": "tests/Math/",
+      "component": "Math"
+    },
+    {
+      "prefix": "Aetherion/ODE/RKMK/Lie/",
+      "component": "Math"
+    },
+    {
+      "prefix": "Aetherion/ODE/RKMK/Core/Scalar.h",
+      "component": "Math"
+    },
+    {
+      "prefix": "Aetherion/Spatial/",
+      "component": "Math"
+    },
+    {
+      "prefix": "Aetherion/Estimation/SE23.h",
+      "component": "Math"
+    },
+    {
+      "prefix": "Aetherion/Coordinate/",
+      "component": "Environment"
+    },
+    {
+      "prefix": "src/Coordinate/",
+      "component": "Environment"
+    },
+    {
+      "prefix": "Aetherion/Environment/",
+      "component": "Environment"
+    },
+    {
+      "prefix": "Aetherion/Estimation/Replay/",
+      "component": "Replay"
+    },
+    {
+      "prefix": "Aetherion/Estimation/",
+      "component": "Estimation"
+    },
+    {
+      "prefix": "tests/Estimation/codegen/",
+      "component": "Codegen"
+    },
+    {
+      "prefix": "Aetherion/ODE/",
+      "component": "Dynamics"
+    },
+    {
+      "prefix": "src/ODE/",
+      "component": "Dynamics"
+    },
+    {
+      "prefix": "Aetherion/RigidBody/",
+      "component": "Dynamics"
+    },
+    {
+      "prefix": "Aetherion/Aerodynamics/",
+      "component": "Dynamics"
+    },
+    {
+      "prefix": "Aetherion/FlightDynamics/",
+      "component": "Dynamics"
+    },
+    {
+      "prefix": "src/FlightDynamics/",
+      "component": "Dynamics"
+    },
+    {
+      "prefix": "Aetherion/Serialization/",
+      "component": "Dynamics"
+    },
+    {
+      "prefix": "src/Serialization/",
+      "component": "Dynamics"
+    },
+    {
+      "prefix": "src/FMU/",
+      "component": "PlantFMU"
+    },
+    {
+      "prefix": "Aetherion/Examples/",
+      "component": "Application"
+    },
+    {
+      "prefix": "src/Examples/",
+      "component": "Application"
+    },
+    {
+      "prefix": "Aetherion/Simulation/",
+      "component": "Application"
+    },
+    {
+      "prefix": "src/Simulation/",
+      "component": "Application"
+    },
+    {
+      "prefix": "src/main.cpp",
+      "component": "Application"
+    },
+    {
+      "prefix": "tests/Spatial/",
+      "component": "Math"
+    },
+    {
+      "prefix": "tests/Coordinate/",
+      "component": "Environment"
+    },
+    {
+      "prefix": "tests/Environment/",
+      "component": "Environment"
+    },
+    {
+      "prefix": "tests/Estimation/",
+      "component": "Estimation"
+    },
+    {
+      "prefix": "tests/ODE/",
+      "component": "Dynamics"
+    },
+    {
+      "prefix": "tests/RigidBody/",
+      "component": "Dynamics"
+    },
+    {
+      "prefix": "tests/Aerodynamics/",
+      "component": "Dynamics"
+    },
+    {
+      "prefix": "tests/FlightDynamics/",
+      "component": "Dynamics"
+    },
+    {
+      "prefix": "tests/Serialization/",
+      "component": "Dynamics"
+    },
+    {
+      "prefix": "tests/Examples/",
+      "component": "Application"
+    },
+    {
+      "prefix": "tests/Simulation/",
+      "component": "Application"
+    },
+    {
+      "prefix": "tests/ThirdPartyIntegration/",
+      "component": "Application"
+    },
+    {
+      "prefix": "tests/InstallConsumer/",
+      "component": "Application"
+    },
+    {
+      "prefix": "tests/Utility/",
+      "component": "Application"
+    },
+    {
+      "prefix": "Aetherion/Aetherion.h",
+      "component": "Aggregate"
+    }
+  ],
+  "allowed": {
+    "Math": [],
+    "Environment": [
+      "Math"
+    ],
+    "Dynamics": [
+      "Math",
+      "Environment"
+    ],
+    "Estimation": [
+      "Math",
+      "Environment"
+    ],
+    "Replay": [
+      "Math",
+      "Environment",
+      "Estimation"
+    ],
+    "Codegen": [
+      "Math",
+      "Environment",
+      "Estimation"
+    ],
+    "PlantFMU": [
+      "Math",
+      "Environment",
+      "Dynamics"
+    ],
+    "Application": [
+      "Math",
+      "Environment",
+      "Dynamics",
+      "Estimation",
+      "Replay",
+      "PlantFMU"
+    ],
+    "Aggregate": [
+      "Math",
+      "Environment",
+      "Dynamics",
+      "Estimation",
+      "Replay"
+    ]
+  },
+  "external_prefixes": {
+    "Eigen": "Eigen",
+    "cppad": "CppAD",
+    "nlohmann": "nlohmann_json",
+    "fmu4cpp": "fmu4cpp",
+    "spdlog": "spdlog",
+    "pugixml.hpp": "pugixml",
+    "cppad/cg": "CppADCodeGen"
+  }
+}

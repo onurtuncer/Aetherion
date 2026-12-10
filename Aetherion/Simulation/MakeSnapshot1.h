@@ -31,7 +31,7 @@
 #include <Aetherion/Environment/WGS84.h>
 #include <Aetherion/FlightDynamics/Policies/PolicyConcepts.h>
 #include <Aetherion/FlightDynamics/Policies/AeroPolicies.h>
-#include <Aetherion/ODE/RKMK/Lie/SE3.h>
+#include <Aetherion/Math/Lie/SE3.h>
 
 #include <Eigen/Dense>
 #include <algorithm> // std::clamp

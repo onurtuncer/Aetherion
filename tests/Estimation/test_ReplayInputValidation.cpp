@@ -36,7 +36,7 @@
 
 #include <Aetherion/Estimation/EKF.h>
 #include <Aetherion/Estimation/Replay/Replay.h>
-#include <Aetherion/ODE/RKMK/Lie/SO3.h>
+#include <Aetherion/Math/Lie/SO3.h>
 
 using namespace Aetherion::Estimation;
 using namespace Aetherion::Estimation::Replay;

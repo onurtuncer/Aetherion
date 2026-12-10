@@ -163,6 +163,10 @@ if(AETHERION_INSTALL)
   # ── Library targets ──────────────────────────────────────────────────────────
   install(
     TARGETS Aetherion
+            AetherionMath
+            AetherionEnvironment
+            AetherionDynamics
+            AetherionEstimation
             aetherion_fmu4cpp_base
             aetherion_fmu4cpp_fmi2
             aetherion_fmu4cpp_fmi3
@@ -179,7 +183,9 @@ if(AETHERION_INSTALL)
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/Aetherion
     FILES_MATCHING
     PATTERN "*.h"
-    PATTERN "*.hpp")
+    PATTERN "*.hpp"
+    # SE3.h includes SE3.inl; without it an installed Aetherion::Math cannot compile SE3.
+    PATTERN "*.inl")
 
   # fmu4cpp public headers → include/fmu4cpp/ and include/fmi2/ etc.
   install(

@@ -1,0 +1,38 @@
+name: Architecture
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    paths:
+      - 'Aetherion/**'
+      - 'src/**'
+      - 'tests/**'
+      - 'tools/architecture/**'
+      - 'doc/adr/**'
+      - '.github/workflows/architecture.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  include_boundaries:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      # ADR-0001: reject include edges that are not allowed by the component DAG
+      # and are not recorded in tools/architecture/baseline_violations.json.
+      - name: Check include boundaries
+        run: python3 tools/architecture/check_dependencies.py --inventory dependency_inventory.json
+
+      # Negative fixtures prove the check detects deliberately forbidden edges.
+      - name: Run checker self-tests
+        run: python3 tools/architecture/test_check_dependencies.py -v
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dependency-inventory
+          path: dependency_inventory.json

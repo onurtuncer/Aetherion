@@ -9,7 +9,7 @@
 # ------------------------------------------------------------------------------
 
 target_sources(
-  Aetherion
+  AetherionDynamics
   PRIVATE # Config loaders (top-level, not JSON-specific)
           ${CMAKE_CURRENT_SOURCE_DIR}/LoadConfig.cpp
           ${CMAKE_CURRENT_SOURCE_DIR}/LoadConfigFromString.cpp

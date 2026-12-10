@@ -42,7 +42,7 @@
 #include <Aetherion/FlightDynamics/Policies/AeroPolicies.h>
 #include <Aetherion/FlightDynamics/Policies/PropulsionPolicies.h>
 #include <Aetherion/FlightDynamics/Policies/MassPolicies.h>
-#include <Aetherion/ODE/RKMK/Lie/SE3.h>
+#include <Aetherion/Math/Lie/SE3.h>
 #include <Eigen/Dense>
 #include <stdexcept>
 #include <string>

@@ -33,7 +33,7 @@
 #include <Aetherion/RigidBody/VectorField.h>
 #include <Aetherion/RigidBody/InertialParameters.h>
 #include <Aetherion/FlightDynamics/Policies/GravityPolicies.h>
-#include <Aetherion/ODE/RKMK/Lie/SE3.h>
+#include <Aetherion/Math/Lie/SE3.h>
 
 #include <Eigen/Geometry>
 #include <cmath>

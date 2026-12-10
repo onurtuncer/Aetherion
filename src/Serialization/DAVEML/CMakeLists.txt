@@ -6,12 +6,12 @@
 set(PUGIXML_DIR "${PROJECT_SOURCE_DIR}/vendor/Janus/ThirdParty/pugixml")
 
 target_sources(
-  Aetherion
+  AetherionDynamics
   PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/DAVEMLReader.cpp
           ${CMAKE_CURRENT_SOURCE_DIR}/LoadInertiaFromDAVEML.cpp
           ${CMAKE_CURRENT_SOURCE_DIR}/DAVEMLAeroModel.cpp
           ${CMAKE_CURRENT_SOURCE_DIR}/DAVEMLControlModel.cpp
-          ${PUGIXML_DIR}/pugixml.cpp # compile pugixml into Aetherion
+          ${PUGIXML_DIR}/pugixml.cpp # compile pugixml into Aetherion::Dynamics
 )
 
-target_include_directories(Aetherion PRIVATE ${PUGIXML_DIR})
+target_include_directories(AetherionDynamics PRIVATE ${PUGIXML_DIR})

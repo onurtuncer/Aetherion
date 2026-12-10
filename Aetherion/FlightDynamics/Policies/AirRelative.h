@@ -37,7 +37,7 @@
 #include <Aetherion/Environment/WGS84.h>
 #include <Aetherion/Environment/detail/MathWrappers.h>
 #include <Aetherion/ODE/RKMK/Core/TapeParameters.h>
-#include <Aetherion/ODE/RKMK/Lie/SE3.h>
+#include <Aetherion/Math/Lie/SE3.h>
 
 #include <Eigen/Dense>
 
