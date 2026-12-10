@@ -40,7 +40,7 @@
 #include <Aetherion/ODE/RKMK/Core/NewtonOptions.h>
 #include <Aetherion/ODE/RKMK/Core/TapeParameters.h>
 #include <Aetherion/ODE/RKMK/Integrators/RadauIIA_RKMK_ProductSE3.h>
-#include <Aetherion/ODE/RKMK/Lie/SE3.h>
+#include <Aetherion/Math/Lie/SE3.h>
 #include <Aetherion/RigidBody/KinematicsXiField.h>
 
 namespace {

@@ -38,7 +38,7 @@
 #include <Aetherion/RigidBody/InertialParameters.h>
 #include <Aetherion/Spatial/Inertia.h>
 #include <Aetherion/Spatial/Wrench.h>
-#include <Aetherion/ODE/RKMK/Lie/SE3.h>
+#include <Aetherion/Math/Lie/SE3.h>
 
 using namespace Aetherion;
 using namespace Aetherion::RigidBody;

@@ -15,7 +15,7 @@
 # ------------------------------------------------------------------------------
 
 # --- RKMK / Lie group geometry ------------------------------------------------
-target_sources(Aetherion PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/RKMK/Lie/SE3.cpp)
+# SE3.cpp moved to src/Math/Lie and is compiled into Aetherion::Math (ADR-0001).
 
 # --- Future: additional integrators / Lie groups ------------------------------
 # target_sources(Aetherion PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/RKMK/Lie/SO3.cpp

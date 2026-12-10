@@ -13,20 +13,25 @@
 
 namespace Aetherion::ODE::RKMK::Lie {
 
-    template<class Scalar>
+    template <class Scalar>
     SE3<Scalar>::SE3(const Mat3& R_in, Vec3 p_in)
-        : q(Eigen::Quaternion<Scalar>(R_in).normalized()), R(q.toRotationMatrix()), p(std::move(p_in))
+        : q(Eigen::Quaternion<Scalar>(R_in).normalized())
+        , R(q.toRotationMatrix())
+        , p(std::move(p_in))
     {
     }
 
-    template<class Scalar>
+    template <class Scalar>
     SE3<Scalar>::SE3(const Eigen::Quaternion<Scalar>& q_in, Vec3 p_in)
-        : q(q_in.normalized()), R(q.toRotationMatrix()), p(std::move(p_in))
+        : q(q_in.normalized())
+        , R(q.toRotationMatrix())
+        , p(std::move(p_in))
     {
     }
 
-    template<class Scalar>
-    SE3<Scalar> SE3<Scalar>::inverse() const {
+    template <class Scalar>
+    SE3<Scalar> SE3<Scalar>::inverse() const
+    {
         SE3 out;
         out.R = R.transpose();
         out.q = Eigen::Quaternion<Scalar>(out.R);
@@ -35,8 +40,9 @@ namespace Aetherion::ODE::RKMK::Lie {
         return out;
     }
 
-    template<class Scalar>
-    typename SE3<Scalar>::Mat6 SE3<Scalar>::ad_matrix(const Tangent& xi) {
+    template <class Scalar>
+    typename SE3<Scalar>::Mat6 SE3<Scalar>::ad_matrix(const Tangent& xi)
+    {
         const Vec3 w = xi.template head<3>();
         const Vec3 v = xi.template tail<3>();
 
@@ -50,8 +56,9 @@ namespace Aetherion::ODE::RKMK::Lie {
         return A;
     }
 
-    template<class Scalar>
-    SE3<Scalar> SE3<Scalar>::Exp(const Tangent& xi) {
+    template <class Scalar>
+    SE3<Scalar> SE3<Scalar>::Exp(const Tangent& xi)
+    {
         const Vec3 w = xi.template head<3>();
         const Vec3 v = xi.template tail<3>();
         const Mat3 Rexp = SO3::Exp_R(w);
@@ -60,17 +67,14 @@ namespace Aetherion::ODE::RKMK::Lie {
         return SE3(Rexp, pexp);
     }
 
-    template<class Scalar>
-    typename SE3<Scalar>::Mat6 SE3<Scalar>::dexp_inv(const Tangent& x) {
+    template <class Scalar>
+    typename SE3<Scalar>::Mat6 SE3<Scalar>::dexp_inv(const Tangent& x)
+    {
         const Mat6 adx = ad_matrix(x);
         const Mat6 adx2 = adx * adx;
         const Mat6 adx4 = adx2 * adx2;
         const Mat6 I = Mat6::Identity();
-        return I
-            - Scalar(0.5) * adx
-            + (Scalar(1) / Scalar(12)) * adx2
-            - (Scalar(1) / Scalar(720)) * adx4;
+        return I - Scalar(0.5) * adx + (Scalar(1) / Scalar(12)) * adx2 - (Scalar(1) / Scalar(720)) * adx4;
     }
 
 } // namespace Aetherion::ODE::RKMK::Lie
-

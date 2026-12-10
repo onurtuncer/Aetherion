@@ -29,7 +29,7 @@
 
 #include <Eigen/Dense>
 
-#include <Aetherion/ODE/RKMK/Lie/SE3.h>
+#include <Aetherion/Math/Lie/SE3.h>
 #include <Aetherion/ODE/RKMK/Core/NewtonOptions.h>
 
 namespace Aetherion::ODE::RKMK::Integrators {

@@ -6,7 +6,7 @@
 // License-Filename: LICENSE
 // ------------------------------------------------------------------------------
 
-// Catch2 tests for: Aetherion/ODE/RKMK/Core/Scalar.h
+// Catch2 tests for: Aetherion/Math/Scalar.h
 //
 // We test so3_ABC() directly, and also test it in the exact way SE(3) uses it:
 //   - SO(3) exp via Rodrigues: R = I + A [w] + B [w]^2
@@ -29,7 +29,7 @@
 
 #include <cppad/cppad.hpp>
 
-#include <Aetherion/ODE/RKMK/Core/Scalar.h>
+#include <Aetherion/Math/Scalar.h>
 
 namespace {
     using Catch::Approx;

@@ -34,7 +34,7 @@
 #include <Aetherion/Estimation/EstimationState.h>
 #include <Aetherion/Estimation/LciFrame.h>
 #include <Aetherion/Estimation/ProcessModel.h>
-#include <Aetherion/ODE/RKMK/Lie/SO3.h>
+#include <Aetherion/Math/Lie/SO3.h>
 
 namespace Aetherion::Estimation::Testing {
 

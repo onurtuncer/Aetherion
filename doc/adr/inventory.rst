@@ -3,7 +3,7 @@
 ADR inventories (P0 baseline)
 =============================
 
-:Baseline commit: e849a5a619cfca094f815e509a41cf103f0c1ad4
+:Baseline commit: e849a5a619cfca094f815e509a41cf103f0c1ad4 (Math paths superseded by the extraction PR)
 :Date: 2026-12-09
 :Scope: P0 inventories for ADR-0001, ADR-0002 and ADR-0003
 :Status: Partial. Include-graph inventory and boundary check exist; link-edge

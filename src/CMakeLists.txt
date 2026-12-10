@@ -11,6 +11,11 @@
 # ------------------------------------------------------------------------------
 
 # ------------------------------------------------------------------------------
+# Component targets (ADR-0001). Math has no dependency on the rest of Aetherion.
+# ------------------------------------------------------------------------------
+add_subdirectory(Math)
+
+# ------------------------------------------------------------------------------
 # Library target
 # ------------------------------------------------------------------------------
 if(AETHERION_BUILD_SHARED)
@@ -40,7 +45,7 @@ target_include_directories(
          # During install (if AETHERION_INSTALL=ON):
          $<INSTALL_INTERFACE:include>)
 
-target_link_libraries(Aetherion PUBLIC Eigen3::Eigen CppAD::cppad)
+target_link_libraries(Aetherion PUBLIC Aetherion::Math Eigen3::Eigen CppAD::cppad)
 
 # ------------------------------------------------------------------------------
 # Module subdirectories Each subdirectory calls target_sources(Aetherion PRIVATE ...) to register its own .cpp files. No

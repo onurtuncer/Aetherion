@@ -158,7 +158,7 @@ exponential and left Jacobian :math:`J_l(\phi)`,
 
    \Exp(\xi) = \big(\Exp(\phi),\; J_l(\phi)\,\nu,\; J_l(\phi)\,\rho\big),
 
-so it reuses ``ODE/RKMK/Lie/SO3.h`` (see :ref:`group-exp-log` for the
+so it reuses ``Math/Lie/SO3.h`` (see :ref:`group-exp-log` for the
 :math:`\SE(3)` case). The inverse and, away from the :math:`\SO(3)` cut
 locus, the logarithm are
 

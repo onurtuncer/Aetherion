@@ -32,7 +32,7 @@
 #include <Aetherion/Coordinate/LocalToInertial.h>
 #include <Aetherion/Environment/Gravity.h>
 #include <Aetherion/Environment/WGS84.h>
-#include <Aetherion/ODE/RKMK/Core/Scalar.h> // Core::sqrt_s
+#include <Aetherion/Math/Scalar.h> // Core::sqrt_s
 
 namespace Aetherion::Estimation {
 

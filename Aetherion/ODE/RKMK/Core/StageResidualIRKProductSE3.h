@@ -34,7 +34,7 @@
 #include <Aetherion/ODE/RKMK/Core/StagePack.h>
 #include <Aetherion/ODE/RKMK/Core/Tableau.h>
 #include <Aetherion/ODE/RKMK/Core/TapeParameters.h>
-#include <Aetherion/ODE/RKMK/Lie/SE3.h>
+#include <Aetherion/Math/Lie/SE3.h>
 #include <Aetherion/ODE/RKMK/Core/StageResidualRadauIIASE3.h> // re-use detail helpers
 
 namespace Aetherion::ODE::RKMK::Core {

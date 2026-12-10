@@ -28,7 +28,7 @@
 //
 #pragma once
 
-#include <Aetherion/ODE/RKMK/Lie/SE3.h>
+#include <Aetherion/Math/Lie/SE3.h>
 #include <cppad/cppad.hpp>
 #include <Eigen/Core>
 

@@ -9,7 +9,7 @@
 #pragma once
 
 #include "Aetherion/Spatial/Wrench.h"
-#include "Aetherion/ODE/RKMK/Lie/SE3.h"
+#include "Aetherion/Math/Lie/SE3.h"
 #include <Aetherion/Environment/Atmosphere.h>
 #include <Aetherion/Environment/WGS84.h>
 #include <Aetherion/Environment/GeometricAltitude.h>
