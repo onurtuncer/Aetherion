@@ -1,0 +1,1131 @@
+{
+  "schema": 1,
+  "commit": "e849a5a619cfca094f815e509a41cf103f0c1ad4",
+  "components": {
+    "Aggregate": [
+      "Aetherion/Aetherion.h"
+    ],
+    "Application": [
+      "Aetherion/Examples/CircleEquatorDateLine/CircleEquatorDateLineApplication.h",
+      "Aetherion/Examples/CircleNorthPole/CircleNorthPoleApplication.h",
+      "Aetherion/Examples/DraglessSphere/DraglessSphereApplication.h",
+      "Aetherion/Examples/DraglessSphere/DraglessSphereSimulator.h",
+      "Aetherion/Examples/DraglessSphere/DraglessSphereTypes.h",
+      "Aetherion/Examples/DroppedSphere2DWindShear/DroppedSphere2DWindShearApplication.h",
+      "Aetherion/Examples/DroppedSphere2DWindShear/DroppedSphere2DWindShearSimulator.h",
+      "Aetherion/Examples/DroppedSphere2DWindShear/DroppedSphere2DWindShearTypes.h",
+      "Aetherion/Examples/DroppedSphereSteadyWind/DroppedSphereSteadyWindApplication.h",
+      "Aetherion/Examples/DroppedSphereSteadyWind/DroppedSphereSteadyWindSimulator.h",
+      "Aetherion/Examples/DroppedSphereSteadyWind/DroppedSphereSteadyWindTypes.h",
+      "Aetherion/Examples/EastwardCannonball/EastwardCannonballApplication.h",
+      "Aetherion/Examples/F16AirspeedChange/F16AirspeedChangeApplication.h",
+      "Aetherion/Examples/F16AltitudeChange/F16AltitudeChangeApplication.h",
+      "Aetherion/Examples/F16AltitudeChange/F16AltitudeChangeSimulator.h",
+      "Aetherion/Examples/F16HeadingChange/F16HeadingChangeApplication.h",
+      "Aetherion/Examples/F16LateralSideStep/F16LateralSideStepApplication.h",
+      "Aetherion/Examples/F16SteadyFlight/F16SteadyFlightApplication.h",
+      "Aetherion/Examples/F16SteadyFlight/F16SteadyFlightSimulator.h",
+      "Aetherion/Examples/F16SteadyFlight/F16Types.h",
+      "Aetherion/Examples/F16SupersonicTrim/F16SupersonicTrimApplication.h",
+      "Aetherion/Examples/NorthwardCannonball/NorthwardCannonballApplication.h",
+      "Aetherion/Examples/SphereWithAtmosphericDrag/SphereWithAtmosphereicDragTypes.h",
+      "Aetherion/Examples/SphereWithAtmosphericDrag/SphereWithAtmosphericDragApplication.h",
+      "Aetherion/Examples/SphereWithAtmosphericDrag/SphereWithAtmosphericDragSimulator.h",
+      "Aetherion/Examples/TumblingBrickNoDamping/TumblingBrickNoDampingApplication.h",
+      "Aetherion/Examples/TumblingBrickNoDamping/TumblingBrickNoDampingSimulator.h",
+      "Aetherion/Examples/TumblingBrickNoDamping/TumblingBrickNoDampingTypes.h",
+      "Aetherion/Examples/TumblingBrickWithDamping/TumblingBrickWithDampingApplication.h",
+      "Aetherion/Examples/TumblingBrickWithDamping/TumblingBrickWithDampingSimulator.h",
+      "Aetherion/Examples/TumblingBrickWithDamping/TumblingBrickWithDampingTypes.h",
+      "Aetherion/Examples/TwoStageRocket/RocketAeroPolicy.h",
+      "Aetherion/Examples/TwoStageRocket/RocketStageModel.h",
+      "Aetherion/Examples/TwoStageRocket/TwoStageRocketApplication.h",
+      "Aetherion/Examples/TwoStageRocket/TwoStageRocketSimulator.h",
+      "Aetherion/Simulation/Application.h",
+      "Aetherion/Simulation/ArgumentParser.h",
+      "Aetherion/Simulation/BodySpecificForce.h",
+      "Aetherion/Simulation/Config.h",
+      "Aetherion/Simulation/EntryPoint.h",
+      "Aetherion/Simulation/ISimulator.h",
+      "Aetherion/Simulation/IValidator.h",
+      "Aetherion/Simulation/Log.h",
+      "Aetherion/Simulation/MakeSnapshot1.h",
+      "Aetherion/Simulation/MakeSnapshot2.h",
+      "Aetherion/Simulation/Snapshot1.h",
+      "Aetherion/Simulation/Snapshot2.h",
+      "Aetherion/Simulation/Snapshot3.h",
+      "Aetherion/Simulation/Snapshot4.h",
+      "Aetherion/Simulation/Snapshot5.h",
+      "Aetherion/Simulation/Snapshot6.h",
+      "Aetherion/Simulation/SnapshotTraits.h",
+      "src/Examples/CircleEquatorDateLine/CircleEquatorDateLine.cpp",
+      "src/Examples/CircleNorthPole/CircleNorthPole.cpp",
+      "src/Examples/DraglessSphere/DraglessSphere.cpp",
+      "src/Examples/DroppedSphere2DWindShear/DroppedSphere2DWindShear.cpp",
+      "src/Examples/DroppedSphereSteadyWind/DroppedSphereSteadyWind.cpp",
+      "src/Examples/EastwardCannonball/EastwardCannonball.cpp",
+      "src/Examples/EkfReplay/EkfReplay.cpp",
+      "src/Examples/F16AirspeedChange/F16AirspeedChange.cpp",
+      "src/Examples/F16AltitudeChange/F16AltitudeChange.cpp",
+      "src/Examples/F16HeadingChange/F16HeadingChange.cpp",
+      "src/Examples/F16LateralSideStep/F16LateralSideStep.cpp",
+      "src/Examples/F16SteadyFlight/F16SteadyFlight.cpp",
+      "src/Examples/F16SupersonicTrim/F16SupersonicTrim.cpp",
+      "src/Examples/NorthwardCannonball/NorthwardCannonball.cpp",
+      "src/Examples/SphereWithAtmosphericDrag/SphereWithAtmosphericDrag.cpp",
+      "src/Examples/TumblingBrickNoDamping/TumblingBrickNoDamping.cpp",
+      "src/Examples/TumblingBrickWithDamping/TumblingBrickWithDamping.cpp",
+      "src/Examples/TwoStageRocket/RocketStageModel.cpp",
+      "src/Examples/TwoStageRocket/TwoStageRocket.cpp",
+      "src/Examples/TwoStageRocket/TwoStageRocketSimulator.cpp",
+      "src/Simulation/Application.cpp",
+      "src/Simulation/ArgumentParser.cpp",
+      "src/Simulation/Config.cpp",
+      "src/Simulation/Log.cpp",
+      "src/main.cpp",
+      "tests/Examples/test_RocketStageEvents.cpp",
+      "tests/InstallConsumer/ConsumerAtmosphereFMU.cpp",
+      "tests/InstallConsumer/main.cpp",
+      "tests/Simulation/test_Application.cpp",
+      "tests/Simulation/test_BodySpecificForce.cpp",
+      "tests/Simulation/test_Config.cpp",
+      "tests/Simulation/test_ISimulator.cpp",
+      "tests/Simulation/test_MakeSnapshot2.cpp",
+      "tests/Simulation/test_SimulatorPolicyHooks.cpp",
+      "tests/Simulation/test_Snapshot1.cpp",
+      "tests/Simulation/test_Snapshot2.cpp",
+      "tests/Simulation/test_SnapshotTraits.cpp",
+      "tests/ThirdPartyIntegration/FeedThrough/FeedThrough.cpp",
+      "tests/ThirdPartyIntegration/FeedThrough/FeedThrough.hpp",
+      "tests/ThirdPartyIntegration/FeedThrough/test_feedthrough_ecos.cpp",
+      "tests/ThirdPartyIntegration/test_cppad.cpp",
+      "tests/ThirdPartyIntegration/test_eigen.cpp",
+      "tests/ThirdPartyIntegration/test_fmu4cpp_state.cpp",
+      "tests/ThirdPartyIntegration/test_nlohmann_json.cpp",
+      "tests/Utility/csv_reader.h",
+      "tests/Utility/nasa_csv.h",
+      "tests/Utility/parse_utils.h",
+      "tests/Utility/string_utils.h",
+      "tests/Utility/table.h"
+    ],
+    "Codegen": [
+      "tests/Estimation/codegen/CodeGenModels.h",
+      "tests/Estimation/codegen/CppADCodeGenCore.h",
+      "tests/Estimation/codegen/EkfMaps.h",
+      "tests/Estimation/codegen/generate_ekf_c.cpp",
+      "tests/Estimation/codegen/generate_estimation_cg.cpp",
+      "tests/Estimation/codegen/test_CodeGen.cpp",
+      "tests/Estimation/codegen/test_EkfCodeGen.cpp"
+    ],
+    "Dynamics": [
+      "Aetherion/Aerodynamics/AerodynamicAngles.h",
+      "Aetherion/Aerodynamics/AerodynamicForces.h",
+      "Aetherion/Aerodynamics/AerodynamicMoments.h",
+      "Aetherion/Aerodynamics/MachNumber.h",
+      "Aetherion/Aerodynamics/Math.h",
+      "Aetherion/FlightDynamics/GeodesicCallbackWind.h",
+      "Aetherion/FlightDynamics/Policies/AeroPolicies.h",
+      "Aetherion/FlightDynamics/Policies/AirRelative.h",
+      "Aetherion/FlightDynamics/Policies/F16/F16AeroPolicy.h",
+      "Aetherion/FlightDynamics/Policies/F16/F16PropPolicy.h",
+      "Aetherion/FlightDynamics/Policies/GravityPolicies.h",
+      "Aetherion/FlightDynamics/Policies/MassPolicies.h",
+      "Aetherion/FlightDynamics/Policies/PolicyConcepts.h",
+      "Aetherion/FlightDynamics/Policies/PropulsionPolicies.h",
+      "Aetherion/FlightDynamics/Trim/TrimBodyRates.h",
+      "Aetherion/FlightDynamics/Trim/TrimSolver.h",
+      "Aetherion/FlightDynamics/Trim/TrimWeight.h",
+      "Aetherion/ODE/RKMK/Concepts.h",
+      "Aetherion/ODE/RKMK/Core/Concepts.h",
+      "Aetherion/ODE/RKMK/Core/Newton.h",
+      "Aetherion/ODE/RKMK/Core/NewtonOptions.h",
+      "Aetherion/ODE/RKMK/Core/StagePack.h",
+      "Aetherion/ODE/RKMK/Core/StageResidualIRKProductSE3.h",
+      "Aetherion/ODE/RKMK/Core/StageResidualRadauIIASE3.h",
+      "Aetherion/ODE/RKMK/Core/Tableau.h",
+      "Aetherion/ODE/RKMK/Core/TapeParameters.h",
+      "Aetherion/ODE/RKMK/Integrators/ExplicitRK4_RKMK_ProductSE3.h",
+      "Aetherion/ODE/RKMK/Integrators/RadauIIA_RKMK_ProductSE3.h",
+      "Aetherion/ODE/RKMK/Integrators/RadauIIA_RKMK_SE3.h",
+      "Aetherion/RigidBody/AerodynamicParameters.h",
+      "Aetherion/RigidBody/AerodynamicWrench.h",
+      "Aetherion/RigidBody/BodyRates.h",
+      "Aetherion/RigidBody/BuildInitialState.h",
+      "Aetherion/RigidBody/Config.h",
+      "Aetherion/RigidBody/GeodeticPoseNED.h",
+      "Aetherion/RigidBody/GravitationalWrench.h",
+      "Aetherion/RigidBody/InertialParameters.h",
+      "Aetherion/RigidBody/KinematicsXiField.h",
+      "Aetherion/RigidBody/SixDofStepper.h",
+      "Aetherion/RigidBody/State.h",
+      "Aetherion/RigidBody/StateLayout.h",
+      "Aetherion/RigidBody/VectorField.h",
+      "Aetherion/RigidBody/VelocityNED.h",
+      "Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h",
+      "Aetherion/Serialization/DAVEML/DAVEMLControlModel.h",
+      "Aetherion/Serialization/DAVEML/DAVEMLPropModel.h",
+      "Aetherion/Serialization/DAVEML/DAVEMLReader.h",
+      "Aetherion/Serialization/DAVEML/LoadInertiaFromDAVEML.h",
+      "Aetherion/Serialization/Json/Adapter.h",
+      "Aetherion/Serialization/Json/AerodynamicParameters.h",
+      "Aetherion/Serialization/Json/BodyRates.h",
+      "Aetherion/Serialization/Json/Config.h",
+      "Aetherion/Serialization/Json/ConfigNlohmannAdapter.h",
+      "Aetherion/Serialization/Json/GeodeticPoseNED.h",
+      "Aetherion/Serialization/Json/InertialParameters.h",
+      "Aetherion/Serialization/Json/JsonConfig.h",
+      "Aetherion/Serialization/Json/SimulationParameters.h",
+      "Aetherion/Serialization/Json/VelocityNED.h",
+      "Aetherion/Serialization/LoadConfig.h",
+      "Aetherion/Serialization/LoadConfigFromString.h",
+      "src/ODE/RKMK/Lie/SE3.cpp",
+      "src/Serialization/DAVEML/DAVEMLAeroModel.cpp",
+      "src/Serialization/DAVEML/DAVEMLControlModel.cpp",
+      "src/Serialization/DAVEML/DAVEMLReader.cpp",
+      "src/Serialization/DAVEML/LoadInertiaFromDAVEML.cpp",
+      "src/Serialization/Json/AerodynamicParameters.cpp",
+      "src/Serialization/Json/BodyRates.cpp",
+      "src/Serialization/Json/Config.cpp",
+      "src/Serialization/Json/ConfigNlohmannAdapter.cpp",
+      "src/Serialization/Json/GeodeticPoseNED.cpp",
+      "src/Serialization/Json/InertialParameters.cpp",
+      "src/Serialization/Json/VelocityNED.cpp",
+      "src/Serialization/LoadConfig.cpp",
+      "src/Serialization/LoadConfigFromString.cpp",
+      "tests/Aerodynamics/test_AerodynamicAngles.cpp",
+      "tests/Aerodynamics/test_AerodynamicForces.cpp",
+      "tests/Aerodynamics/test_AerodynamicMoments.cpp",
+      "tests/Aerodynamics/test_MachNumber.cpp",
+      "tests/FlightDynamics/test_BuildInitialStateVector.cpp",
+      "tests/FlightDynamics/test_F16Environment.cpp",
+      "tests/FlightDynamics/test_F16KeptTape.cpp",
+      "tests/FlightDynamics/test_GravityPolicies.cpp",
+      "tests/FlightDynamics/test_MassPropulsionAeroPolicies.cpp",
+      "tests/FlightDynamics/test_TrimSolver.cpp",
+      "tests/FlightDynamics/test_TrimWeight.cpp",
+      "tests/FlightDynamics/test_WindModels.cpp",
+      "tests/ODE/RKMK/test_ConceptConformance.cpp",
+      "tests/ODE/test_Concepts.cpp",
+      "tests/ODE/test_Newton.cpp",
+      "tests/ODE/test_NewtonEvaluations.cpp",
+      "tests/ODE/test_RadauBranchCrossing.cpp",
+      "tests/ODE/test_RadauIIA_SE3.cpp",
+      "tests/ODE/test_RadauKeptTape.cpp",
+      "tests/ODE/test_SE3.cpp",
+      "tests/ODE/test_SO3.cpp",
+      "tests/ODE/test_Scalar.cpp",
+      "tests/ODE/test_StagePack.cpp",
+      "tests/RigidBody/FlatStateIntegrators.h",
+      "tests/RigidBody/test_AerodynamicWrench.cpp",
+      "tests/RigidBody/test_Config.cpp",
+      "tests/RigidBody/test_ConstraintDrift.cpp",
+      "tests/RigidBody/test_ConvergenceOrder.cpp",
+      "tests/RigidBody/test_GravitationalWrench.cpp",
+      "tests/RigidBody/test_GravityWrenchOrigin.cpp",
+      "tests/RigidBody/test_ManifoldFactorial.cpp",
+      "tests/RigidBody/test_SE3StateInit.cpp",
+      "tests/RigidBody/test_SixDofStepper.cpp",
+      "tests/RigidBody/test_SpatialInertiaContract.cpp",
+      "tests/RigidBody/test_SpatialInertiaSignConvention.cpp",
+      "tests/Serialization/test_AerodynamicParametersJson.cpp",
+      "tests/Serialization/test_BodyRatesJson.cpp",
+      "tests/Serialization/test_ConfigJson.cpp",
+      "tests/Serialization/test_DAVEMLAeroModel.cpp",
+      "tests/Serialization/test_DAVEMLAeroModelErrors.cpp",
+      "tests/Serialization/test_DAVEMLAeroModelLimits.cpp",
+      "tests/Serialization/test_DAVEMLAeroModelTapes.cpp",
+      "tests/Serialization/test_DAVEMLControlModel.cpp",
+      "tests/Serialization/test_DAVEMLPropModel.cpp",
+      "tests/Serialization/test_DAVEMLReader.cpp",
+      "tests/Serialization/test_GeodeticPoseNEDJson.cpp",
+      "tests/Serialization/test_InertialParametersJson.cpp",
+      "tests/Serialization/test_JsonErrorPaths.cpp",
+      "tests/Serialization/test_LoadConfig.cpp",
+      "tests/Serialization/test_LoadConfigFromString.cpp",
+      "tests/Serialization/test_VelocityNEDJson.cpp"
+    ],
+    "Environment": [
+      "Aetherion/Coordinate/InertialToLocal.h",
+      "Aetherion/Coordinate/LocalToInertial.h",
+      "Aetherion/Coordinate/Math.h",
+      "Aetherion/Coordinate/QuaternionToLocalNED.h",
+      "Aetherion/Environment/Atmosphere.h",
+      "Aetherion/Environment/DrydenTurbulence.h",
+      "Aetherion/Environment/GeometricAltitude.h",
+      "Aetherion/Environment/Gravity.h",
+      "Aetherion/Environment/WGS84.h",
+      "Aetherion/Environment/WindModels.h",
+      "Aetherion/Environment/detail/MathWrappers.h",
+      "src/Coordinate/ECEFtoGeodetic.cpp",
+      "src/Coordinate/InertialToLocal.cpp",
+      "tests/Coordinate/test_ECEFtoECI.cpp",
+      "tests/Coordinate/test_ECEFtoGeodetic.cpp",
+      "tests/Coordinate/test_ECItoNED.cpp",
+      "tests/Coordinate/test_GeodeticToECEF.cpp",
+      "tests/Coordinate/test_InitialStateCalculations.cpp",
+      "tests/Coordinate/test_Math.cpp",
+      "tests/Coordinate/test_NEDtoECEFtoECI.cpp",
+      "tests/Coordinate/test_QuaterniontoNED.cpp",
+      "tests/Coordinate/test_RandomRoundTripConversion.cpp",
+      "tests/Coordinate/test_inertial_to_local.cpp",
+      "tests/Environment/test_DrydenTurbulence.cpp",
+      "tests/Environment/test_atmosphere.cpp",
+      "tests/Environment/test_atmosphere_offsets.cpp",
+      "tests/Environment/test_gravity.cpp",
+      "tests/Environment/test_wind_geometry.cpp"
+    ],
+    "Estimation": [
+      "Aetherion/Estimation/Blocks.h",
+      "Aetherion/Estimation/Configuration.h",
+      "Aetherion/Estimation/EKF.h",
+      "Aetherion/Estimation/EstimationState.h",
+      "Aetherion/Estimation/LciFrame.h",
+      "Aetherion/Estimation/LogContract.h",
+      "Aetherion/Estimation/MeasurementModels.h",
+      "Aetherion/Estimation/ProcessModel.h",
+      "tests/Estimation/SyntheticTruth.h",
+      "tests/Estimation/golden/GoldenVectors.h",
+      "tests/Estimation/golden/generate_golden_vectors.cpp",
+      "tests/Estimation/test_Configuration.cpp",
+      "tests/Estimation/test_CovarianceForm.cpp",
+      "tests/Estimation/test_EKF.cpp",
+      "tests/Estimation/test_GoldenVectors.cpp",
+      "tests/Estimation/test_LogContract.cpp",
+      "tests/Estimation/test_MeasurementModels.cpp",
+      "tests/Estimation/test_ProcessModel.cpp",
+      "tests/Estimation/test_Replay.cpp",
+      "tests/Estimation/test_ReplayEdgeCases.cpp",
+      "tests/Estimation/test_ReplayInputValidation.cpp",
+      "tests/Estimation/test_ReplayRobustness.cpp"
+    ],
+    "Math": [
+      "Aetherion/Estimation/SE23.h",
+      "Aetherion/ODE/RKMK/Core/Scalar.h",
+      "Aetherion/ODE/RKMK/Lie/Math.h",
+      "Aetherion/ODE/RKMK/Lie/SE3.h",
+      "Aetherion/ODE/RKMK/Lie/SE3.inl",
+      "Aetherion/ODE/RKMK/Lie/SE3EigenInterop.h",
+      "Aetherion/ODE/RKMK/Lie/SO3.h",
+      "Aetherion/Spatial/Adjoint.h",
+      "Aetherion/Spatial/CrossForce.h",
+      "Aetherion/Spatial/CrossMotion.h",
+      "Aetherion/Spatial/Inertia.h",
+      "Aetherion/Spatial/Momentum.h",
+      "Aetherion/Spatial/Power.h",
+      "Aetherion/Spatial/Skew.h",
+      "Aetherion/Spatial/Transform.h",
+      "Aetherion/Spatial/Twist.h",
+      "Aetherion/Spatial/Wrench.h",
+      "Aetherion/Spatial/WrenchOps.h",
+      "Aetherion/Spatial/WrenchShift.h",
+      "tests/Spatial/test_Adjoint.cpp",
+      "tests/Spatial/test_CrossForce.cpp",
+      "tests/Spatial/test_CrossMotion.cpp",
+      "tests/Spatial/test_Inertia.cpp",
+      "tests/Spatial/test_Momentum.cpp",
+      "tests/Spatial/test_Power.cpp",
+      "tests/Spatial/test_Skew.cpp",
+      "tests/Spatial/test_Transform.cpp",
+      "tests/Spatial/test_WrenchOps.cpp"
+    ],
+    "PlantFMU": [
+      "src/FMU/DraglessSphere/DraglessSphere.cpp",
+      "src/FMU/F16Autopilot/F16AutopilotFMU.cpp",
+      "src/FMU/F16Plant/F16PlantFMU.cpp",
+      "src/FMU/TwoStageRocket/TwoStageRocketFMU.cpp"
+    ],
+    "Replay": [
+      "Aetherion/Estimation/Replay/Csv.h",
+      "Aetherion/Estimation/Replay/Logs.h",
+      "Aetherion/Estimation/Replay/Replay.h",
+      "Aetherion/Estimation/Replay/TimeBase.h",
+      "Aetherion/Estimation/Replay/TruthState.h"
+    ]
+  },
+  "component_edges": [
+    {
+      "from": "Aggregate",
+      "to": "Application",
+      "count": 2,
+      "forbidden": 2,
+      "kind": [
+        "forbidden"
+      ]
+    },
+    {
+      "from": "Application",
+      "to": "Dynamics",
+      "count": 269,
+      "forbidden": 0,
+      "kind": [
+        "allowed",
+        "test"
+      ]
+    },
+    {
+      "from": "Application",
+      "to": "Environment",
+      "count": 30,
+      "forbidden": 0,
+      "kind": [
+        "allowed",
+        "test"
+      ]
+    },
+    {
+      "from": "Application",
+      "to": "Math",
+      "count": 7,
+      "forbidden": 0,
+      "kind": [
+        "allowed",
+        "test"
+      ]
+    },
+    {
+      "from": "Application",
+      "to": "Replay",
+      "count": 1,
+      "forbidden": 0,
+      "kind": [
+        "allowed"
+      ]
+    },
+    {
+      "from": "Codegen",
+      "to": "Estimation",
+      "count": 4,
+      "forbidden": 0,
+      "kind": [
+        "test"
+      ]
+    },
+    {
+      "from": "Dynamics",
+      "to": "Application",
+      "count": 2,
+      "forbidden": 0,
+      "kind": [
+        "test"
+      ]
+    },
+    {
+      "from": "Dynamics",
+      "to": "Environment",
+      "count": 45,
+      "forbidden": 0,
+      "kind": [
+        "allowed",
+        "test"
+      ]
+    },
+    {
+      "from": "Dynamics",
+      "to": "Math",
+      "count": 48,
+      "forbidden": 0,
+      "kind": [
+        "allowed",
+        "test"
+      ]
+    },
+    {
+      "from": "Estimation",
+      "to": "Environment",
+      "count": 11,
+      "forbidden": 0,
+      "kind": [
+        "allowed",
+        "test"
+      ]
+    },
+    {
+      "from": "Estimation",
+      "to": "Math",
+      "count": 10,
+      "forbidden": 0,
+      "kind": [
+        "allowed",
+        "test"
+      ]
+    },
+    {
+      "from": "Estimation",
+      "to": "Replay",
+      "count": 13,
+      "forbidden": 0,
+      "kind": [
+        "test"
+      ]
+    },
+    {
+      "from": "PlantFMU",
+      "to": "Application",
+      "count": 5,
+      "forbidden": 5,
+      "kind": [
+        "forbidden"
+      ]
+    },
+    {
+      "from": "PlantFMU",
+      "to": "Dynamics",
+      "count": 16,
+      "forbidden": 0,
+      "kind": [
+        "allowed"
+      ]
+    },
+    {
+      "from": "PlantFMU",
+      "to": "Environment",
+      "count": 8,
+      "forbidden": 0,
+      "kind": [
+        "allowed"
+      ]
+    },
+    {
+      "from": "Replay",
+      "to": "Environment",
+      "count": 1,
+      "forbidden": 0,
+      "kind": [
+        "allowed"
+      ]
+    },
+    {
+      "from": "Replay",
+      "to": "Estimation",
+      "count": 8,
+      "forbidden": 0,
+      "kind": [
+        "allowed"
+      ]
+    }
+  ],
+  "forbidden_file_edges": [
+    {
+      "from": "Aetherion/Aetherion.h",
+      "to": "Aetherion/Simulation/Application.h",
+      "from_component": "Aggregate",
+      "to_component": "Application"
+    },
+    {
+      "from": "Aetherion/Aetherion.h",
+      "to": "Aetherion/Simulation/EntryPoint.h",
+      "from_component": "Aggregate",
+      "to_component": "Application"
+    },
+    {
+      "from": "src/FMU/F16Plant/F16PlantFMU.cpp",
+      "to": "Aetherion/Examples/F16SteadyFlight/F16Types.h",
+      "from_component": "PlantFMU",
+      "to_component": "Application"
+    },
+    {
+      "from": "src/FMU/F16Plant/F16PlantFMU.cpp",
+      "to": "Aetherion/Simulation/BodySpecificForce.h",
+      "from_component": "PlantFMU",
+      "to_component": "Application"
+    },
+    {
+      "from": "src/FMU/F16Plant/F16PlantFMU.cpp",
+      "to": "Aetherion/Simulation/MakeSnapshot1.h",
+      "from_component": "PlantFMU",
+      "to_component": "Application"
+    },
+    {
+      "from": "src/FMU/F16Plant/F16PlantFMU.cpp",
+      "to": "Aetherion/Simulation/Snapshot1.h",
+      "from_component": "PlantFMU",
+      "to_component": "Application"
+    },
+    {
+      "from": "src/FMU/TwoStageRocket/TwoStageRocketFMU.cpp",
+      "to": "Aetherion/Examples/TwoStageRocket/TwoStageRocketSimulator.h",
+      "from_component": "PlantFMU",
+      "to_component": "Application"
+    }
+  ],
+  "external_dependencies": {
+    "CppAD": [
+      "Aetherion/Aerodynamics/AerodynamicAngles.h",
+      "Aetherion/Aerodynamics/AerodynamicForces.h",
+      "Aetherion/Aerodynamics/AerodynamicMoments.h",
+      "Aetherion/Aerodynamics/Math.h",
+      "Aetherion/Estimation/SE23.h",
+      "Aetherion/FlightDynamics/Policies/PolicyConcepts.h",
+      "Aetherion/FlightDynamics/Trim/TrimSolver.h",
+      "Aetherion/ODE/RKMK/Core/Newton.h",
+      "Aetherion/ODE/RKMK/Core/Scalar.h",
+      "Aetherion/ODE/RKMK/Core/TapeParameters.h",
+      "Aetherion/ODE/RKMK/Integrators/RadauIIA_RKMK_ProductSE3.h",
+      "Aetherion/ODE/RKMK/Lie/Math.h",
+      "Aetherion/RigidBody/KinematicsXiField.h",
+      "Aetherion/RigidBody/State.h",
+      "src/Serialization/DAVEML/DAVEMLAeroModel.cpp",
+      "tests/Aerodynamics/test_AerodynamicAngles.cpp",
+      "tests/Aerodynamics/test_AerodynamicForces.cpp",
+      "tests/Aerodynamics/test_AerodynamicMoments.cpp",
+      "tests/Aerodynamics/test_MachNumber.cpp",
+      "tests/Coordinate/test_GeodeticToECEF.cpp",
+      "tests/Coordinate/test_InitialStateCalculations.cpp",
+      "tests/Coordinate/test_NEDtoECEFtoECI.cpp",
+      "tests/Environment/test_atmosphere.cpp",
+      "tests/Environment/test_atmosphere_offsets.cpp",
+      "tests/Environment/test_gravity.cpp",
+      "tests/Estimation/codegen/CppADCodeGenCore.h",
+      "tests/Estimation/codegen/generate_ekf_c.cpp",
+      "tests/Estimation/codegen/generate_estimation_cg.cpp",
+      "tests/Estimation/codegen/test_CodeGen.cpp",
+      "tests/Estimation/codegen/test_EkfCodeGen.cpp",
+      "tests/Estimation/test_MeasurementModels.cpp",
+      "tests/Estimation/test_ProcessModel.cpp",
+      "tests/FlightDynamics/test_F16Environment.cpp",
+      "tests/FlightDynamics/test_F16KeptTape.cpp",
+      "tests/FlightDynamics/test_GravityPolicies.cpp",
+      "tests/FlightDynamics/test_MassPropulsionAeroPolicies.cpp",
+      "tests/FlightDynamics/test_WindModels.cpp",
+      "tests/InstallConsumer/main.cpp",
+      "tests/ODE/test_Concepts.cpp",
+      "tests/ODE/test_Newton.cpp",
+      "tests/ODE/test_NewtonEvaluations.cpp",
+      "tests/ODE/test_RadauBranchCrossing.cpp",
+      "tests/ODE/test_RadauKeptTape.cpp",
+      "tests/ODE/test_SE3.cpp",
+      "tests/ODE/test_SO3.cpp",
+      "tests/ODE/test_Scalar.cpp",
+      "tests/RigidBody/test_SixDofStepper.cpp",
+      "tests/Serialization/test_DAVEMLAeroModel.cpp",
+      "tests/Serialization/test_DAVEMLAeroModelErrors.cpp",
+      "tests/Serialization/test_DAVEMLAeroModelLimits.cpp",
+      "tests/Serialization/test_DAVEMLAeroModelTapes.cpp",
+      "tests/Serialization/test_DAVEMLPropModel.cpp",
+      "tests/ThirdPartyIntegration/test_cppad.cpp"
+    ],
+    "CppADCodeGen": [
+      "tests/Estimation/codegen/CppADCodeGenCore.h",
+      "tests/Estimation/codegen/generate_ekf_c.cpp",
+      "tests/Estimation/codegen/generate_estimation_cg.cpp"
+    ],
+    "Eigen": [
+      "Aetherion/Environment/DrydenTurbulence.h",
+      "Aetherion/Environment/GeometricAltitude.h",
+      "Aetherion/Environment/WindModels.h",
+      "Aetherion/Estimation/EKF.h",
+      "Aetherion/Estimation/EstimationState.h",
+      "Aetherion/Estimation/LciFrame.h",
+      "Aetherion/Estimation/MeasurementModels.h",
+      "Aetherion/Estimation/ProcessModel.h",
+      "Aetherion/Estimation/Replay/Logs.h",
+      "Aetherion/Estimation/Replay/Replay.h",
+      "Aetherion/Estimation/Replay/TruthState.h",
+      "Aetherion/Estimation/SE23.h",
+      "Aetherion/Examples/DroppedSphereSteadyWind/DroppedSphereSteadyWindSimulator.h",
+      "Aetherion/Examples/TwoStageRocket/RocketAeroPolicy.h",
+      "Aetherion/FlightDynamics/GeodesicCallbackWind.h",
+      "Aetherion/FlightDynamics/Policies/AirRelative.h",
+      "Aetherion/FlightDynamics/Policies/F16/F16AeroPolicy.h",
+      "Aetherion/FlightDynamics/Policies/F16/F16PropPolicy.h",
+      "Aetherion/FlightDynamics/Policies/PolicyConcepts.h",
+      "Aetherion/FlightDynamics/Trim/TrimSolver.h",
+      "Aetherion/ODE/RKMK/Concepts.h",
+      "Aetherion/ODE/RKMK/Core/Concepts.h",
+      "Aetherion/ODE/RKMK/Core/Newton.h",
+      "Aetherion/ODE/RKMK/Core/StagePack.h",
+      "Aetherion/ODE/RKMK/Core/StageResidualIRKProductSE3.h",
+      "Aetherion/ODE/RKMK/Core/StageResidualRadauIIASE3.h",
+      "Aetherion/ODE/RKMK/Core/Tableau.h",
+      "Aetherion/ODE/RKMK/Core/TapeParameters.h",
+      "Aetherion/ODE/RKMK/Integrators/ExplicitRK4_RKMK_ProductSE3.h",
+      "Aetherion/ODE/RKMK/Integrators/RadauIIA_RKMK_ProductSE3.h",
+      "Aetherion/ODE/RKMK/Integrators/RadauIIA_RKMK_SE3.h",
+      "Aetherion/ODE/RKMK/Lie/SE3.h",
+      "Aetherion/ODE/RKMK/Lie/SE3EigenInterop.h",
+      "Aetherion/ODE/RKMK/Lie/SO3.h",
+      "Aetherion/RigidBody/BuildInitialState.h",
+      "Aetherion/RigidBody/GravitationalWrench.h",
+      "Aetherion/RigidBody/InertialParameters.h",
+      "Aetherion/RigidBody/KinematicsXiField.h",
+      "Aetherion/RigidBody/SixDofStepper.h",
+      "Aetherion/RigidBody/State.h",
+      "Aetherion/RigidBody/VectorField.h",
+      "Aetherion/Simulation/BodySpecificForce.h",
+      "Aetherion/Simulation/ISimulator.h",
+      "Aetherion/Simulation/MakeSnapshot1.h",
+      "Aetherion/Simulation/MakeSnapshot2.h",
+      "Aetherion/Simulation/Snapshot1.h",
+      "Aetherion/Simulation/Snapshot2.h",
+      "Aetherion/Simulation/Snapshot3.h",
+      "Aetherion/Simulation/Snapshot4.h",
+      "Aetherion/Simulation/Snapshot5.h",
+      "Aetherion/Simulation/Snapshot6.h",
+      "Aetherion/Spatial/Adjoint.h",
+      "Aetherion/Spatial/CrossForce.h",
+      "Aetherion/Spatial/CrossMotion.h",
+      "Aetherion/Spatial/Inertia.h",
+      "Aetherion/Spatial/Momentum.h",
+      "Aetherion/Spatial/Power.h",
+      "Aetherion/Spatial/Transform.h",
+      "Aetherion/Spatial/Twist.h",
+      "tests/Environment/test_wind_geometry.cpp",
+      "tests/Estimation/SyntheticTruth.h",
+      "tests/Estimation/codegen/CodeGenModels.h",
+      "tests/Estimation/codegen/EkfMaps.h",
+      "tests/Estimation/codegen/test_EkfCodeGen.cpp",
+      "tests/Estimation/golden/GoldenVectors.h",
+      "tests/Estimation/golden/generate_golden_vectors.cpp",
+      "tests/Estimation/test_ReplayInputValidation.cpp",
+      "tests/FlightDynamics/test_BuildInitialStateVector.cpp",
+      "tests/FlightDynamics/test_GravityPolicies.cpp",
+      "tests/FlightDynamics/test_MassPropulsionAeroPolicies.cpp",
+      "tests/FlightDynamics/test_TrimWeight.cpp",
+      "tests/FlightDynamics/test_WindModels.cpp",
+      "tests/ODE/RKMK/test_ConceptConformance.cpp",
+      "tests/ODE/test_Concepts.cpp",
+      "tests/ODE/test_Newton.cpp",
+      "tests/ODE/test_NewtonEvaluations.cpp",
+      "tests/ODE/test_RadauBranchCrossing.cpp",
+      "tests/ODE/test_RadauIIA_SE3.cpp",
+      "tests/ODE/test_RadauKeptTape.cpp",
+      "tests/ODE/test_SE3.cpp",
+      "tests/ODE/test_SO3.cpp",
+      "tests/ODE/test_Scalar.cpp",
+      "tests/ODE/test_StagePack.cpp",
+      "tests/RigidBody/FlatStateIntegrators.h",
+      "tests/RigidBody/test_AerodynamicWrench.cpp",
+      "tests/RigidBody/test_ConstraintDrift.cpp",
+      "tests/RigidBody/test_ConvergenceOrder.cpp",
+      "tests/RigidBody/test_GravitationalWrench.cpp",
+      "tests/RigidBody/test_GravityWrenchOrigin.cpp",
+      "tests/RigidBody/test_ManifoldFactorial.cpp",
+      "tests/RigidBody/test_SE3StateInit.cpp",
+      "tests/RigidBody/test_SixDofStepper.cpp",
+      "tests/RigidBody/test_SpatialInertiaContract.cpp",
+      "tests/RigidBody/test_SpatialInertiaSignConvention.cpp",
+      "tests/Simulation/test_BodySpecificForce.cpp",
+      "tests/Spatial/test_Adjoint.cpp",
+      "tests/Spatial/test_CrossForce.cpp",
+      "tests/Spatial/test_CrossMotion.cpp",
+      "tests/Spatial/test_Inertia.cpp",
+      "tests/Spatial/test_Momentum.cpp",
+      "tests/Spatial/test_Power.cpp",
+      "tests/Spatial/test_Skew.cpp",
+      "tests/Spatial/test_Transform.cpp",
+      "tests/Spatial/test_WrenchOps.cpp",
+      "tests/ThirdPartyIntegration/test_eigen.cpp"
+    ],
+    "fmu4cpp": [
+      "src/FMU/DraglessSphere/DraglessSphere.cpp",
+      "src/FMU/F16Autopilot/F16AutopilotFMU.cpp",
+      "src/FMU/F16Plant/F16PlantFMU.cpp",
+      "src/FMU/TwoStageRocket/TwoStageRocketFMU.cpp",
+      "tests/InstallConsumer/ConsumerAtmosphereFMU.cpp",
+      "tests/ThirdPartyIntegration/FeedThrough/FeedThrough.hpp",
+      "tests/ThirdPartyIntegration/test_fmu4cpp_state.cpp"
+    ],
+    "nlohmann_json": [
+      "Aetherion/Serialization/Json/ConfigNlohmannAdapter.h",
+      "Aetherion/Serialization/LoadConfig.h",
+      "src/Serialization/Json/Config.cpp",
+      "src/Serialization/LoadConfig.cpp",
+      "src/Serialization/LoadConfigFromString.cpp",
+      "tests/InstallConsumer/main.cpp",
+      "tests/Serialization/test_AerodynamicParametersJson.cpp",
+      "tests/Serialization/test_BodyRatesJson.cpp",
+      "tests/Serialization/test_ConfigJson.cpp",
+      "tests/Serialization/test_GeodeticPoseNEDJson.cpp",
+      "tests/Serialization/test_InertialParametersJson.cpp",
+      "tests/ThirdPartyIntegration/test_nlohmann_json.cpp"
+    ],
+    "pugixml": [
+      "src/Serialization/DAVEML/DAVEMLAeroModel.cpp",
+      "src/Serialization/DAVEML/DAVEMLReader.cpp"
+    ],
+    "spdlog": [
+      "Aetherion/Simulation/Log.h",
+      "src/Simulation/Log.cpp"
+    ]
+  },
+  "cmake_link_edges": {
+    "src/CMakeLists.txt": {
+      "Aetherion": [
+        "Eigen3::Eigen",
+        "CppAD::cppad"
+      ]
+    },
+    "src/Examples/CircleEquatorDateLine/CMakeLists.txt": {
+      "CircleEquatorDateLine": [
+        "Aetherion::Aetherion",
+        "Aetherion::Simulation",
+        "CppAD::cppad"
+      ]
+    },
+    "src/Examples/CircleNorthPole/CMakeLists.txt": {
+      "CircleNorthPole": [
+        "Aetherion::Aetherion",
+        "Aetherion::Simulation",
+        "CppAD::cppad"
+      ]
+    },
+    "src/Examples/DraglessSphere/CMakeLists.txt": {
+      "DraglessSphere": [
+        "Aetherion::Aetherion",
+        "Aetherion::Simulation"
+      ]
+    },
+    "src/Examples/DroppedSphere2DWindShear/CMakeLists.txt": {
+      "DroppedSphere2DWindShear": [
+        "Aetherion::Aetherion",
+        "Aetherion::Simulation"
+      ]
+    },
+    "src/Examples/DroppedSphereSteadyWind/CMakeLists.txt": {
+      "DroppedSphereSteadyWind": [
+        "Aetherion::Aetherion",
+        "Aetherion::Simulation"
+      ]
+    },
+    "src/Examples/EastwardCannonball/CMakeLists.txt": {
+      "EastwardCannonball": [
+        "Aetherion::Aetherion",
+        "Aetherion::Simulation"
+      ]
+    },
+    "src/Examples/EkfReplay/CMakeLists.txt": {
+      "EkfReplay": [
+        "Aetherion::Aetherion",
+        "Aetherion::Simulation"
+      ]
+    },
+    "src/Examples/F16AirspeedChange/CMakeLists.txt": {
+      "F16AirspeedChange": [
+        "Aetherion::Aetherion",
+        "Aetherion::Simulation",
+        "CppAD::cppad"
+      ]
+    },
+    "src/Examples/F16AltitudeChange/CMakeLists.txt": {
+      "F16AltitudeChange": [
+        "Aetherion::Aetherion",
+        "Aetherion::Simulation",
+        "CppAD::cppad"
+      ]
+    },
+    "src/Examples/F16HeadingChange/CMakeLists.txt": {
+      "F16HeadingChange": [
+        "Aetherion::Aetherion",
+        "Aetherion::Simulation",
+        "CppAD::cppad"
+      ]
+    },
+    "src/Examples/F16LateralSideStep/CMakeLists.txt": {
+      "F16LateralSideStep": [
+        "Aetherion::Aetherion",
+        "Aetherion::Simulation",
+        "CppAD::cppad"
+      ]
+    },
+    "src/Examples/F16SteadyFlight/CMakeLists.txt": {
+      "F16SteadyFlight": [
+        "Aetherion::Aetherion",
+        "Aetherion::Simulation",
+        "CppAD::cppad"
+      ]
+    },
+    "src/Examples/F16SupersonicTrim/CMakeLists.txt": {
+      "F16SupersonicTrim": [
+        "Aetherion::Aetherion",
+        "Aetherion::Simulation",
+        "CppAD::cppad"
+      ]
+    },
+    "src/Examples/NorthwardCannonball/CMakeLists.txt": {
+      "NorthwardCannonball": [
+        "Aetherion::Aetherion",
+        "Aetherion::Simulation"
+      ]
+    },
+    "src/Examples/SphereWithAtmosphericDrag/CMakeLists.txt": {
+      "SphereWithAtmosphericDrag": [
+        "Aetherion::Aetherion",
+        "Aetherion::Simulation"
+      ]
+    },
+    "src/Examples/TumblingBrickNoDamping/CMakeLists.txt": {
+      "TumblingBrickNoDamping": [
+        "Aetherion::Aetherion",
+        "Aetherion::Simulation"
+      ]
+    },
+    "src/Examples/TumblingBrickWithDamping/CMakeLists.txt": {
+      "TumblingBrickWithDamping": [
+        "Aetherion::Aetherion",
+        "Aetherion::Simulation"
+      ]
+    },
+    "src/Examples/TwoStageRocket/CMakeLists.txt": {
+      "TwoStageRocket": [
+        "Aetherion::Aetherion",
+        "Aetherion::Simulation",
+        "CppAD::cppad"
+      ]
+    },
+    "src/Simulation/CMakeLists.txt": {
+      "AetherionSimulation": [
+        "Aetherion::Aetherion",
+        "Eigen3::Eigen"
+      ]
+    },
+    "tests/Aerodynamics/CMakeLists.txt": {
+      "test_aero": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ]
+    },
+    "tests/Coordinate/CMakeLists.txt": {
+      "test_coordinate": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ]
+    },
+    "tests/Environment/CMakeLists.txt": {
+      "test_atmosphere": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ],
+      "test_gravity": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ],
+      "test_wind_geometry": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ],
+      "test_dryden_turbulence": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ]
+    },
+    "tests/Estimation/CMakeLists.txt": {
+      "test_estimation": [
+        "Aetherion",
+        "Catch2::Catch2WithMain"
+      ],
+      "generate_golden_vectors": [
+        "Aetherion"
+      ],
+      "generate_estimation_cg": [
+        "Aetherion",
+        "CppADCodeGen::cppadcg"
+      ],
+      "test_estimation_codegen": [
+        "Aetherion",
+        "Catch2::Catch2WithMain"
+      ],
+      "generate_ekf_c": [
+        "Aetherion",
+        "CppADCodeGen::cppadcg"
+      ]
+    },
+    "tests/Examples/CMakeLists.txt": {
+      "test_rocket_stage_events": [
+        "Aetherion::Aetherion",
+        "CppAD::cppad",
+        "Catch2::Catch2WithMain"
+      ]
+    },
+    "tests/FlightDynamics/CMakeLists.txt": {
+      "test_initial_state": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ],
+      "test_gravity_policies": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ],
+      "test_mass_propulsion_aero_policies": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ],
+      "test_wind_models": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ],
+      "test_trim_solver": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ],
+      "test_f16_environment": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ],
+      "test_trim_weight": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ]
+    },
+    "tests/InstallConsumer/CMakeLists.txt": {
+      "aetherion_consumer": [
+        "Aetherion::Aetherion"
+      ]
+    },
+    "tests/ODE/CMakeLists.txt": {
+      "test_scalar": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ],
+      "test_concepts": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ],
+      "test_se3": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ],
+      "test_newton": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ],
+      "test_stage_pack": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ],
+      "test_radauiia_se3": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ],
+      "test_so3": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ]
+    },
+    "tests/ODE/RKMK/CMakeLists.txt": {
+      "test_rkmk_concepts": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ]
+    },
+    "tests/RigidBody/CMakeLists.txt": {
+      "test_rigidBody": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ]
+    },
+    "tests/Serialization/CMakeLists.txt": {
+      "test_json": [
+        "Aetherion",
+        "Catch2::Catch2WithMain"
+      ],
+      "test_load_file": [
+        "Aetherion",
+        "Catch2::Catch2"
+      ],
+      "test_load_config_from_string": [
+        "Aetherion",
+        "Catch2::Catch2WithMain"
+      ],
+      "test_daveml_reader": [
+        "Aetherion",
+        "Catch2::Catch2WithMain"
+      ],
+      "test_daveml_aero_model": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad"
+      ],
+      "test_daveml_control_model": [
+        "Aetherion",
+        "Catch2::Catch2WithMain"
+      ],
+      "test_daveml_prop_model": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad"
+      ]
+    },
+    "tests/Simulation/CMakeLists.txt": {
+      "test_simulation": [
+        "Aetherion::Simulation",
+        "#",
+        "CppAD::cppad",
+        "Catch2::Catch2WithMain"
+      ]
+    },
+    "tests/Spatial/CMakeLists.txt": {
+      "test_spatial": [
+        "Aetherion",
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ]
+    },
+    "tests/ThirdPartyIntegration/CMakeLists.txt": {
+      "test_feedthrough_ecos": [
+        "Catch2::Catch2WithMain",
+        "libecos"
+      ],
+      "test_fmu4cpp_state": [
+        "Catch2::Catch2WithMain"
+      ],
+      "test_eigen": [
+        "Catch2::Catch2WithMain",
+        "Eigen3::Eigen"
+      ],
+      "test_nlohmann": [
+        "Catch2::Catch2WithMain",
+        "nlohmann_json"
+      ],
+      "test_cppad": [
+        "Catch2::Catch2WithMain",
+        "CppAD::cppad",
+        "Eigen3::Eigen"
+      ]
+    }
+  }
+}

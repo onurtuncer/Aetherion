@@ -255,6 +255,16 @@ Prioritized implementation backlog
      - Separate numerical evidence and review; architecture-only
        changes do not claim resolution.
 
+Progress since the audited commit
+---------------------------------
+
+P0 inventories are started in :doc:`inventory`; no status in the matrix above
+changes. The include-boundary check and its negative fixtures
+(``tools/architecture``) cover include edges only. CMake dependency checks,
+component targets, the Math extraction, the full frame/unit/epoch register and
+independent dexp verification remain open. Their CI evidence is the
+``Architecture`` workflow on the implementing PR.
+
 Updating this record
 --------------------
 
