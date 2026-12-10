@@ -10,4 +10,4 @@ add_subdirectory(TwoStageRocket)
 
 # The plant FMUs as one buildable group: `cmake --build . --target AetherionPlantFMUs`. They link Aetherion::Dynamics;
 # F16Autopilot is a controller adapter and is not part of the group.
-add_custom_target(AetherionPlantFMUs DEPENDS F16Plant_fmi2 TwoStageRocket_fmi2)
+add_custom_target(AetherionPlantFMUs DEPENDS F16Plant_fmi2 TwoStageRocket_fmi2 COMMENT "Building the plant FMUs")
