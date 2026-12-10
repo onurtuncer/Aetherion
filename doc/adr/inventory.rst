@@ -49,9 +49,8 @@ unresolved ``Aetherion/`` include and on a cycle in the declared component graph
 The fixtures under tools/architecture/fixtures (Math including Dynamics, a
 component including the aggregate header) are the negative controls.
 
-Not covered: file-level include cycles, CMake link edges (only the single
-``Aetherion`` target exists), the aggregate-as-dependency rule for targets, and the
-estimator-only test linkage described in ADR-0001 step 3.
+Not covered by the include checker: file-level include cycles. CMake link
+directions are asserted at configure time instead (``cmake/AetherionComponents.cmake``).
 
 Exp differential (dexp) caller register (ADR-0003)
 --------------------------------------------------

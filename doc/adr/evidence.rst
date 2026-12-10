@@ -269,10 +269,23 @@ Progress since the audited commit
   a Math-only test and a forwarding-header test pass; the existing suite
   matches the pre-change run (see the PR); a relocated install builds a
   consumer that links only ``Aetherion::Math``.
-* Still open for ADR-0001: Environment as its own target, Dynamics and
-  Estimation siblings, component-aware ``find_package``, estimator-only
-  builds without FMU/dynamics, MSVC evidence, CMake link-edge enforcement.
-  ``SE23`` still lives in namespace ``Aetherion::Estimation``.
+* P0 Estimation/Dynamics split (ADR-0001 steps 2-3): ``Aetherion::Environment``
+  (Coordinate sources), ``Aetherion::Dynamics`` (Serialization/DAVEML sources)
+  and the header-only ``Aetherion::Estimation`` are separate exported targets;
+  ``Aetherion::Aetherion`` is now an INTERFACE aggregate over them and the
+  legacy ``FindAetherion`` fallback locates the component libraries. Configure
+  fails if Estimation, Environment or Math reaches a forbidden target through
+  its link interface (``cmake/AetherionComponents.cmake``). The estimation,
+  environment, coordinate and spatial tests link only their own component.
+  Evidence recorded on the implementing PR: those test targets build without
+  building Dynamics; the full suite matches the pre-change run; a relocated
+  install builds consumers of ``Aetherion::Aetherion`` and of
+  ``Aetherion::Estimation`` alone.
+* Still open for ADR-0001: component-aware ``find_package(Aetherion COMPONENTS
+  ...)``, Plant FMU/Replay targets, estimator builds that skip Dynamics through
+  a project-level option, MSVC evidence, CMake link-edge enforcement beyond the
+  configure-time assertions. ``SE23`` still lives in namespace
+  ``Aetherion::Estimation``.
 
 Updating this record
 --------------------

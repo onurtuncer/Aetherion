@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "commit": "e4228d82056d52ea38e4cccf700acac6c01e819e",
+  "commit": "8aaea4d958b5622dd1c3bf566e771bc3d8621a45",
   "components": {
     "Aggregate": [
       "Aetherion/Aetherion.h"
@@ -759,8 +759,22 @@
   },
   "cmake_link_edges": {
     "src/CMakeLists.txt": {
+      "AetherionEnvironment": [
+        "Aetherion::Math"
+      ],
+      "AetherionDynamics": [
+        "Aetherion::Math",
+        "Aetherion::Environment"
+      ],
+      "AetherionEstimation": [
+        "Aetherion::Math",
+        "Aetherion::Environment"
+      ],
       "Aetherion": [
         "Aetherion::Math",
+        "Aetherion::Environment",
+        "Aetherion::Dynamics",
+        "Aetherion::Estimation",
         "Eigen3::Eigen",
         "CppAD::cppad"
       ]
@@ -904,7 +918,7 @@
     },
     "tests/Coordinate/CMakeLists.txt": {
       "test_coordinate": [
-        "Aetherion",
+        "Aetherion::Environment",
         "Catch2::Catch2WithMain",
         "CppAD::cppad",
         "Eigen3::Eigen"
@@ -912,25 +926,25 @@
     },
     "tests/Environment/CMakeLists.txt": {
       "test_atmosphere": [
-        "Aetherion",
+        "Aetherion::Environment",
         "Catch2::Catch2WithMain",
         "CppAD::cppad",
         "Eigen3::Eigen"
       ],
       "test_gravity": [
-        "Aetherion",
+        "Aetherion::Environment",
         "Catch2::Catch2WithMain",
         "CppAD::cppad",
         "Eigen3::Eigen"
       ],
       "test_wind_geometry": [
-        "Aetherion",
+        "Aetherion::Environment",
         "Catch2::Catch2WithMain",
         "CppAD::cppad",
         "Eigen3::Eigen"
       ],
       "test_dryden_turbulence": [
-        "Aetherion",
+        "Aetherion::Environment",
         "Catch2::Catch2WithMain",
         "CppAD::cppad",
         "Eigen3::Eigen"
@@ -938,11 +952,11 @@
     },
     "tests/Estimation/CMakeLists.txt": {
       "test_estimation": [
-        "Aetherion",
+        "Aetherion::Estimation",
         "Catch2::Catch2WithMain"
       ],
       "generate_golden_vectors": [
-        "Aetherion"
+        "Aetherion::Estimation"
       ],
       "generate_estimation_cg": [
         "Aetherion",
@@ -1125,7 +1139,7 @@
     },
     "tests/Spatial/CMakeLists.txt": {
       "test_spatial": [
-        "Aetherion",
+        "Aetherion::Math",
         "Catch2::Catch2WithMain",
         "CppAD::cppad",
         "Eigen3::Eigen"
