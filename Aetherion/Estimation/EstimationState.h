@@ -34,7 +34,7 @@
 
 #include <Aetherion/Estimation/Blocks.h>
 #include <Aetherion/Estimation/Configuration.h>
-#include <Aetherion/Math/SE23.h>
+#include <Aetherion/Estimation/SE23.h>
 
 namespace Aetherion::Estimation {
 

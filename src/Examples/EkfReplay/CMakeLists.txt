@@ -12,4 +12,4 @@ target_compile_features(EkfReplay PRIVATE cxx_std_23)
 
 target_compile_options(EkfReplay PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8 /bigobj>)
 
-target_link_libraries(EkfReplay PRIVATE Aetherion::Aetherion Aetherion::Simulation)
+target_link_libraries(EkfReplay PRIVATE Aetherion::Replay Aetherion::Simulation)

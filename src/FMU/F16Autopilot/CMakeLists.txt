@@ -28,7 +28,7 @@ generatefmu(
   "${PROJECT_SOURCE_DIR}" # <Aetherion/...> headers
   "${PROJECT_SOURCE_DIR}/vendor/Janus/ThirdParty/pugixml" # DAVEMLReader → pugixml
   LINK_TARGETS
-  Aetherion::Aetherion
+  Aetherion::Dynamics # FMU adapters depend on the component they wrap, not on the aggregate (ADR-0001)
   RESOURCE_FOLDER
   "${F16AP_STAGED_RES}"
   COMPILE_DEFINITIONS

@@ -67,7 +67,7 @@
 #include <Aetherion/Estimation/Configuration.h>
 #include <Aetherion/Estimation/EstimationState.h>
 #include <Aetherion/Estimation/LciFrame.h>
-#include <Aetherion/Math/SE23.h>
+#include <Aetherion/Estimation/SE23.h>
 #include <Aetherion/Math/Lie/SO3.h>
 #include <Aetherion/Spatial/Skew.h>
 
