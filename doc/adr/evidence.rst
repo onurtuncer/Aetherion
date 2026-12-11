@@ -281,11 +281,38 @@ Progress since the audited commit
   building Dynamics; the full suite matches the pre-change run; a relocated
   install builds consumers of ``Aetherion::Aetherion`` and of
   ``Aetherion::Estimation`` alone.
-* Still open for ADR-0001: component-aware ``find_package(Aetherion COMPONENTS
-  ...)``, Plant FMU/Replay targets, estimator builds that skip Dynamics through
-  a project-level option, MSVC evidence, CMake link-edge enforcement beyond the
-  configure-time assertions. ``SE23`` still lives in namespace
-  ``Aetherion::Estimation``.
+* Component-aware ``find_package(Aetherion [REQUIRED] [OPTIONAL_COMPONENTS]
+  COMPONENTS Math Environment Estimation Dynamics)``: unknown components are
+  rejected, optional ones skipped, and no COMPONENTS keeps the old behaviour.
+  All targets are still imported from one export file, so a consumer sees
+  every ``Aetherion::<Component>`` target but links only what it names.
+  ``tests/InstallConsumer`` checks the components and an Estimation-only
+  consumer on the relocated install.
+* P0 Replay, FMU adapters, SE23 and the Dynamics option: ``Aetherion::Replay`` is a
+  header-only exported target over Estimation (also a ``find_package`` component);
+  the three FMU adapters link ``Aetherion::Dynamics`` instead of the aggregate and
+  the plant FMUs build as the group ``AetherionPlantFMUs``; configure fails if a
+  core component reaches the FMI infrastructure. ``AETHERION_BUILD_DYNAMICS=OFF``
+  gives an estimator-only tree: no Dynamics, simulation, FMU, example or
+  dynamics-test targets, no ecos download and no fmu4cpp configuration unless an
+  install is requested. ``SE23`` now lives in ``Aetherion::ODE::RKMK::Lie`` beside
+  ``SO3`` and ``SE3``; ``Aetherion::Estimation::SE23`` remains an alias of the
+  same type (``<Aetherion/Estimation/SE23.h>``). Evidence recorded on the
+  implementing PR: the estimator-only tree builds and passes its 189 tests; the
+  all-options tree builds and matches the earlier test results; relocated installs
+  of both configurations build their consumers; ``Dynamics`` is rejected as a
+  required component of the Dynamics-off install and skipped when optional.
+* Estimator-only CI (``.github/workflows/estimator_only.yml``): configures
+  with ``AETHERION_BUILD_DYNAMICS=OFF`` on a checkout without submodules,
+  rejects Dynamics, ecos, simulation and plant-FMU build targets, builds, runs
+  the tests, installs, relocates the prefix and builds
+  ``tests/InstallConsumer/EstimationOnly`` against it. Reproduced locally
+  (189/189 tests, consumer runs, a full install fails the consumer's
+  Dynamics-absent check); the workflow itself has not yet run on GitHub.
+* Still open for ADR-0001: a separate FMU infrastructure component
+  (``Aetherion::fmu`` still exists as before), the estimator generator
+  directory move (step 4), MSVC evidence, and the seven baselined include edges (plant FMUs and
+  ``Aetherion.h`` including Simulation/Examples headers).
 
 Updating this record
 --------------------

@@ -26,6 +26,9 @@
 // Jacobians and the code generator; every branch goes through CondExp.
 // The rotation is stored as a matrix only (no quaternion), so the type is
 // plain enough to tape.
+//
+// The group lives in Aetherion::ODE::RKMK::Lie next to SO3 and SE3. It used to be declared in Aetherion::Estimation;
+// that name remains available as an alias from <Aetherion/Estimation/SE23.h>.
 // ------------------------------------------------------------------------------
 
 #pragma once
@@ -36,7 +39,7 @@
 #include <Aetherion/Math/Lie/SO3.h>
 #include <Aetherion/Spatial/Skew.h>
 
-namespace Aetherion::Estimation {
+namespace Aetherion::ODE::RKMK::Lie {
 
     template <class S>
     struct SE23
@@ -71,7 +74,6 @@ namespace Aetherion::Estimation {
 
         [[nodiscard]] static SE23 Exp(const Tangent& xi)
         {
-            namespace SO3 = ODE::RKMK::Lie::SO3;
             const Vec3 phi = xi.template segment<3>(0);
             const Mat3 J = SO3::LeftJacobian(phi);
             return SE23(SO3::Exp_R(phi), J * xi.template segment<3>(3), J * xi.template segment<3>(6));
@@ -81,7 +83,6 @@ namespace Aetherion::Estimation {
         /// small group elements (errors); see SO3::Log_R for the theta = pi caveat.
         [[nodiscard]] static Tangent Log(const SE23& X)
         {
-            namespace SO3 = ODE::RKMK::Lie::SO3;
             const Vec3 phi = SO3::Log_R(X.R);
             const Mat3 Jinv = SO3::LeftJacobianInverse(phi);
             Tangent xi;
@@ -109,4 +110,4 @@ namespace Aetherion::Estimation {
         }
     };
 
-} // namespace Aetherion::Estimation
+} // namespace Aetherion::ODE::RKMK::Lie

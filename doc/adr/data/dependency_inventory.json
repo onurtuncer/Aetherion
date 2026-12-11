@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "commit": "8aaea4d958b5622dd1c3bf566e771bc3d8621a45",
+  "commit": "4c2dfb56eda2e9a01944290884d5f6ef62102eab",
   "components": {
     "Aggregate": [
       "Aetherion/Aetherion.h"
@@ -85,6 +85,7 @@
       "src/main.cpp",
       "tests/Examples/test_RocketStageEvents.cpp",
       "tests/InstallConsumer/ConsumerAtmosphereFMU.cpp",
+      "tests/InstallConsumer/estimation_main.cpp",
       "tests/InstallConsumer/main.cpp",
       "tests/Simulation/test_Application.cpp",
       "tests/Simulation/test_BodySpecificForce.cpp",
@@ -282,6 +283,7 @@
       "Aetherion/Estimation/LogContract.h",
       "Aetherion/Estimation/MeasurementModels.h",
       "Aetherion/Estimation/ProcessModel.h",
+      "Aetherion/Estimation/SE23.h",
       "tests/Estimation/SyntheticTruth.h",
       "tests/Estimation/golden/GoldenVectors.h",
       "tests/Estimation/golden/generate_golden_vectors.cpp",
@@ -298,7 +300,6 @@
       "tests/Estimation/test_ReplayRobustness.cpp"
     ],
     "Math": [
-      "Aetherion/Estimation/SE23.h",
       "Aetherion/Math/Lie/Math.h",
       "Aetherion/Math/Lie/SE3.h",
       "Aetherion/Math/Lie/SE3.inl",
@@ -373,10 +374,19 @@
     {
       "from": "Application",
       "to": "Environment",
-      "count": 30,
+      "count": 32,
       "forbidden": 0,
       "kind": [
         "allowed",
+        "test"
+      ]
+    },
+    {
+      "from": "Application",
+      "to": "Estimation",
+      "count": 1,
+      "forbidden": 0,
+      "kind": [
         "test"
       ]
     },
@@ -393,10 +403,11 @@
     {
       "from": "Application",
       "to": "Replay",
-      "count": 1,
+      "count": 2,
       "forbidden": 0,
       "kind": [
-        "allowed"
+        "allowed",
+        "test"
       ]
     },
     {
@@ -450,7 +461,7 @@
     {
       "from": "Estimation",
       "to": "Math",
-      "count": 10,
+      "count": 9,
       "forbidden": 0,
       "kind": [
         "allowed",
@@ -461,6 +472,15 @@
       "from": "Estimation",
       "to": "Replay",
       "count": 13,
+      "forbidden": 0,
+      "kind": [
+        "test"
+      ]
+    },
+    {
+      "from": "Math",
+      "to": "Estimation",
+      "count": 1,
       "forbidden": 0,
       "kind": [
         "test"
@@ -770,13 +790,17 @@
         "Aetherion::Math",
         "Aetherion::Environment"
       ],
+      "AetherionReplay": [
+        "Aetherion::Estimation"
+      ],
       "Aetherion": [
         "Aetherion::Math",
         "Aetherion::Environment",
-        "Aetherion::Dynamics",
         "Aetherion::Estimation",
+        "Aetherion::Replay",
         "Eigen3::Eigen",
-        "CppAD::cppad"
+        "CppAD::cppad",
+        "Aetherion::Dynamics"
       ]
     },
     "src/Examples/CircleEquatorDateLine/CMakeLists.txt": {
@@ -819,7 +843,7 @@
     },
     "src/Examples/EkfReplay/CMakeLists.txt": {
       "EkfReplay": [
-        "Aetherion::Aetherion",
+        "Aetherion::Replay",
         "Aetherion::Simulation"
       ]
     },
@@ -952,7 +976,7 @@
     },
     "tests/Estimation/CMakeLists.txt": {
       "test_estimation": [
-        "Aetherion::Estimation",
+        "Aetherion::Replay",
         "Catch2::Catch2WithMain"
       ],
       "generate_golden_vectors": [
@@ -1023,6 +1047,9 @@
       ]
     },
     "tests/InstallConsumer/CMakeLists.txt": {
+      "aetherion_estimation_consumer": [
+        "Aetherion::Replay"
+      ],
       "aetherion_consumer": [
         "Aetherion::Aetherion"
       ]
