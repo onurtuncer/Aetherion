@@ -28,7 +28,8 @@ foreach(
   Math
   Environment
   Estimation
-  Dynamics)
+  Dynamics
+  FMU)
   find_package(Aetherion REQUIRED COMPONENTS ${_component})
   if(NOT TARGET Aetherion::${_component} OR NOT Aetherion_${_component}_FOUND)
     message(FATAL_ERROR "Aetherion::${_component} is missing from the installed package")

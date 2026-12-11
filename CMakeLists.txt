@@ -92,6 +92,17 @@ set(FMU4CPP_TESTS OFF CACHE BOOL "" FORCE)
 # (the feedthrough FMU). An estimator-only tree does not touch it.
 if(AETHERION_BUILD_FMUS OR AETHERION_INSTALL OR (AETHERION_BUILD_TESTS AND AETHERION_BUILD_DYNAMICS))
   add_subdirectory(vendor/fmu4cpp/export EXCLUDE_FROM_ALL)
+
+  # The FMU infrastructure as a component of its own (ADR-0001): the fmu4cpp headers and the generateFMU() helper. It is
+  # independent of Dynamics, so an estimator-only install can still build FMUs, and no core component may link it. The
+  # runtime libraries stay the aetherion_fmu4cpp_* wrappers that generateFMU() links itself.
+  include(GNUInstallDirs)
+  add_library(AetherionFMU INTERFACE)
+  add_library(Aetherion::FMU ALIAS AetherionFMU)
+  set_target_properties(AetherionFMU PROPERTIES EXPORT_NAME FMU)
+  target_include_directories(
+    AetherionFMU INTERFACE $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/vendor/fmu4cpp/export/include>
+                           $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 endif()
 
 # ------------------------------------------------------------------------------
@@ -173,6 +184,9 @@ if(AETHERION_INSTALL)
       AetherionReplay)
   if(TARGET AetherionDynamics)
     list(APPEND _aetherion_install_components AetherionDynamics)
+  endif()
+  if(TARGET AetherionFMU)
+    list(APPEND _aetherion_install_components AetherionFMU)
   endif()
 
   install(

@@ -309,8 +309,14 @@ Progress since the audited commit
   ``tests/InstallConsumer/EstimationOnly`` against it. Reproduced locally
   (189/189 tests, consumer runs, a full install fails the consumer's
   Dynamics-absent check); the workflow itself has not yet run on GitHub.
-* Still open for ADR-0001: a separate FMU infrastructure component
-  (``Aetherion::fmu`` still exists as before), the estimator generator
+* FMU infrastructure component: exported ``Aetherion::FMU`` (fmu4cpp headers
+  and ``generateFMU()``), a ``find_package`` component independent of
+  Dynamics. The three FMU adapters link it; configure fails if any core
+  component reaches it (checked with a deliberate Math to FMU link). An
+  estimator-only install still provides it. Full tree: all three FMUs build,
+  relocated install consumer builds ``ConsumerAtmosphere.fmu``; ``check_fmu.py``
+  not run.
+* Still open for ADR-0001: the estimator generator
   directory move (step 4), MSVC evidence, and the seven baselined include edges (plant FMUs and
   ``Aetherion.h`` including Simulation/Examples headers).
 

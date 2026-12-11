@@ -29,13 +29,15 @@ foreach(
   Math
   Environment
   Estimation
-  Replay)
+  Replay
+  FMU)
   if(NOT TARGET Aetherion::${_component} OR NOT Aetherion_${_component}_FOUND)
     message(FATAL_ERROR "Aetherion::${_component} is missing from the estimator-only package")
   endif()
 endforeach()
 
-# Dynamics was not built: it is optional, never required, and must not leave a target behind.
+# The FMU infrastructure is independent of Dynamics: generateFMU() stays available without it. Dynamics was not built:
+# it is optional, never required, and must not leave a target behind.
 find_package(Aetherion QUIET OPTIONAL_COMPONENTS Dynamics)
 if(Aetherion_Dynamics_FOUND OR TARGET Aetherion::Dynamics)
   message(FATAL_ERROR "Aetherion::Dynamics must be absent from an AETHERION_BUILD_DYNAMICS=OFF installation")
