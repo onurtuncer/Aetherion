@@ -30,6 +30,18 @@ TEST_CASE("Math target: SE3 compiled implementation links", "[math][target]")
     CHECK((SE3d::dexp_inv(SE3d::Tangent::Zero(), x) - x).norm() < 1e-14);
 }
 
+TEST_CASE("Math target: SE23 Exp/Log round trip and group law", "[math][target]")
+{
+    using SE23d = Aetherion::ODE::RKMK::Lie::SE23<double>;
+    SE23d::Tangent xi = (SE23d::Tangent() << 0.1, -0.2, 0.3, 1.0, -2.0, 0.5, 4.0, 3.0, -1.0).finished();
+    const SE23d X = SE23d::Exp(xi);
+    CHECK((SE23d::Log(X) - xi).norm() < 1e-12);
+    const SE23d I = X * X.inverse();
+    CHECK((I.R - Eigen::Matrix3d::Identity()).norm() < 1e-12);
+    CHECK(I.v.norm() < 1e-12);
+    CHECK(I.p.norm() < 1e-12);
+}
+
 TEST_CASE("Math target: skew matrix is antisymmetric", "[math][target]")
 {
     const Eigen::Vector3d v(1.0, 2.0, 3.0);

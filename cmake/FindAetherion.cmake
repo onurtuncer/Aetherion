@@ -22,7 +22,8 @@ find_package(
   Aetherion
   ${Aetherion_FIND_VERSION}
   QUIET
-  CONFIG)
+  CONFIG
+  COMPONENTS ${Aetherion_FIND_COMPONENTS})
 
 if(Aetherion_FOUND)
   find_package_handle_standard_args(Aetherion CONFIG_MODE)
@@ -60,7 +61,13 @@ foreach(_aetherion_component Dynamics Environment Math)
     PATH_SUFFIXES lib lib64)
   mark_as_advanced(Aetherion_${_aetherion_component}_LIBRARY)
 endforeach()
-set(Aetherion_LIBRARY "${Aetherion_Dynamics_LIBRARY}")
+# Dynamics is optional (AETHERION_BUILD_DYNAMICS=OFF installs without it); Aetherion_LIBRARY is the most dependent
+# library.
+if(Aetherion_Dynamics_LIBRARY)
+  set(Aetherion_LIBRARY "${Aetherion_Dynamics_LIBRARY}")
+else()
+  set(Aetherion_LIBRARY "${Aetherion_Environment_LIBRARY}")
+endif()
 
 unset(_aetherion_hints)
 
@@ -74,19 +81,30 @@ find_package_handle_standard_args(
 
 if(Aetherion_FOUND AND NOT TARGET Aetherion::Aetherion)
   foreach(_aetherion_component Math Environment Dynamics)
+    if(NOT Aetherion_${_aetherion_component}_LIBRARY)
+      continue()
+    endif()
     add_library(Aetherion::${_aetherion_component} UNKNOWN IMPORTED)
     set_target_properties(
       Aetherion::${_aetherion_component} PROPERTIES IMPORTED_LOCATION "${Aetherion_${_aetherion_component}_LIBRARY}"
                                                     INTERFACE_INCLUDE_DIRECTORIES "${Aetherion_INCLUDE_DIR}")
   endforeach()
   set_property(TARGET Aetherion::Environment PROPERTY INTERFACE_LINK_LIBRARIES Aetherion::Math)
-  set_property(TARGET Aetherion::Dynamics PROPERTY INTERFACE_LINK_LIBRARIES Aetherion::Environment Aetherion::Math)
+  if(TARGET Aetherion::Dynamics)
+    set_property(TARGET Aetherion::Dynamics PROPERTY INTERFACE_LINK_LIBRARIES Aetherion::Environment Aetherion::Math)
+  endif()
 
   add_library(Aetherion::Estimation INTERFACE IMPORTED)
   set_property(TARGET Aetherion::Estimation PROPERTY INTERFACE_LINK_LIBRARIES Aetherion::Environment Aetherion::Math)
 
+  add_library(Aetherion::Replay INTERFACE IMPORTED)
+  set_property(TARGET Aetherion::Replay PROPERTY INTERFACE_LINK_LIBRARIES Aetherion::Estimation)
+
   add_library(Aetherion::Aetherion INTERFACE IMPORTED)
-  set_property(TARGET Aetherion::Aetherion PROPERTY INTERFACE_LINK_LIBRARIES Aetherion::Dynamics Aetherion::Estimation)
+  set_property(TARGET Aetherion::Aetherion PROPERTY INTERFACE_LINK_LIBRARIES Aetherion::Estimation Aetherion::Replay)
+  if(TARGET Aetherion::Dynamics)
+    set_property(TARGET Aetherion::Aetherion APPEND PROPERTY INTERFACE_LINK_LIBRARIES Aetherion::Dynamics)
+  endif()
 
   message(STATUS "[FindAetherion] Located a bare Aetherion install with no exported "
                  "AetherionConfig.cmake -- Eigen3, CppAD and the generateFMU() helper are NOT wired up. "

@@ -74,7 +74,8 @@ target_compile_definitions(nlohmann_json INTERFACE NLOHMANN_JSON_HEADER_ONLY)
 # from a source archive that has no submodules (a `git archive` or a GitHub source tarball -- pre-DOI audit finding
 # R01). With tests on, a missing submodule is a clear error instead of CMake's "does not contain a CMakeLists.txt".
 # ------------------------------------------------------------------------------
-if(AETHERION_BUILD_TESTS)
+# ecos is used only by the dynamics-side integration tests (ThirdPartyIntegration), so an estimator-only tree skips it.
+if(AETHERION_BUILD_TESTS AND AETHERION_BUILD_DYNAMICS)
   if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/ecos/CMakeLists.txt")
     message(
       FATAL_ERROR

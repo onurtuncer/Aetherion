@@ -18,7 +18,7 @@ add_executable(
   test_ReplayInputValidation.cpp
   test_ReplayRobustness.cpp)
 
-target_link_libraries(test_estimation PRIVATE Aetherion::Estimation Catch2::Catch2WithMain)
+target_link_libraries(test_estimation PRIVATE Aetherion::Replay Catch2::Catch2WithMain)
 
 # Golden vectors of the reference filter (step 8): data, committed, replayed by test_GoldenVectors.cpp here and by
 # Hemerion against its embedded filter. generate_golden_vectors rewrites them; it is a maintainer tool, not run by the

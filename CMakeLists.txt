@@ -88,7 +88,11 @@ include(GNUInstallDirs)
 set(BUILD_TESTING OFF)
 set(FMU4CPP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(FMU4CPP_TESTS OFF CACHE BOOL "" FORCE)
-add_subdirectory(vendor/fmu4cpp/export EXCLUDE_FROM_ALL)
+# Only configured when something uses it: FMUs, the install rules (generateFMU() for consumers), or the dynamics tests
+# (the feedthrough FMU). An estimator-only tree does not touch it.
+if(AETHERION_BUILD_FMUS OR AETHERION_INSTALL OR (AETHERION_BUILD_TESTS AND AETHERION_BUILD_DYNAMICS))
+  add_subdirectory(vendor/fmu4cpp/export EXCLUDE_FROM_ALL)
+endif()
 
 # ------------------------------------------------------------------------------
 # Other vendored dependencies (Eigen, nlohmann_json, CppAD, ecos, �)
@@ -161,12 +165,18 @@ if(AETHERION_INSTALL)
   set_target_properties(descriptionGenerator PROPERTIES EXCLUDE_FROM_ALL OFF)
 
   # ── Library targets ──────────────────────────────────────────────────────────
+  set(_aetherion_install_components
+      Aetherion
+      AetherionMath
+      AetherionEnvironment
+      AetherionEstimation
+      AetherionReplay)
+  if(TARGET AetherionDynamics)
+    list(APPEND _aetherion_install_components AetherionDynamics)
+  endif()
+
   install(
-    TARGETS Aetherion
-            AetherionMath
-            AetherionEnvironment
-            AetherionDynamics
-            AetherionEstimation
+    TARGETS ${_aetherion_install_components}
             aetherion_fmu4cpp_base
             aetherion_fmu4cpp_fmi2
             aetherion_fmu4cpp_fmi3
