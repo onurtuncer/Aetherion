@@ -111,3 +111,70 @@ function(aetherion_assert_no_link_path target)
     endif()
   endforeach()
 endfunction()
+
+# The link-direction rules of ADR-0001 in one place. Called from src/CMakeLists.txt once the component targets exist and
+# again from the root CMakeLists.txt once the FMU infrastructure and the host tools exist;
+# tools/architecture/link_fixtures calls it on deliberately wrong graphs. Targets that do not exist in the configuration
+# are ignored.
+#
+# * Math reaches nothing; Environment reaches only Math; Estimation and Replay never reach Dynamics or the aggregate.
+# * No core component and no host tool reaches the FMI infrastructure, whether it is the Aetherion::FMU component or the
+#   fmu4cpp libraries underneath it.
+# * The FMI infrastructure knows no plant and no estimator: it reaches neither Dynamics, Estimation, Replay nor the
+#   aggregate.
+function(aetherion_check_component_graph)
+  set(_fmi
+      Aetherion::FMU
+      fmu4cpp_base
+      fmu4cpp_fmi2
+      fmu4cpp_fmi3
+      aetherion_fmu4cpp_base
+      aetherion_fmu4cpp_fmi2
+      aetherion_fmu4cpp_fmi3)
+
+  aetherion_assert_no_link_path(Aetherion::Estimation Aetherion::Dynamics Aetherion::Aetherion)
+  aetherion_assert_no_link_path(Aetherion::Replay Aetherion::Dynamics Aetherion::Aetherion)
+  aetherion_assert_no_link_path(
+    Aetherion::Environment
+    Aetherion::Dynamics
+    Aetherion::Estimation
+    Aetherion::Replay
+    Aetherion::Aetherion)
+  aetherion_assert_no_link_path(
+    Aetherion::Math
+    Aetherion::Environment
+    Aetherion::Dynamics
+    Aetherion::Estimation
+    Aetherion::Replay
+    Aetherion::Aetherion)
+
+  foreach(
+    _core
+    Math
+    Environment
+    Estimation
+    Replay
+    Dynamics)
+    if(TARGET Aetherion::${_core})
+      aetherion_assert_no_link_path(Aetherion::${_core} ${_fmi})
+    endif()
+  endforeach()
+
+  # Host tools: the estimator generators link Estimation and CppADCodeGen, nothing from the dynamics or FMI side.
+  foreach(_tool generate_estimation_cg generate_ekf_c)
+    if(TARGET ${_tool})
+      aetherion_assert_no_link_path(
+        ${_tool}
+        Aetherion::Dynamics
+        Aetherion::Aetherion
+        ${_fmi})
+    endif()
+  endforeach()
+
+  aetherion_assert_no_link_path(
+    Aetherion::FMU
+    Aetherion::Dynamics
+    Aetherion::Estimation
+    Aetherion::Replay
+    Aetherion::Aetherion)
+endfunction()

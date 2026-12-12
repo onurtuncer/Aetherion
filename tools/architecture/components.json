@@ -3,7 +3,8 @@
   "scan_roots": [
     "Aetherion",
     "src",
-    "tests"
+    "tests",
+    "tools/estimator_codegen"
   ],
   "enforced_scopes": [
     "public",
@@ -56,6 +57,10 @@
     },
     {
       "prefix": "tests/Estimation/codegen/",
+      "component": "Codegen"
+    },
+    {
+      "prefix": "tools/estimator_codegen/",
       "component": "Codegen"
     },
     {

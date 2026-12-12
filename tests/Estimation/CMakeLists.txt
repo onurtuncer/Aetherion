@@ -18,7 +18,7 @@ add_executable(
   test_ReplayInputValidation.cpp
   test_ReplayRobustness.cpp)
 
-target_link_libraries(test_estimation PRIVATE Aetherion::Replay Catch2::Catch2WithMain)
+target_link_libraries(test_estimation PRIVATE Aetherion::Replay aetherion_estimator_maps Catch2::Catch2WithMain)
 
 # Golden vectors of the reference filter (step 8): data, committed, replayed by test_GoldenVectors.cpp here and by
 # Hemerion against its embedded filter. generate_golden_vectors rewrites them; it is a maintainer tool, not run by the
@@ -26,19 +26,17 @@ target_link_libraries(test_estimation PRIVATE Aetherion::Replay Catch2::Catch2Wi
 set(_aetherion_golden_dir "${PROJECT_SOURCE_DIR}/data/Estimation/GoldenVectors")
 target_compile_definitions(test_estimation PRIVATE AETHERION_GOLDEN_VECTORS_DIR="${_aetherion_golden_dir}")
 add_executable(generate_golden_vectors golden/generate_golden_vectors.cpp)
-target_link_libraries(generate_golden_vectors PRIVATE Aetherion::Estimation)
+target_link_libraries(generate_golden_vectors PRIVATE Aetherion::Estimation aetherion_estimator_maps)
 
 include(Catch)
 catch_discover_tests(test_estimation)
 
-# CppAD code-generation compatibility (AETHERION_WITH_CPPADCG). generate_estimation_cg is a host tool: it tapes the
-# estimator maps with CppAD::AD<CppAD::cg::CG<double>> and writes plain C at build time. test_estimation_codegen
-# compiles that C with the C compiler and checks it against double and CppAD::AD<double>; it does not link CppADCodeGen.
+# CppAD code-generation compatibility (AETHERION_WITH_CPPADCG). The generators are host tools and live in
+# tools/estimator_codegen (ADR-0001, step 4). generate_estimation_cg tapes the estimator maps with
+# CppAD::AD<CppAD::cg::CG<double>> and writes plain C at build time. test_estimation_codegen compiles that C with the C
+# compiler and checks it against double and CppAD::AD<double>; it does not link CppADCodeGen.
 if(AETHERION_WITH_CPPADCG)
   enable_language(C)
-
-  add_executable(generate_estimation_cg codegen/generate_estimation_cg.cpp)
-  target_link_libraries(generate_estimation_cg PRIVATE Aetherion CppADCodeGen::cppadcg)
 
   set(_aetherion_cg_dir "${CMAKE_CURRENT_BINARY_DIR}/generated_cg")
   add_custom_command(
@@ -51,16 +49,14 @@ if(AETHERION_WITH_CPPADCG)
   add_executable(test_estimation_codegen codegen/test_CodeGen.cpp "${_aetherion_cg_dir}/estimation_cg.c")
   target_include_directories(test_estimation_codegen PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/codegen"
                                                              "${_aetherion_cg_dir}")
-  target_link_libraries(test_estimation_codegen PRIVATE Aetherion Catch2::Catch2WithMain)
+  target_link_libraries(test_estimation_codegen PRIVATE Aetherion::Estimation aetherion_estimator_maps
+                                                        Catch2::Catch2WithMain)
 
-  # The step-8 generator tool. generate_ekf_c writes the filter functions of one configuration and error convention as
-  # plain C plus a header with the dimension, block offsets and configuration hash. Here it is run for kNavBaroGnss16 in
-  # both conventions, into the build tree only: generated C is never committed, installed or released from this
-  # repository (TODO-sensor-fusion.md, "Decided (2026-11-13)"), and neither is the generator executable.
-  add_executable(generate_ekf_c codegen/generate_ekf_c.cpp)
-  target_link_libraries(generate_ekf_c PRIVATE Aetherion CppADCodeGen::cppadcg)
-
-  # The version of the vcpkg port at the pinned baseline; CppADCodeGen's headers do not carry one.
+  # The step-8 generator tool (tools/estimator_codegen). generate_ekf_c writes the filter functions of one configuration
+  # and error convention as plain C plus a header with the dimension, block offsets and configuration hash. Here it is
+  # run for kNavBaroGnss16 in both conventions, into the build tree only: generated C is never committed, installed or
+  # released from this repository (TODO-sensor-fusion.md, "Decided (2026-11-13)"), and neither is the generator
+  # executable. The version of the vcpkg port at the pinned baseline; CppADCodeGen's headers do not carry one.
   set(_aetherion_cppadcg_version "2.5.0")
   set(_aetherion_ekf_dir "${CMAKE_CURRENT_BINARY_DIR}/generated_ekf")
   set(_aetherion_ekf_banner "${CMAKE_CURRENT_SOURCE_DIR}/codegen/test_banner.txt")

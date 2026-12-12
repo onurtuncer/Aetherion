@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "commit": "4c2dfb56eda2e9a01944290884d5f6ef62102eab",
+  "commit": "50611b6fa2c8e54343a89fd62c512cf1867628ee",
   "components": {
     "Aggregate": [
       "Aetherion/Aetherion.h"
@@ -110,13 +110,13 @@
       "tests/Utility/table.h"
     ],
     "Codegen": [
-      "tests/Estimation/codegen/CodeGenModels.h",
-      "tests/Estimation/codegen/CppADCodeGenCore.h",
-      "tests/Estimation/codegen/EkfMaps.h",
-      "tests/Estimation/codegen/generate_ekf_c.cpp",
-      "tests/Estimation/codegen/generate_estimation_cg.cpp",
       "tests/Estimation/codegen/test_CodeGen.cpp",
-      "tests/Estimation/codegen/test_EkfCodeGen.cpp"
+      "tests/Estimation/codegen/test_EkfCodeGen.cpp",
+      "tools/estimator_codegen/CodeGenModels.h",
+      "tools/estimator_codegen/CppADCodeGenCore.h",
+      "tools/estimator_codegen/EkfMaps.h",
+      "tools/estimator_codegen/generate_ekf_c.cpp",
+      "tools/estimator_codegen/generate_estimation_cg.cpp"
     ],
     "Dynamics": [
       "Aetherion/Aerodynamics/AerodynamicAngles.h",
@@ -416,7 +416,7 @@
       "count": 4,
       "forbidden": 0,
       "kind": [
-        "test"
+        "allowed"
       ]
     },
     {
@@ -603,9 +603,6 @@
       "tests/Environment/test_atmosphere.cpp",
       "tests/Environment/test_atmosphere_offsets.cpp",
       "tests/Environment/test_gravity.cpp",
-      "tests/Estimation/codegen/CppADCodeGenCore.h",
-      "tests/Estimation/codegen/generate_ekf_c.cpp",
-      "tests/Estimation/codegen/generate_estimation_cg.cpp",
       "tests/Estimation/codegen/test_CodeGen.cpp",
       "tests/Estimation/codegen/test_EkfCodeGen.cpp",
       "tests/Estimation/test_MeasurementModels.cpp",
@@ -630,12 +627,15 @@
       "tests/Serialization/test_DAVEMLAeroModelLimits.cpp",
       "tests/Serialization/test_DAVEMLAeroModelTapes.cpp",
       "tests/Serialization/test_DAVEMLPropModel.cpp",
-      "tests/ThirdPartyIntegration/test_cppad.cpp"
+      "tests/ThirdPartyIntegration/test_cppad.cpp",
+      "tools/estimator_codegen/CppADCodeGenCore.h",
+      "tools/estimator_codegen/generate_ekf_c.cpp",
+      "tools/estimator_codegen/generate_estimation_cg.cpp"
     ],
     "CppADCodeGen": [
-      "tests/Estimation/codegen/CppADCodeGenCore.h",
-      "tests/Estimation/codegen/generate_ekf_c.cpp",
-      "tests/Estimation/codegen/generate_estimation_cg.cpp"
+      "tools/estimator_codegen/CppADCodeGenCore.h",
+      "tools/estimator_codegen/generate_ekf_c.cpp",
+      "tools/estimator_codegen/generate_estimation_cg.cpp"
     ],
     "Eigen": [
       "Aetherion/Environment/DrydenTurbulence.h",
@@ -699,8 +699,6 @@
       "Aetherion/Spatial/Twist.h",
       "tests/Environment/test_wind_geometry.cpp",
       "tests/Estimation/SyntheticTruth.h",
-      "tests/Estimation/codegen/CodeGenModels.h",
-      "tests/Estimation/codegen/EkfMaps.h",
       "tests/Estimation/codegen/test_EkfCodeGen.cpp",
       "tests/Estimation/golden/GoldenVectors.h",
       "tests/Estimation/golden/generate_golden_vectors.cpp",
@@ -743,7 +741,9 @@
       "tests/Spatial/test_Skew.cpp",
       "tests/Spatial/test_Transform.cpp",
       "tests/Spatial/test_WrenchOps.cpp",
-      "tests/ThirdPartyIntegration/test_eigen.cpp"
+      "tests/ThirdPartyIntegration/test_eigen.cpp",
+      "tools/estimator_codegen/CodeGenModels.h",
+      "tools/estimator_codegen/EkfMaps.h"
     ],
     "fmu4cpp": [
       "src/FMU/DraglessSphere/DraglessSphere.cpp",
@@ -778,6 +778,11 @@
     ]
   },
   "cmake_link_edges": {
+    "CMakeLists.txt": {
+      "AetherionFMU": [
+        "aetherion_fmu4cpp_base"
+      ]
+    },
     "src/CMakeLists.txt": {
       "AetherionEnvironment": [
         "Aetherion::Math"
@@ -977,22 +982,17 @@
     "tests/Estimation/CMakeLists.txt": {
       "test_estimation": [
         "Aetherion::Replay",
+        "aetherion_estimator_maps",
         "Catch2::Catch2WithMain"
       ],
       "generate_golden_vectors": [
-        "Aetherion::Estimation"
-      ],
-      "generate_estimation_cg": [
-        "Aetherion",
-        "CppADCodeGen::cppadcg"
+        "Aetherion::Estimation",
+        "aetherion_estimator_maps"
       ],
       "test_estimation_codegen": [
-        "Aetherion",
+        "Aetherion::Estimation",
+        "aetherion_estimator_maps",
         "Catch2::Catch2WithMain"
-      ],
-      "generate_ekf_c": [
-        "Aetherion",
-        "CppADCodeGen::cppadcg"
       ]
     },
     "tests/Examples/CMakeLists.txt": {
@@ -1052,6 +1052,11 @@
       ],
       "aetherion_consumer": [
         "Aetherion::Aetherion"
+      ]
+    },
+    "tests/InstallConsumer/EstimationOnly/CMakeLists.txt": {
+      "aetherion_estimation_consumer": [
+        "Aetherion::Replay"
       ]
     },
     "tests/Math/CMakeLists.txt": {
@@ -1192,6 +1197,52 @@
         "Catch2::Catch2WithMain",
         "CppAD::cppad",
         "Eigen3::Eigen"
+      ]
+    },
+    "tools/architecture/link_fixtures/CMakeLists.txt": {
+      "AetherionEnvironment": [
+        "Aetherion::Math",
+        "Aetherion::Dynamics"
+      ],
+      "AetherionDynamics": [
+        "Aetherion::Math",
+        "Aetherion::Environment",
+        "Aetherion::FMU"
+      ],
+      "AetherionEstimation": [
+        "Aetherion::Math",
+        "Aetherion::Environment",
+        "Aetherion::Dynamics",
+        "Aetherion::FMU"
+      ],
+      "AetherionReplay": [
+        "Aetherion::Estimation",
+        "Aetherion::Aetherion"
+      ],
+      "Aetherion": [
+        "Aetherion::Dynamics",
+        "Aetherion::Estimation",
+        "Aetherion::Replay"
+      ],
+      "AetherionMath": [
+        "Aetherion::Environment"
+      ],
+      "AetherionFMU": [
+        "Aetherion::Dynamics",
+        "Aetherion::Replay"
+      ]
+    },
+    "tools/estimator_codegen/CMakeLists.txt": {
+      "aetherion_estimator_maps": [
+        "Aetherion::Estimation"
+      ],
+      "generate_estimation_cg": [
+        "aetherion_estimator_maps",
+        "CppADCodeGen::cppadcg"
+      ],
+      "generate_ekf_c": [
+        "aetherion_estimator_maps",
+        "CppADCodeGen::cppadcg"
       ]
     }
   }

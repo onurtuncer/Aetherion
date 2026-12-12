@@ -10,6 +10,9 @@ on:
       - 'src/**'
       - 'tests/**'
       - 'tools/architecture/**'
+      - 'tools/estimator_codegen/**'
+      - 'cmake/**'
+      - 'CMakeLists.txt'
       - 'doc/adr/**'
       - '.github/workflows/architecture.yml'
 
@@ -31,6 +34,11 @@ jobs:
       # Negative fixtures prove the check detects deliberately forbidden edges.
       - name: Run checker self-tests
         run: python3 tools/architecture/test_check_dependencies.py -v
+
+      # Negative controls for the CMake link-direction guards: every forbidden edge, direct or transitive, must fail
+      # the configure step, and the permitted graph must pass.
+      - name: Run link-guard negative controls
+        run: python3 tools/architecture/test_link_guards.py -v
 
       - uses: actions/upload-artifact@v4
         with:

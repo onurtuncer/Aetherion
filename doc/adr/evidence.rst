@@ -309,10 +309,45 @@ Progress since the audited commit
   ``tests/InstallConsumer/EstimationOnly`` against it. Reproduced locally
   (189/189 tests, consumer runs, a full install fails the consumer's
   Dynamics-absent check); the workflow itself has not yet run on GitHub.
-* Still open for ADR-0001: a separate FMU infrastructure component
-  (``Aetherion::fmu`` still exists as before), the estimator generator
-  directory move (step 4), MSVC evidence, and the seven baselined include edges (plant FMUs and
-  ``Aetherion.h`` including Simulation/Examples headers).
+* ADR-0001 step 4 and link-direction enforcement: the estimator generators
+  (``generate_ekf_c``, ``generate_estimation_cg``) and the models they tape moved
+  from ``tests/Estimation/codegen`` to ``tools/estimator_codegen`` with unchanged
+  target names and command lines; the tests that run them stay in
+  ``tests/Estimation/codegen``. The generators link ``Aetherion::Estimation``
+  (through the interface target ``aetherion_estimator_maps``) and CppADCodeGen, not
+  the aggregate. ``Aetherion::FMU`` is an exported INTERFACE component over the
+  fmu4cpp base library and a ``find_package`` component; it links no plant and no
+  estimator. All link-direction rules are one function,
+  ``aetherion_check_component_graph()`` (``cmake/AetherionComponents.cmake``),
+  called when the component targets exist and again over the finished graph; it
+  covers core -> FMI, FMI -> Dynamics/Estimation/Replay/aggregate and the host
+  tools. The earlier guards named the ``aetherion_fmu4cpp_*`` wrappers before they
+  existed and so could not fire; that gap is closed. Negative controls:
+  ``tools/architecture/test_link_guards.py`` configures a stub graph
+  (``tools/architecture/link_fixtures``) with the permitted edges, which must pass,
+  and with eight forbidden edges, direct and transitive, each of which must fail
+  with the ADR-0001 message; disabling the core -> FMU guard makes two of them
+  fail. The ``Architecture`` workflow runs it. Evidence from a local run
+  (GCC 13.3, Ninja, Release, system CppAD 2024, CppADCodeGen from
+  coin-or/CppADCodeGen, vcpkg off): the estimator-only tree
+  (``AETHERION_BUILD_DYNAMICS=OFF``) passes 189/189 tests; with
+  ``AETHERION_WITH_CPPADCG=ON`` it passes 198/198, including the generated-C
+  tests, the golden-vector replay and ``estimation_generated_code_not_published``;
+  its relocated install builds the Estimation-only consumer, which also requests
+  ``FMU``; the Dynamics-on tree with FMUs and install builds, and its relocated
+  install builds the full consumer, including ``find_package(... COMPONENTS FMU)``
+  and the FMU built by ``generateFMU()``. The Dynamics-on test suite, the
+  examples and the generator in a Dynamics-on tree were not run.
+* Still open for ADR-0001: MSVC/Windows evidence for the estimator-only tree;
+  the seven baselined include edges (``Aetherion.h`` including
+  Simulation headers; the F-16 and rocket plant FMUs including Examples and
+  Simulation headers), which need a decision on where that shared code belongs
+  because ADR-0001 does not define an application layer; a CI run of
+  ``estimator_only.yml`` and of the unchanged workflows on this change; Hemerion's
+  pinned replay and target build against the moved generator; and the
+  independent-consumer check for ``Dynamics`` alone (the full consumer builds
+  every component but does not assert that Dynamics reaches no estimator
+  target).
 
 Updating this record
 --------------------

@@ -35,6 +35,16 @@ foreach(
   endif()
 endforeach()
 
+# The FMI infrastructure is a component of its own: requesting it must not bring Dynamics or the aggregate along.
+find_package(Aetherion REQUIRED COMPONENTS FMU)
+if(NOT TARGET Aetherion::FMU)
+  message(FATAL_ERROR "Aetherion::FMU is missing from the estimator-only package")
+endif()
+get_target_property(_fmu_links Aetherion::FMU INTERFACE_LINK_LIBRARIES)
+if(_fmu_links MATCHES "Dynamics|Estimation|Replay|Aetherion::Aetherion")
+  message(FATAL_ERROR "Aetherion::FMU must not link a plant or estimator component, found: ${_fmu_links}")
+endif()
+
 # Dynamics was not built: it is optional, never required, and must not leave a target behind.
 find_package(Aetherion QUIET OPTIONAL_COMPONENTS Dynamics)
 if(Aetherion_Dynamics_FOUND OR TARGET Aetherion::Dynamics)
