@@ -163,11 +163,18 @@ Without vcpkg, put CppADCodeGen 2.5.0 on ``CMAKE_PREFIX_PATH`` and configure
 with ``-DAETHERION_WITH_CPPADCG=ON``. CppADCodeGen is linked by the generator
 and its tests only, never by the ``Aetherion`` library, the examples or the
 FMUs. On MSVC the generator includes a source-generation subset of
-CppADCodeGen (``tests/Estimation/codegen/CppADCodeGenCore.h``) because
+CppADCodeGen (``tools/estimator_codegen/CppADCodeGenCore.h``) because
 ``<cppad/cg.hpp>`` 2.5.0 does not compile there.
 
 ``generate_golden_vectors`` needs no CppADCodeGen and is built in every test
 build.
+
+The generators are host tools and live in ``tools/estimator_codegen`` (ADR-0001,
+step 4); the tests that run them stay in ``tests/Estimation/codegen``. The
+target names and command lines are unchanged. The generators link
+``Aetherion::Estimation`` (through the ``aetherion_estimator_maps`` interface
+target) and CppADCodeGen; configuration fails if they reach ``Aetherion::Dynamics``,
+the aggregate or the FMI infrastructure.
 
 2. Generate the C for a configuration
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -669,10 +676,10 @@ Source files
 
    * - File
      - Role
-   * - ``tests/Estimation/codegen/EkfMaps.h``
+   * - ``tools/estimator_codegen/EkfMaps.h``
      - the generated functions as maps on a scalar ``S``: layouts and the
        double reference
-   * - ``tests/Estimation/codegen/generate_ekf_c.cpp``
+   * - ``tools/estimator_codegen/generate_ekf_c.cpp``
      - the generator tool
    * - ``tests/Estimation/codegen/test_EkfCodeGen.cpp``
      - generated C against the reference, CppAD and the golden vectors
@@ -686,7 +693,7 @@ Source files
      - the golden vectors
    * - ``cmake/CheckGeneratedEstimatorCodeNotPublished.cmake``
      - the not-published check
-   * - ``tests/Estimation/codegen/CodeGenModels.h``,
-       ``generate_estimation_cg.cpp``, ``test_CodeGen.cpp``
+   * - ``tools/estimator_codegen/CodeGenModels.h``,
+       ``generate_estimation_cg.cpp``, and ``tests/Estimation/codegen/test_CodeGen.cpp``
      - the earlier CppADCodeGen compatibility check (process error map and
        dense Jacobians), kept as is

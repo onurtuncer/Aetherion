@@ -28,12 +28,19 @@ foreach(
   Math
   Environment
   Estimation
-  Dynamics)
+  Dynamics
+  FMU)
   find_package(Aetherion REQUIRED COMPONENTS ${_component})
   if(NOT TARGET Aetherion::${_component} OR NOT Aetherion_${_component}_FOUND)
     message(FATAL_ERROR "Aetherion::${_component} is missing from the installed package")
   endif()
 endforeach()
+# The FMI infrastructure is a component of its own and knows no plant or estimator (ADR-0001): neither the Dynamics nor
+# the Estimation library may be reachable from it.
+get_target_property(_fmu_links Aetherion::FMU INTERFACE_LINK_LIBRARIES)
+if(_fmu_links MATCHES "Dynamics|Estimation|Replay|Aetherion::Aetherion")
+  message(FATAL_ERROR "Aetherion::FMU must not link a plant or estimator component, found: ${_fmu_links}")
+endif()
 find_package(Aetherion QUIET COMPONENTS NoSuchComponent)
 if(Aetherion_FOUND)
   message(FATAL_ERROR "find_package(Aetherion COMPONENTS NoSuchComponent) must fail")

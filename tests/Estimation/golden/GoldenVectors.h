@@ -52,7 +52,7 @@
 //
 //   state,<state 22>,<P n(n+1)/2>
 //
-// The state is packed as in the generated code (codegen/EkfMaps.h,
+// The state is packed as in the generated code (tools/estimator_codegen/EkfMaps.h,
 // StateLayout): R row-major (9), v, p, b_g, b_a, b_p. P is the upper triangle,
 // row by row (P is symmetric: the reference symmetrises it after every call),
 // in the convention's error coordinates and the configuration's block order.
@@ -80,7 +80,7 @@
 
 #include <Aetherion/Estimation/EKF.h>
 
-#include "../codegen/EkfMaps.h"
+#include "EkfMaps.h" // tools/estimator_codegen, via aetherion_estimator_maps
 
 namespace Aetherion::Estimation::Golden {
 

@@ -6,9 +6,12 @@ ADR inventories (P0 baseline)
 :Baseline commit: e849a5a619cfca094f815e509a41cf103f0c1ad4 (Math paths superseded by the extraction PR)
 :Date: 2026-12-09
 :Scope: P0 inventories for ADR-0001, ADR-0002 and ADR-0003
-:Status: Partial. Include-graph inventory and boundary check exist; link-edge
-         enforcement, the full frame/unit/epoch register and independent dexp
-         verification do not.
+:Status: Partial. Include-graph inventory and boundary check exist, and CMake
+         link directions are enforced at configure time with negative controls
+         (``tools/architecture/test_link_guards.py``); the full
+         frame/unit/epoch register and independent dexp verification do not.
+         The recorded snapshot was regenerated after the generator moved to
+         ``tools/estimator_codegen``, which is now scanned and enforced.
 
 These are inventories, not conformance claims. Classification of source files
 into components is provisional: it follows paths, not a reviewed extraction

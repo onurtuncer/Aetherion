@@ -104,6 +104,16 @@ include(Dependencies)
 # ------------------------------------------------------------------------------
 add_subdirectory(src)
 
+# Host-side estimator code generator (ADR-0001, step 4) and the estimator maps the golden-vector tests share with it.
+if(AETHERION_BUILD_TESTS OR AETHERION_WITH_CPPADCG)
+  add_subdirectory(tools/estimator_codegen)
+endif()
+
+# ------------------------------------------------------------------------------
+# Link-direction guards (ADR-0001) over the finished graph: component targets, FMU infrastructure and host tools.
+# ------------------------------------------------------------------------------
+aetherion_check_component_graph()
+
 # ------------------------------------------------------------------------------
 # Static analysis
 # ------------------------------------------------------------------------------
@@ -158,6 +168,16 @@ if(AETHERION_INSTALL)
                                   $<INSTALL_INTERFACE:include>)
   set_target_properties(aetherion_fmu4cpp_fmi3 PROPERTIES EXPORT_NAME fmu4cpp_fmi3)
 
+  # Aetherion::FMU (ADR-0001): the optional FMI packaging infrastructure as a component of its own. It carries the
+  # fmu4cpp base library and, through the exported descriptionGenerator and generateFMU(), what a consumer needs to
+  # build an FMU. The FMI 2 and FMI 3 wrappers stay separate targets because a model links one of them. It knows no
+  # concrete plant or estimator: those adapters link Aetherion::Dynamics or Aetherion::Estimation and consume this
+  # infrastructure, never the other way round.
+  add_library(AetherionFMU INTERFACE)
+  add_library(Aetherion::FMU ALIAS AetherionFMU)
+  set_target_properties(AetherionFMU PROPERTIES EXPORT_NAME FMU)
+  target_link_libraries(AetherionFMU INTERFACE aetherion_fmu4cpp_base)
+
   # descriptionGenerator tool (needed by generateFMU()). fmu4cpp is added EXCLUDE_FROM_ALL, so without an FMU in the
   # build nothing built it and `cmake --install` failed on the missing executable. It is exported as
   # Aetherion::descriptionGenerator so that generateFMU() in a consumer of the installation can run it (second pre-DOI
@@ -177,6 +197,7 @@ if(AETHERION_INSTALL)
 
   install(
     TARGETS ${_aetherion_install_components}
+            AetherionFMU
             aetherion_fmu4cpp_base
             aetherion_fmu4cpp_fmi2
             aetherion_fmu4cpp_fmi3

@@ -63,42 +63,9 @@ if(TARGET Aetherion::Dynamics)
   target_link_libraries(Aetherion INTERFACE Aetherion::Dynamics)
 endif()
 
-# Link-direction guards (ADR-0001). Missing targets, e.g. Dynamics in an estimator-only tree, are ignored.
-aetherion_assert_no_link_path(Aetherion::Estimation Aetherion::Dynamics Aetherion::Aetherion)
-aetherion_assert_no_link_path(Aetherion::Replay Aetherion::Dynamics Aetherion::Aetherion)
-aetherion_assert_no_link_path(
-  Aetherion::Environment
-  Aetherion::Dynamics
-  Aetherion::Estimation
-  Aetherion::Replay
-  Aetherion::Aetherion)
-aetherion_assert_no_link_path(
-  Aetherion::Math
-  Aetherion::Environment
-  Aetherion::Dynamics
-  Aetherion::Estimation
-  Aetherion::Replay
-  Aetherion::Aetherion)
-# No core component may link FMI infrastructure.
-foreach(
-  _core
-  Math
-  Environment
-  Estimation
-  Replay
-  Dynamics)
-  if(TARGET Aetherion::${_core})
-    aetherion_assert_no_link_path(
-      Aetherion::${_core}
-      fmu4cpp_base
-      fmu4cpp_fmi2
-      fmu4cpp_fmi3
-      aetherion_fmu4cpp_base
-      aetherion_fmu4cpp_fmi2
-      aetherion_fmu4cpp_fmi3)
-  endif()
-endforeach()
-unset(_core)
+# Link-direction guards (ADR-0001), see cmake/AetherionComponents.cmake. They run again from the root CMakeLists.txt
+# once the FMU infrastructure and the host tools exist.
+aetherion_check_component_graph()
 
 # ------------------------------------------------------------------------------
 # Simulation targets (optional, independent of the Aetherion library target)
