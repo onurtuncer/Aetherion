@@ -338,16 +338,23 @@ Progress since the audited commit
   install builds the full consumer, including ``find_package(... COMPONENTS FMU)``
   and the FMU built by ``generateFMU()``. The Dynamics-on test suite, the
   examples and the generator in a Dynamics-on tree were not run.
-* Still open for ADR-0001: MSVC/Windows evidence for the estimator-only tree;
-  the seven baselined include edges (``Aetherion.h`` including
-  Simulation headers; the F-16 and rocket plant FMUs including Examples and
-  Simulation headers), which need a decision on where that shared code belongs
-  because ADR-0001 does not define an application layer; a CI run of
-  ``estimator_only.yml`` and of the unchanged workflows on this change; Hemerion's
-  pinned replay and target build against the moved generator; and the
-  independent-consumer check for ``Dynamics`` alone (the full consumer builds
-  every component but does not assert that Dynamics reaches no estimator
-  target).
+* Include-edge cleanup: the seven baselined include edges are gone and
+  ``tools/architecture/baseline_violations.json`` is empty (330 files, 1153 edges,
+  0 forbidden). This is a reclassification, not a relocation: the aggregate may
+  depend on Application, and nine vehicle-model headers that depend only on Math,
+  Environment and Dynamics are classified Dynamics by file (see
+  ``inventory.rst``). The plant FMUs still link the example libraries that hold
+  ``RocketStageModel.cpp`` and ``TwoStageRocketSimulator.cpp``; that CMake link
+  edge is not covered by the include checker or by the link guards, and moving the
+  vehicle models and those sources into the Dynamics library is the follow-up that
+  would make the layout match the classification. No C++ source changed, so no
+  build was re-run for this step.
+* Still open for ADR-0001: MSVC/Windows evidence for the estimator-only tree; a
+  CI run of ``estimator_only.yml`` and of the unchanged workflows on these
+  changes; Hemerion's pinned replay and target build against the moved generator;
+  the physical relocation described above; and the independent-consumer check for
+  ``Dynamics`` alone (the full consumer builds every component but does not assert
+  that Dynamics reaches no estimator target).
 
 Updating this record
 --------------------

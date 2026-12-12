@@ -36,15 +36,20 @@ inventoried but not enforced.
 At the baseline the scan covers 321 C++ files and 1131 include edges
 (comments stripped, vendor excluded). No Math-to-Environment/Dynamics/Estimation
 edge and no Estimation-to-Dynamics edge occurs under this classification. Seven
-include edges leave the ADR-0001 graph and are recorded in
-tools/architecture/baseline_violations.json:
+include edges left the ADR-0001 graph at that baseline; they are resolved and
+tools/architecture/baseline_violations.json is empty:
 
 * Aetherion/Aetherion.h includes Simulation/Application.h and
-  Simulation/EntryPoint.h.
-* src/FMU/F16Plant/F16PlantFMU.cpp includes Examples/F16SteadyFlight/F16Types.h
-  and three Simulation headers.
-* src/FMU/TwoStageRocket/TwoStageRocketFMU.cpp includes
-  Examples/TwoStageRocket/TwoStageRocketSimulator.h.
+  Simulation/EntryPoint.h. The aggregate is the legacy client umbrella over those
+  entry-point headers, so the graph now lets Aggregate depend on Application;
+  nothing may include the aggregate.
+* The F-16 and two-stage-rocket plant FMUs include vehicle-model headers that sit
+  under Simulation/ and Examples/: Snapshot1/2, MakeSnapshot1/2,
+  BodySpecificForce, F16Types, and the rocket simulator with its stage model and
+  aero policy. They include only Math, Environment and Dynamics headers, so
+  components.json classifies those nine files as Dynamics, by file, ahead of the
+  directory rules. The files did not move and their include paths are unchanged;
+  the checker now fails if one of them gains an Application dependency.
 
 The check fails on a new forbidden edge, on a baseline entry that disappeared
 (remove it so the debt only shrinks), on an unclassified source file, on an
