@@ -343,11 +343,12 @@ Progress since the audited commit
   0 forbidden). This is a reclassification, not a relocation: the aggregate may
   depend on Application, and nine vehicle-model headers that depend only on Math,
   Environment and Dynamics are classified Dynamics by file (see
-  ``inventory.rst``). The plant FMUs still link the example libraries that hold
-  ``RocketStageModel.cpp`` and ``TwoStageRocketSimulator.cpp``; that CMake link
-  edge is not covered by the include checker or by the link guards, and moving the
-  vehicle models and those sources into the Dynamics library is the follow-up that
-  would make the layout match the classification. No C++ source changed, so no
+  ``inventory.rst``). The rocket FMU still compiles
+  ``RocketStageModel.cpp`` (and the simulator source) from ``src/Examples``, which
+  the include checker classifies as Application; that source-level edge is not
+  covered by the include checker or by the link guards. Moving the vehicle models
+  and those sources into the Dynamics library is the follow-up that would make the
+  layout match the classification. No C++ source changed, so no
   build was re-run for this step.
 * Still open for ADR-0001: MSVC/Windows evidence for the estimator-only tree; a
   CI run of ``estimator_only.yml`` and of the unchanged workflows on these
