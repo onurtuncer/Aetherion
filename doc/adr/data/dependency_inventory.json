@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "commit": "50611b6fa2c8e54343a89fd62c512cf1867628ee",
+  "commit": "c37680c9ecd20e7a1fabe4bdec39c39704f4d366",
   "components": {
     "Aggregate": [
       "Aetherion/Aetherion.h"
@@ -25,7 +25,6 @@
       "Aetherion/Examples/F16LateralSideStep/F16LateralSideStepApplication.h",
       "Aetherion/Examples/F16SteadyFlight/F16SteadyFlightApplication.h",
       "Aetherion/Examples/F16SteadyFlight/F16SteadyFlightSimulator.h",
-      "Aetherion/Examples/F16SteadyFlight/F16Types.h",
       "Aetherion/Examples/F16SupersonicTrim/F16SupersonicTrimApplication.h",
       "Aetherion/Examples/NorthwardCannonball/NorthwardCannonballApplication.h",
       "Aetherion/Examples/SphereWithAtmosphericDrag/SphereWithAtmosphereicDragTypes.h",
@@ -37,22 +36,14 @@
       "Aetherion/Examples/TumblingBrickWithDamping/TumblingBrickWithDampingApplication.h",
       "Aetherion/Examples/TumblingBrickWithDamping/TumblingBrickWithDampingSimulator.h",
       "Aetherion/Examples/TumblingBrickWithDamping/TumblingBrickWithDampingTypes.h",
-      "Aetherion/Examples/TwoStageRocket/RocketAeroPolicy.h",
-      "Aetherion/Examples/TwoStageRocket/RocketStageModel.h",
       "Aetherion/Examples/TwoStageRocket/TwoStageRocketApplication.h",
-      "Aetherion/Examples/TwoStageRocket/TwoStageRocketSimulator.h",
       "Aetherion/Simulation/Application.h",
       "Aetherion/Simulation/ArgumentParser.h",
-      "Aetherion/Simulation/BodySpecificForce.h",
       "Aetherion/Simulation/Config.h",
       "Aetherion/Simulation/EntryPoint.h",
       "Aetherion/Simulation/ISimulator.h",
       "Aetherion/Simulation/IValidator.h",
       "Aetherion/Simulation/Log.h",
-      "Aetherion/Simulation/MakeSnapshot1.h",
-      "Aetherion/Simulation/MakeSnapshot2.h",
-      "Aetherion/Simulation/Snapshot1.h",
-      "Aetherion/Simulation/Snapshot2.h",
       "Aetherion/Simulation/Snapshot3.h",
       "Aetherion/Simulation/Snapshot4.h",
       "Aetherion/Simulation/Snapshot5.h",
@@ -124,6 +115,10 @@
       "Aetherion/Aerodynamics/AerodynamicMoments.h",
       "Aetherion/Aerodynamics/MachNumber.h",
       "Aetherion/Aerodynamics/Math.h",
+      "Aetherion/Examples/F16SteadyFlight/F16Types.h",
+      "Aetherion/Examples/TwoStageRocket/RocketAeroPolicy.h",
+      "Aetherion/Examples/TwoStageRocket/RocketStageModel.h",
+      "Aetherion/Examples/TwoStageRocket/TwoStageRocketSimulator.h",
       "Aetherion/FlightDynamics/GeodesicCallbackWind.h",
       "Aetherion/FlightDynamics/Policies/AeroPolicies.h",
       "Aetherion/FlightDynamics/Policies/AirRelative.h",
@@ -179,6 +174,11 @@
       "Aetherion/Serialization/Json/VelocityNED.h",
       "Aetherion/Serialization/LoadConfig.h",
       "Aetherion/Serialization/LoadConfigFromString.h",
+      "Aetherion/Simulation/BodySpecificForce.h",
+      "Aetherion/Simulation/MakeSnapshot1.h",
+      "Aetherion/Simulation/MakeSnapshot2.h",
+      "Aetherion/Simulation/Snapshot1.h",
+      "Aetherion/Simulation/Snapshot2.h",
       "src/Serialization/DAVEML/DAVEMLAeroModel.cpp",
       "src/Serialization/DAVEML/DAVEMLControlModel.cpp",
       "src/Serialization/DAVEML/DAVEMLReader.cpp",
@@ -356,15 +356,15 @@
       "from": "Aggregate",
       "to": "Application",
       "count": 2,
-      "forbidden": 2,
+      "forbidden": 0,
       "kind": [
-        "forbidden"
+        "allowed"
       ]
     },
     {
       "from": "Application",
       "to": "Dynamics",
-      "count": 269,
+      "count": 316,
       "forbidden": 0,
       "kind": [
         "allowed",
@@ -374,7 +374,7 @@
     {
       "from": "Application",
       "to": "Environment",
-      "count": 32,
+      "count": 22,
       "forbidden": 0,
       "kind": [
         "allowed",
@@ -393,7 +393,7 @@
     {
       "from": "Application",
       "to": "Math",
-      "count": 7,
+      "count": 3,
       "forbidden": 0,
       "kind": [
         "allowed",
@@ -421,17 +421,8 @@
     },
     {
       "from": "Dynamics",
-      "to": "Application",
-      "count": 2,
-      "forbidden": 0,
-      "kind": [
-        "test"
-      ]
-    },
-    {
-      "from": "Dynamics",
       "to": "Environment",
-      "count": 45,
+      "count": 55,
       "forbidden": 0,
       "kind": [
         "allowed",
@@ -441,7 +432,7 @@
     {
       "from": "Dynamics",
       "to": "Math",
-      "count": 47,
+      "count": 51,
       "forbidden": 0,
       "kind": [
         "allowed",
@@ -488,17 +479,8 @@
     },
     {
       "from": "PlantFMU",
-      "to": "Application",
-      "count": 5,
-      "forbidden": 5,
-      "kind": [
-        "forbidden"
-      ]
-    },
-    {
-      "from": "PlantFMU",
       "to": "Dynamics",
-      "count": 16,
+      "count": 21,
       "forbidden": 0,
       "kind": [
         "allowed"
@@ -532,50 +514,7 @@
       ]
     }
   ],
-  "forbidden_file_edges": [
-    {
-      "from": "Aetherion/Aetherion.h",
-      "to": "Aetherion/Simulation/Application.h",
-      "from_component": "Aggregate",
-      "to_component": "Application"
-    },
-    {
-      "from": "Aetherion/Aetherion.h",
-      "to": "Aetherion/Simulation/EntryPoint.h",
-      "from_component": "Aggregate",
-      "to_component": "Application"
-    },
-    {
-      "from": "src/FMU/F16Plant/F16PlantFMU.cpp",
-      "to": "Aetherion/Examples/F16SteadyFlight/F16Types.h",
-      "from_component": "PlantFMU",
-      "to_component": "Application"
-    },
-    {
-      "from": "src/FMU/F16Plant/F16PlantFMU.cpp",
-      "to": "Aetherion/Simulation/BodySpecificForce.h",
-      "from_component": "PlantFMU",
-      "to_component": "Application"
-    },
-    {
-      "from": "src/FMU/F16Plant/F16PlantFMU.cpp",
-      "to": "Aetherion/Simulation/MakeSnapshot1.h",
-      "from_component": "PlantFMU",
-      "to_component": "Application"
-    },
-    {
-      "from": "src/FMU/F16Plant/F16PlantFMU.cpp",
-      "to": "Aetherion/Simulation/Snapshot1.h",
-      "from_component": "PlantFMU",
-      "to_component": "Application"
-    },
-    {
-      "from": "src/FMU/TwoStageRocket/TwoStageRocketFMU.cpp",
-      "to": "Aetherion/Examples/TwoStageRocket/TwoStageRocketSimulator.h",
-      "from_component": "PlantFMU",
-      "to_component": "Application"
-    }
-  ],
+  "forbidden_file_edges": [],
   "external_dependencies": {
     "CppAD": [
       "Aetherion/Aerodynamics/AerodynamicAngles.h",
