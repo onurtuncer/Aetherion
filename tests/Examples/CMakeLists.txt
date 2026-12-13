@@ -6,8 +6,7 @@
 
 set(TWOSTAGE_DATA_DIR "${PROJECT_SOURCE_DIR}/data/TwoStageRocket_S119_source")
 
-add_executable(test_rocket_stage_events test_RocketStageEvents.cpp
-                                        ${PROJECT_SOURCE_DIR}/src/Examples/TwoStageRocket/RocketStageModel.cpp)
+add_executable(test_rocket_stage_events test_RocketStageEvents.cpp)
 
 target_compile_features(test_rocket_stage_events PRIVATE cxx_std_23)
 

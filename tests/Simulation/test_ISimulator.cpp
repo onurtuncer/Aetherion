@@ -8,7 +8,7 @@
 #include <catch2/catch_approx.hpp>
 
 #include <Aetherion/Examples/DraglessSphere/DraglessSphereSimulator.h>
-#include <Aetherion/Simulation/MakeSnapshot1.h>
+#include <Aetherion/FlightDynamics/Observation/MakeSnapshot1.h>
 #include <Aetherion/RigidBody/InertialParameters.h>
 #include <Aetherion/RigidBody/State.h>
 #include <Aetherion/FlightDynamics/Policies/GravityPolicies.h>

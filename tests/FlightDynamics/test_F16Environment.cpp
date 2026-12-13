@@ -42,7 +42,7 @@
 #include <Aetherion/RigidBody/Config.h>
 #include <Aetherion/RigidBody/State.h>
 #include <Aetherion/RigidBody/StateLayout.h>
-#include <Aetherion/Simulation/MakeSnapshot1.h>
+#include <Aetherion/FlightDynamics/Observation/MakeSnapshot1.h>
 
 #include <array>
 #include <cmath>

@@ -6,7 +6,7 @@
 // License-Filename: LICENSE
 // ------------------------------------------------------------------------------
 
-#include <Aetherion/Examples/TwoStageRocket/RocketStageModel.h>
+#include <Aetherion/FlightDynamics/TwoStageRocket/RocketStageModel.h>
 
 #include <algorithm>
 #include <limits>

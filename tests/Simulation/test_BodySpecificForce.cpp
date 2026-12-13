@@ -14,7 +14,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
 
-#include <Aetherion/Simulation/BodySpecificForce.h>
+#include <Aetherion/FlightDynamics/Observation/BodySpecificForce.h>
 #include <Aetherion/RigidBody/State.h>
 #include <Aetherion/FlightDynamics/Policies/AeroPolicies.h>
 #include <Aetherion/FlightDynamics/Policies/GravityPolicies.h>

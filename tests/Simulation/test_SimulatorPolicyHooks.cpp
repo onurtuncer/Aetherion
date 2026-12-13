@@ -18,8 +18,8 @@
 #include <Aetherion/FlightDynamics/Policies/GravityPolicies.h>
 #include <Aetherion/FlightDynamics/Policies/PropulsionPolicies.h>
 #include <Aetherion/Simulation/ISimulator.h>
-#include <Aetherion/Simulation/MakeSnapshot1.h>
-#include <Aetherion/Simulation/MakeSnapshot2.h>
+#include <Aetherion/FlightDynamics/Observation/MakeSnapshot1.h>
+#include <Aetherion/FlightDynamics/Observation/MakeSnapshot2.h>
 
 using namespace Aetherion;
 using Examples::DraglessSphere::DraglessSphereVF;

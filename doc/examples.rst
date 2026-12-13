@@ -2576,7 +2576,7 @@ Physics Model
 ^^^^^^^^^^^^^
 
 The simulation assembles the following policy combination, defined in
-:file:`Aetherion/Examples/F16SteadyFlight/F16Types.h`:
+:file:`Aetherion/FlightDynamics/Policies/F16/F16Types.h`:
 
 .. code-block:: cpp
 

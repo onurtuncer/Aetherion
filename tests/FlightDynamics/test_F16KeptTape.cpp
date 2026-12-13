@@ -28,7 +28,7 @@
 #include <cppad/cppad.hpp>
 
 #include <Aetherion/Environment/DrydenTurbulence.h>
-#include <Aetherion/Examples/F16SteadyFlight/F16Types.h>
+#include <Aetherion/FlightDynamics/Policies/F16/F16Types.h>
 #include <Aetherion/FlightDynamics/Trim/TrimBodyRates.h>
 #include <Aetherion/FlightDynamics/Trim/TrimSolver.h>
 #include <Aetherion/FlightDynamics/Trim/TrimWeight.h>

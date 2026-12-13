@@ -179,6 +179,22 @@ def config_cycles(allowed):
     return None
 
 
+FMU_SOURCE_ROOTS = ("src/Examples", "src/Simulation")
+
+
+def fmu_cmake_source_edges(root: Path):
+    """Plant FMU CMake files that compile Application sources directly (an edge the include scan cannot see)."""
+    bad = []
+    for f in tracked_files(root):
+        if f.startswith("src/FMU/") and f.endswith("CMakeLists.txt"):
+            for n, line in enumerate((root / f).read_text(errors="replace").splitlines(), 1):
+                if line.lstrip().startswith("#"):
+                    continue
+                if any(r in line for r in FMU_SOURCE_ROOTS):
+                    bad.append((f, n, line.strip()))
+    return bad
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", default=str(Path(__file__).resolve().parents[2]))
@@ -215,6 +231,8 @@ def main(argv=None):
         print(f"UNCLASSIFIED {f}"); rc = 1
     for f, i in res["unresolved"]:
         print(f"UNRESOLVED   {f} includes {i}"); rc = 1
+    for f, n, line in fmu_cmake_source_edges(root):
+        print(f"FORBIDDEN    {f}:{n} (PlantFMU) compiles an Application source: {line}"); rc = 1
     for k in new:
         v = cur[k]
         print(f"FORBIDDEN    {v['from']} ({v['from_component']}) -> {v['to']} ({v['to_component']})"); rc = 1

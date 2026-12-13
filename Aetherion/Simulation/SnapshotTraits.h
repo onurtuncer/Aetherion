@@ -34,8 +34,8 @@
 
 #include <cstdint>
 
-#include <Aetherion/Simulation/Snapshot1.h>
-#include <Aetherion/Simulation/Snapshot2.h>
+#include <Aetherion/FlightDynamics/Observation/Snapshot1.h>
+#include <Aetherion/FlightDynamics/Observation/Snapshot2.h>
 #include <Aetherion/Simulation/Snapshot3.h>
 #include <Aetherion/Simulation/Snapshot4.h>
 #include <Aetherion/Simulation/Snapshot5.h>

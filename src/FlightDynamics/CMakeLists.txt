@@ -15,6 +15,7 @@
 # ------------------------------------------------------------------------------
 
 # add_subdirectory(Serialization)
+add_subdirectory(TwoStageRocket)
 
 # --- Future submodules --------------------------------------------------------
 # add_subdirectory(Aerodynamics) add_subdirectory(Environment) add_subdirectory(RigidBody)
