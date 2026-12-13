@@ -55,6 +55,19 @@ matrices row-major, quaternions ``[w, x, y, z]`` rotating body into ECI.
        scalar generic
      - ``test_RotatingEarth`` (finite-difference reference, inverse, 465 m/s at
        the equator), ``test_FrameConventions``
+   * - ``MotionTransformMatrix``, ``ForceTransformMatrix``, ``TransformMotion``,
+       ``TransformForce``, ``ShiftWrenchToNewPoint``
+     - Spatial twist ``[omega; v]`` and wrench ``[M; F]``. The translation ``r``
+       is the position of the **source** origin relative to the **target** origin
+       in target axes; twist and wrench must be moved together for power to be
+       invariant
+     - ``test_Transform``, ``test_Power``, ``test_PointShift`` (rigid-body
+       rules, composition, power invariance, exact mismatch if only one moves)
+   * - ``EstimationState::retract`` / ``error`` and ``SE23::Adjoint``
+     - Right- and left-invariant error charts, ``xi_R = Ad_X xi_L`` exactly;
+       a covariance moves as ``J P J^T`` with ``J = diag(Ad_X, I)``
+     - ``test_ChartTransform`` (finite-difference Jacobian, sigma-point
+       covariance, negative controls)
    * - ``MakeLaunchStateECI(...)``
      - Position in ECI, body-forward direction and body-to-ECI quaternion;
        body axes x forward, y right, z down; roll 0 gives z down
@@ -155,12 +168,20 @@ fixed in this record.
    theta directly; the time scale and epoch it comes from are not part of any
    signature.
 
+6. **Documentation of the transform translation was backwards (fixed).**
+   The comments on ``MotionTransformMatrix``, ``ForceTransformMatrix``,
+   ``TransformMotion`` and ``TransformForce`` described ``r`` as running from the
+   source origin to the target origin. The code does the opposite, and
+   agrees with ``ShiftWrenchToNewPoint``: ``r = O_source - O_target``. The comments now say so, and
+   ``test_PointShift`` pins it against the rigid-body point-velocity and
+   moment-shift rules. No numerical behaviour changed.
+
 Not yet covered by this inventory
 ---------------------------------
 
-* Covariance and Jacobian chart declarations in ``Estimation`` (source and
-  target coordinates, error chart). The tests for ``J P J^T`` against finite
-  perturbations and for spatial power invariance of twist/wrench changes are
-  still to be written.
+* Covariance and Jacobian chart *declarations* in ``Estimation``: the two
+  error charts and their relation are tested (``test_ChartTransform``), but the
+  source and target coordinates of the measurement Jacobians and of the
+  generated code have no machine-checkable declaration that this survey found.
 * The MSVC leg of the acceptance criteria ("existing dynamics and estimation
   regressions on GCC and MSVC").

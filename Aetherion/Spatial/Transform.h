@@ -52,7 +52,7 @@ namespace Aetherion::Spatial {
     /// so that @f$ \mathbf{v}_B = X\,\mathbf{v}_A @f$.
     ///
     /// @param R  Rotation matrix from A to B (3×3).
-    /// @param r  Translation from A-origin to B-origin, expressed in B (3×1) [m].
+    /// @param r  Position of the A origin relative to the B origin, expressed in B (3×1) [m]; i.e. r = O_A - O_B.
     /// @return   6×6 spatial motion transform.
     template <typename Scalar>
     inline Mat6<Scalar> MotionTransformMatrix(
@@ -78,7 +78,7 @@ namespace Aetherion::Spatial {
     /// so that @f$ \mathbf{f}_B = X^*\,\mathbf{f}_A @f$.
     ///
     /// @param R  Rotation matrix from A to B (3×3).
-    /// @param r  Translation from A-origin to B-origin, expressed in B (3×1) [m].
+    /// @param r  Position of the A origin relative to the B origin, expressed in B (3×1) [m]; i.e. r = O_A - O_B.
     /// @return   6×6 spatial force transform.
     template <typename Scalar>
     inline Mat6<Scalar> ForceTransformMatrix(
@@ -99,7 +99,7 @@ namespace Aetherion::Spatial {
 
     /// @brief Apply spatial motion transform to a @c Twist.
     /// @param R    Rotation from source to target frame.
-    /// @param r    Translation from source to target origin (in target frame) [m].
+    /// @param r    Position of the source origin relative to the target origin (in target frame) [m]; r = O_src - O_tgt.
     /// @param v_A  Input twist in source frame A.
     /// @return     Equivalent twist in target frame B.
     template <typename Scalar>
@@ -115,7 +115,7 @@ namespace Aetherion::Spatial {
 
     /// @brief Apply spatial force transform to a @c Wrench.
     /// @param R    Rotation from source to target frame.
-    /// @param r    Translation from source to target origin (in target frame) [m].
+    /// @param r    Position of the source origin relative to the target origin (in target frame) [m]; r = O_src - O_tgt.
     /// @param f_A  Input wrench in source frame A.
     /// @return     Equivalent wrench in target frame B.
     template <typename Scalar>

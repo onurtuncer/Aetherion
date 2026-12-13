@@ -13,6 +13,7 @@ add_executable(
   test_CrossMotion.cpp
   test_Adjoint.cpp
   test_Power.cpp
+  test_PointShift.cpp
   test_Momentum.cpp
   test_WrenchOps.cpp)
 
