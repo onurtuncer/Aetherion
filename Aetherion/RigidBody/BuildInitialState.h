@@ -73,6 +73,7 @@
 // Aetherion coordinate transforms
 #include <Aetherion/Coordinate/LocalToInertial.h> // GeodeticToECEF, NEDToECEF,
                                                   // ECEFToECI, MakeLaunchStateECI
+#include <Aetherion/Coordinate/RotatingEarth.h>   // velocity across the rotating Earth
 
 // WGS-84 constants — single source of truth
 #include <Aetherion/Environment/WGS84.h>
@@ -168,16 +169,10 @@ namespace Aetherion::RigidBody {
         const Vec3<double> v_ecef =
             NEDToECEF(v_ned, lat_rad, lon_rad);
 
-        // Kinematic part: re-express the ECEF-relative velocity in ECI axes.
-        const Vec3<double> v_eci_kinematic =
-            ECEFToECI(v_ecef, theta_era_rad);
-
-        // Earth-surface velocity at this point in ECI (ω_E × r_eci):
-        const Vec3<double> v_eci{
-            v_eci_kinematic[0] - Environment::WGS84::kRotationRate_rad_s * r_eci[1],
-            v_eci_kinematic[1] + Environment::WGS84::kRotationRate_rad_s * r_eci[0],
-            v_eci_kinematic[2]
-        };
+        // Re-express the ECEF-relative velocity in ECI axes and add the Earth-surface
+        // velocity at this point (ω_E × r_eci), see Coordinate/RotatingEarth.h.
+        const Vec3<double> v_eci =
+            InertialVelocityFromECEFRelative(v_ecef, r_eci, theta_era_rad);
 
         // Convert ECI velocity to body frame: v_B = R^T * v_eci = q_EB^{-1} ⊗ v_eci
         // IDX_V stores body-frame velocity; MakeSnapshot1 reconstructs v_eci via v_eci = R * v_B.

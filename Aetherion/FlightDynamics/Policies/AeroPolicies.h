@@ -10,6 +10,7 @@
 
 #include "Aetherion/Spatial/Wrench.h"
 #include "Aetherion/Math/Lie/SE3.h"
+#include <Aetherion/Coordinate/RotatingEarth.h>
 #include <Aetherion/Environment/Atmosphere.h>
 #include <Aetherion/Environment/WGS84.h>
 #include <Aetherion/Environment/GeometricAltitude.h>
@@ -75,8 +76,9 @@ namespace Aetherion::FlightDynamics {
             //   v_surface_body = R^T * (omega_E x r_ECI)
             // Subtracting this gives the atmosphere-relative (aerodynamic) airspeed.
             constexpr double kOmegaE = Environment::WGS84::kRotationRate_rad_s;
-            const Eigen::Matrix<S, 3, 1> omega_E(S(0), S(0), S(kOmegaE));
-            const Eigen::Matrix<S, 3, 1> v_surface_body = g.R.transpose() * omega_E.cross(g.p);
+            const auto ws = Coordinate::EarthSurfaceVelocity<S>(g.p);
+            const Eigen::Matrix<S, 3, 1> v_surface_body =
+                g.R.transpose() * Eigen::Matrix<S, 3, 1>(ws[0], ws[1], ws[2]);
             const Eigen::Matrix<S, 3, 1> v_rel = v_B - v_surface_body;
 
             // Geometric altitude above the WGS-84 ellipsoid. |r| - a (the equatorial
@@ -155,8 +157,9 @@ namespace Aetherion::FlightDynamics {
             // Atmosphere-relative linear velocity (same as DragOnlyAeroPolicy)
             const Eigen::Matrix<Sc, 3, 1> v_B = nu_B.template tail<3>();
             constexpr double kOmegaE = Environment::WGS84::kRotationRate_rad_s;
-            const Eigen::Matrix<Sc, 3, 1> omega_E(Sc(0), Sc(0), Sc(kOmegaE));
-            const Eigen::Matrix<Sc, 3, 1> v_surface = g.R.transpose() * omega_E.cross(g.p);
+            const auto ws = Coordinate::EarthSurfaceVelocity<Sc>(g.p);
+            const Eigen::Matrix<Sc, 3, 1> v_surface =
+                g.R.transpose() * Eigen::Matrix<Sc, 3, 1>(ws[0], ws[1], ws[2]);
             const Eigen::Matrix<Sc, 3, 1> v_rel = v_B - v_surface;
 
             // Geometric altitude above the WGS-84 ellipsoid and US 1976 density
@@ -237,9 +240,9 @@ namespace Aetherion::FlightDynamics {
 
             // ── Earth surface velocity in body frame ──────────────────────
             constexpr double kOmegaE = Environment::WGS84::kRotationRate_rad_s;
-            const Eigen::Matrix<S, 3, 1> omega_E(S(0), S(0), S(kOmegaE));
+            const auto ws = Coordinate::EarthSurfaceVelocity<S>(g.p);
             const Eigen::Matrix<S, 3, 1> v_surface_body =
-                g.R.transpose() * omega_E.cross(g.p);
+                g.R.transpose() * Eigen::Matrix<S, 3, 1>(ws[0], ws[1], ws[2]);
 
             // ── Steady wind: ECEF → ECI (rotate by +θ_ERA around z) ──────
             const S theta = S(kOmegaE) * t;
@@ -316,9 +319,9 @@ namespace Aetherion::FlightDynamics {
 
             // ── Earth surface velocity in body frame ──────────────────────
             constexpr double kOmegaE = Environment::WGS84::kRotationRate_rad_s;
-            const Eigen::Matrix<S, 3, 1> omega_E(S(0), S(0), S(kOmegaE));
+            const auto ws = Coordinate::EarthSurfaceVelocity<S>(g.p);
             const Eigen::Matrix<S, 3, 1> v_surface_body =
-                g.R.transpose() * omega_E.cross(g.p);
+                g.R.transpose() * Eigen::Matrix<S, 3, 1>(ws[0], ws[1], ws[2]);
 
             // ── Geometric altitude above the WGS-84 ellipsoid ─────────────
             const S h = Environment::GeometricAltitude_m(g.p);
