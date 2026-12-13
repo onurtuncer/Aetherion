@@ -358,12 +358,37 @@ Progress since the audited commit
   re-run the estimator-only build, the codegen tree or the FMU co-simulation
   scenarios, and there was no pre-change run of the same tree to compare counts
   against.
+* Dynamics-alone consumer: ``tests/InstallConsumer`` now builds and runs
+  ``aetherion_dynamics_consumer``, linked against ``Aetherion::Dynamics`` and not
+  the aggregate, and asserts from the installed package that the link closure of
+  ``Aetherion::Dynamics`` is itself, Math and Environment (it reaches no
+  Estimation, Replay, FMU or aggregate) and that the closure of
+  ``Aetherion::Replay`` reaches no Dynamics, FMU or aggregate. Against a relocated
+  full install the closures print as ``Dynamics;Math;Environment`` and
+  ``Replay;Estimation;Math;Environment``; adding ``Aetherion::Estimation`` to
+  Dynamics' link libraries in a copy of the installed targets file made the
+  configure step fail. ``linux.yml`` runs the new executable. Finding: the
+  installed package defines every installed target whatever components are
+  requested (``find_package(Aetherion COMPONENTS Dynamics)`` also leaves
+  ``Aetherion::Estimation`` defined), so independence is a property of the link
+  closures and of the checker, not of what ``find_package`` loads.
+* Hemerion and behaviour preservation (local, Dec 2026): Hemerion's committed
+  ``modules/gnc/src/hemerion_ekf.c`` and ``.h`` (right-invariant, nav-baro-gnss16,
+  hash ``0x9eb76d407a6991d9``, generated at Aetherion ``eb787c2``) were regenerated
+  with the moved ``generate_ekf_c`` (CppADCodeGen built from its GitHub master,
+  the version string passed as 2.5.0, banner reconstructed from the file header)
+  and are byte-identical. The TwoStageRocket and F16Plant FMUs built after the
+  relocation have the same ``modelDescription.xml`` (GUID and date ignored) as
+  those built before it, and co-simulating each under FMPy (rocket: 150 s at 0.5 s;
+  F-16 plant: 20 s) gives identical outputs on every channel (maximum absolute
+  difference 0.0). Hemerion's own CI builds Aetherion at its pin, ``49e75b8``
+  (v0.18.2), so it is unaffected until that pin moves; its integration gate
+  (plant FMU, Hemerion sensor FMUs, EKFReplay) was not run against current
+  Aetherion.
 * Still open for ADR-0001: MSVC/Windows evidence for the estimator-only tree; a
   CI run of ``estimator_only.yml`` and of the unchanged workflows on these
-  changes; Hemerion's pinned replay and target build against the moved generator;
-  and the independent-consumer check for
-  ``Dynamics`` alone (the full consumer builds every component but does not assert
-  that Dynamics reaches no estimator target).
+  changes; and, before the Hemerion pin is bumped, its integration gate against
+  the new Aetherion.
 
 Updating this record
 --------------------
