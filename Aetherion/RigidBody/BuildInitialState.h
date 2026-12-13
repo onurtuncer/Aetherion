@@ -31,7 +31,7 @@
 // Earth Rotation Angle (ERA):
 //   A simple linear model is used:
 //     θ_ERA(t0) = ω_E * t0
-//   where ω_E = 7.2921150e-5 rad/s (WGS-84).
+//   where ω_E = WGS84::kRotationRate_rad_s (7.2921150e-5 rad/s).
 //   Pass a pre-computed ERA directly via the overload that takes theta_era_rad.
 //
 // Coordinate transform chain (all from LocalToInertial.h):

@@ -17,6 +17,7 @@
 // Recommended step size: --timeStep 0.02  (LQR plant is stiff; dt=0.1 diverges)
 //
 
+#include <Aetherion/Environment/WGS84.h>
 #include <Aetherion/Examples/CircleNorthPole/CircleNorthPoleApplication.h>
 
 #include <Aetherion/Examples/F16AltitudeChange/F16AltitudeChangeSimulator.h>
@@ -266,7 +267,7 @@ namespace Aetherion::Examples::CircleNorthPole {
 
     double CircleNorthPoleApplication::computeInitialERA(double t0) noexcept
     {
-        constexpr double kOmegaE = 7.2921150e-5;
+        constexpr double kOmegaE = Aetherion::Environment::WGS84::kRotationRate_rad_s;
         return kOmegaE * t0;
     }
 

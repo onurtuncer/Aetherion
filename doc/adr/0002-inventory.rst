@@ -130,16 +130,12 @@ fixed in this record.
    functions are checked against a finite-difference derivative of position.
    One remaining use of ``omega_E`` is the body-rate term in
    ``BuildInitialState.h`` (a rotation rate, not a velocity transport).
-2. **The Earth rate is also hard-coded as a literal** (``7.2921150e-5``) in
-   seven example simulator headers
-   (``DraglessSphere``, ``DroppedSphere2DWindShear``, ``DroppedSphereSteadyWind``,
-   ``F16SteadyFlight``, ``SphereWithAtmosphericDrag``,
-   ``TumblingBrickNoDamping``, ``TumblingBrickWithDamping``) and eight example
-   programs under ``src/Examples/`` (the F-16 manoeuvres, ``CircleNorthPole``
-   and ``CircleEquatorDateLine``), and in
-   ``tests/FlightDynamics/test_BuildInitialStateVector.cpp``. The value agrees
-   with the WGS-84 constant today; the duplicates are the kind of copy the ADR
-   asks review to reject.
+2. **Earth-rate literals (resolved).** ``7.2921150e-5`` was repeated in seven
+   example simulator headers and eight example programs; all now use
+   ``Environment::WGS84::kRotationRate_rad_s``. The one remaining literal is
+   deliberate: ``tests/FlightDynamics/test_BuildInitialStateVector.cpp`` and
+   ``test_FrameConventions.cpp`` keep an independent copy as the oracle that
+   pins the library constant.
 3. **A stale duplicate of the conversion header sits under ``tests/``.**
    ``tests/Coordinate/test_ECEFtoGeodetic.cpp`` is not a test: it is a
    ``#pragma once`` copy of conversion code (``ECIToECEF``, geodetic

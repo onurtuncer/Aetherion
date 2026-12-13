@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include <Aetherion/Environment/WGS84.h>
 #include <Aetherion/Examples/DroppedSphere2DWindShear/DroppedSphere2DWindShearTypes.h>
 #include <Aetherion/Simulation/ISimulator.h>
 #include <Aetherion/FlightDynamics/Observation/MakeSnapshot1.h>
@@ -23,7 +24,7 @@ namespace Aetherion::Examples::DroppedSphere2DWindShear {
         : public Simulation::ISimulator<DroppedSphere2DWindShearVF, Simulation::Snapshot1>
     {
     public:
-        static constexpr double kOmegaEarth_rad_s = 7.2921150e-5;
+        static constexpr double kOmegaEarth_rad_s = Aetherion::Environment::WGS84::kRotationRate_rad_s;
 
         explicit DroppedSphere2DWindShearSimulator(
             const RigidBody::InertialParameters& ip,
