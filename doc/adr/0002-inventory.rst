@@ -1,0 +1,163 @@
+.. SPDX-License-Identifier: MIT
+.. License-Filename: LICENSE
+.. _adr-0002-inventory:
+
+ADR-0002 inventory: frame and unit contracts
+============================================
+
+Inventory required by :ref:`adr-0002`. It records what the code does at
+2026-12-13 (version 0.20.0); it is not a claim of compliance. Each row names
+the contract, where it is implemented and which test pins it. Findings are
+listed separately so that follow-up work can be sized.
+
+Canonical conversion functions
+------------------------------
+
+All in ``Aetherion/Coordinate/`` (header-only templates, scalar generic, except
+``ECEFToGeodeticWGS84`` which is explicitly specialised for ``double`` in
+``src/Coordinate/ECEFtoGeodetic.cpp``). Vectors are ``std::array`` triples,
+matrices row-major, quaternions ``[w, x, y, z]`` rotating body into ECI.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 24 30 46
+
+   * - Function
+     - Contract
+     - Pinned by
+   * - ``GeodeticToECEF(lat, lon, h)``
+     - Geodetic latitude, longitude [rad], ellipsoidal height [m] to ECEF
+       position [m] (WGS-84, constants from ``Environment/WGS84.h``)
+     - ``test_GeodeticToECEF``, ``test_FrameConventions`` (wrapping, poles)
+   * - ``ECEFToGeodeticWGS84(r, lat, lon, h)``
+     - Inverse; longitude returned in (-pi, pi]; undefined longitude on the
+       poles (any finite value)
+     - ``test_FrameConventions`` round trip, date line and poles
+   * - ``ECEFToECI(v, theta)``, ``ECIToECEF(v, theta)``
+     - Rotation of components about Z by the Earth Rotation Angle theta [rad].
+       Free-vector operation: no origin term, **no transport term**
+     - ``test_ECEFtoECI``, ``test_FrameConventions`` (composition, inverse,
+       norm)
+   * - ``NEDToECEF(v, lat, lon)``, ``ECEFToNED(v, lat, lon)``
+     - Rotation of components between local NED and ECEF at the geodetic
+       latitude and longitude; N x E = D
+     - ``test_FrameConventions`` (reference basis, right handedness)
+   * - ``ECIToNED(v, lat, lon, theta)``
+     - ``ECEFToNED(ECIToECEF(v))``; the transpose of ``R_IN``
+     - ``test_ECItoNED``, ``test_FrameConventions``
+   * - ``NEDToInertialRotationMatrix(lat, lon, theta)``
+     - ``R_IN``: columns are N, E, D expressed in ECI; ``v_eci = R_IN v_ned``
+     - ``test_FrameConventions`` (columns, det +1, composition ``R3 R_EN``)
+   * - ``MakeLaunchStateECI(...)``
+     - Position in ECI, body-forward direction and body-to-ECI quaternion;
+       body axes x forward, y right, z down; roll 0 gives z down
+     - ``test_InitialStateCalculations``, ``test_FrameConventions``
+       (columns of ``R(q_EB)`` are the body axes in ECI)
+   * - ``BodyQuaternionInNED(q_EB, ...)``, ``InvertLaunchStateToLocalNED``
+     - Body attitude relative to local NED; q and -q give the same rotation
+     - ``test_inertial_to_local``, ``test_RandomRoundTripConversion``,
+       ``test_FrameConventions``
+   * - ``detail::QuaternionToRotationMatrix``, ``detail::RotationMatrixToQuaternion``
+     - Coefficient order [w, x, y, z]; the matrix is independent of the sign of
+       q; the reverse returns q or -q
+     - ``test_Math``, ``test_FrameConventions``
+
+Constants
+---------
+
+* ``Environment::WGS84::kRotationRate_rad_s = 7.2921150e-5`` is the single
+  authoritative Earth rotation rate. ``test_FrameConventions`` pins its value.
+* ERA is modelled linearly, ``theta(t) = theta0 + omega_E t``, in
+  ``BuildInitialState.h`` and in the vehicle simulators. No sidereal-time or
+  UT1 model exists; the epoch is the simulation start time.
+
+Unit boundaries
+---------------
+
+Internal state is SI. The places where other units are converted, each once:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 30 40
+
+   * - Boundary
+     - External unit
+     - Conversion
+   * - Run configuration (``cfg.pose``)
+     - degrees (latitude, longitude, azimuth, zenith, roll)
+     - ``RigidBody/BuildInitialState.h`` (``deg2rad``)
+   * - F-16 plant FMU parameters
+     - feet, ft/s (trim speed and altitude, CG offset)
+     - ``src/FMU/F16Plant/F16PlantFMU.cpp``; outputs are SI and radians
+   * - TwoStageRocket FMU
+     - degrees at the parameter boundary, SI outputs
+     - ``src/FMU/TwoStageRocket/TwoStageRocketFMU.cpp``
+   * - F-16 autopilot FMU
+     - degrees at the interface
+     - ``src/FMU/F16Autopilot/F16AutopilotFMU.cpp`` (``kDeg2Rad``)
+   * - Hemerion co-simulation logs (``Estimation/Replay/Logs.h``)
+     - degrees (latitude, longitude), metres, m/s, rad/s, Pa
+     - converted when the replay builds measurements (``Replay.h``)
+   * - Trim solvers
+     - degrees (``kDegRad`` constants in ``TrimSolver.h``, ``TrimBodyRates.h``,
+       ``TrimWeight.h``)
+     - converted inside those headers
+   * - DAVE-ML tables
+     - as declared by the file (imperial for the NASA F-16)
+     - ``Serialization/DAVEML/DAVEMLReader.cpp``
+
+Findings
+--------
+
+These are observations, not changes. None alters behaviour and none has been
+fixed in this record.
+
+1. **No canonical velocity transport function.** ``ECEFToECI`` rotates
+   components only, as ADR-0002 requires of a free-vector operation. The
+   rotating-frame term ``omega_E x r`` is written out by hand wherever a
+   velocity changes relative motion: ``BuildInitialState.h``,
+   ``MakeSnapshot1.h``, ``MakeSnapshot2.h`` (ECEF-relative velocity),
+   ``AirRelative.h`` (velocity and rates), ``AeroPolicies.h`` (four sites) and
+   ``Examples/F16AltitudeChange`` (air-relative velocity) --- ten
+   ``omega_E`` constructions in six files. Each site builds
+   ``omega_E = (0, 0, kRotationRate_rad_s)`` itself. A single function with the
+   frame, origin and epoch stated in its signature is the natural replacement.
+   ``test_FrameConventions`` contains the reference formula and checks it
+   against a finite-difference derivative of position, including a stationary
+   Earth-fixed point, so a replacement has an executable specification.
+2. **The Earth rate is also hard-coded as a literal** (``7.2921150e-5``) in
+   seven example simulator headers
+   (``DraglessSphere``, ``DroppedSphere2DWindShear``, ``DroppedSphereSteadyWind``,
+   ``F16SteadyFlight``, ``SphereWithAtmosphericDrag``,
+   ``TumblingBrickNoDamping``, ``TumblingBrickWithDamping``) and eight example
+   programs under ``src/Examples/`` (the F-16 manoeuvres, ``CircleNorthPole``
+   and ``CircleEquatorDateLine``), and in
+   ``tests/FlightDynamics/test_BuildInitialStateVector.cpp``. The value agrees
+   with the WGS-84 constant today; the duplicates are the kind of copy the ADR
+   asks review to reject.
+3. **A stale duplicate of the conversion header sits under ``tests/``.**
+   ``tests/Coordinate/test_ECEFtoGeodetic.cpp`` is not a test: it is a
+   ``#pragma once`` copy of conversion code (``ECIToECEF``, geodetic
+   conversion) and is not listed in any CMake target. It duplicates
+   formulas that live in ``Aetherion/Coordinate/``. Removing it is a separate,
+   behaviour-neutral change for the maintainer to decide.
+4. **Frame labels live in comments, not types.** ``Vec3`` is
+   ``std::array<Scalar, 3>`` for every frame, so the frame of a velocity or
+   rate is documented in the function comment only (for example ``Snapshot1``
+   fields and the FMU ``out.*`` descriptions). ADR-0002 allows this ("introduce
+   frame-aware types incrementally"); the ``Snapshot`` types and the FMU
+   output descriptions are the interfaces where an unlabeled
+   inertial-versus-ECEF-relative velocity is most likely to be misread.
+5. **No epoch model.** All Earth-fixed to inertial conversions take the angle
+   theta directly; the time scale and epoch it comes from are not part of any
+   signature.
+
+Not yet covered by this inventory
+---------------------------------
+
+* Covariance and Jacobian chart declarations in ``Estimation`` (source and
+  target coordinates, error chart). The tests for ``J P J^T`` against finite
+  perturbations and for spatial power invariance of twist/wrench changes are
+  still to be written.
+* The MSVC leg of the acceptance criteria ("existing dynamics and estimation
+  regressions on GCC and MSVC").
