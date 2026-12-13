@@ -99,4 +99,5 @@ jobs:
           cmake -S tests/InstallConsumer -B "${{ runner.temp }}/consumer" -DCMAKE_BUILD_TYPE=Release                 -DCMAKE_PREFIX_PATH="${{ runner.temp }}/aetherion-moved"
           cmake --build "${{ runner.temp }}/consumer"
           "${{ runner.temp }}/consumer/aetherion_consumer"
+          "${{ runner.temp }}/consumer/aetherion_dynamics_consumer"
           python tests/InstallConsumer/check_fmu.py "${{ runner.temp }}/consumer/models/fmi2/ConsumerAtmosphere.fmu"

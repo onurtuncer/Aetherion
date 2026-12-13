@@ -47,7 +47,60 @@ if(Aetherion_FOUND)
 endif()
 find_package(Aetherion REQUIRED)
 
+# Link closure of a component (ADR-0001): every Aetherion:: target reachable through INTERFACE_LINK_LIBRARIES.
+function(aetherion_link_closure target out_var)
+  set(_todo ${target})
+  set(_seen "")
+  while(_todo)
+    list(POP_FRONT _todo _current)
+    if(_current IN_LIST _seen)
+      continue()
+    endif()
+    list(APPEND _seen ${_current})
+    get_target_property(_links ${_current} INTERFACE_LINK_LIBRARIES)
+    if(_links)
+      string(
+        REGEX MATCHALL
+              "Aetherion::[A-Za-z0-9_]+"
+              _named
+              "${_links}")
+      list(APPEND _todo ${_named})
+    endif()
+  endwhile()
+  set(${out_var} ${_seen} PARENT_SCOPE)
+endfunction()
+
+# Independence of the compiled components, from the installed package: Dynamics reaches neither the estimator side, the
+# FMI infrastructure nor the aggregate; Estimation and Replay never reach Dynamics or the aggregate.
+aetherion_link_closure(Aetherion::Dynamics _dynamics_closure)
+foreach(
+  _forbidden
+  Estimation
+  Replay
+  FMU
+  Aetherion)
+  if("Aetherion::${_forbidden}" IN_LIST _dynamics_closure)
+    message(FATAL_ERROR "Aetherion::Dynamics must not reach Aetherion::${_forbidden}, closure: ${_dynamics_closure}")
+  endif()
+endforeach()
+aetherion_link_closure(Aetherion::Replay _replay_closure)
+foreach(_forbidden Dynamics FMU Aetherion)
+  if("Aetherion::${_forbidden}" IN_LIST _replay_closure)
+    message(FATAL_ERROR "Aetherion::Replay must not reach Aetherion::${_forbidden}, closure: ${_replay_closure}")
+  endif()
+endforeach()
+message(STATUS "Aetherion::Dynamics closure: ${_dynamics_closure}")
+message(STATUS "Aetherion::Replay closure: ${_replay_closure}")
+
 add_executable(aetherion_consumer main.cpp)
+
+# A consumer of the Dynamics component alone: the same program as aetherion_consumer, linked against Aetherion::Dynamics
+# and not the aggregate, so it builds and runs without the estimator side on its link line.
+add_executable(aetherion_dynamics_consumer main.cpp)
+target_link_libraries(aetherion_dynamics_consumer PRIVATE Aetherion::Dynamics)
+if(MSVC)
+  target_compile_options(aetherion_dynamics_consumer PRIVATE /utf-8 /bigobj)
+endif()
 
 # A consumer of the estimation and replay components alone: no Dynamics (Serialization/DAVEML) library is linked.
 add_executable(aetherion_estimation_consumer estimation_main.cpp)
