@@ -40,6 +40,12 @@ jobs:
       - name: Run link-guard negative controls
         run: python3 tools/architecture/test_link_guards.py -v
 
+      # ADR-0002: a physical constant with one authoritative definition must not be copied as a literal.
+      - name: Check constants have one definition
+        run: |
+          python3 tools/architecture/check_constants.py
+          python3 tools/architecture/test_check_constants.py -v
+
       - uses: actions/upload-artifact@v4
         with:
           name: dependency-inventory

@@ -135,7 +135,9 @@ fixed in this record.
    ``Environment::WGS84::kRotationRate_rad_s``. The one remaining literal is
    deliberate: ``tests/FlightDynamics/test_BuildInitialStateVector.cpp`` and
    ``test_FrameConventions.cpp`` keep an independent copy as the oracle that
-   pins the library constant.
+   pins the library constant. ``tools/architecture/check_constants.py`` (run in the
+   Architecture workflow, with negative controls) now fails if the literal
+   reappears in non-test sources.
 3. **A stale duplicate of the conversion header sits under ``tests/``.**
    ``tests/Coordinate/test_ECEFtoGeodetic.cpp`` is not a test: it is a
    ``#pragma once`` copy of conversion code (``ECIToECEF``, geodetic
