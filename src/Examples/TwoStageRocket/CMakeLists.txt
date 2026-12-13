@@ -2,9 +2,9 @@
 
 set(TWOSTAGE_DATA_DIR "${PROJECT_SOURCE_DIR}/data/TwoStageRocket_S119_source")
 
-add_executable(
-  TwoStageRocket ${CMAKE_CURRENT_SOURCE_DIR}/TwoStageRocket.cpp ${CMAKE_CURRENT_SOURCE_DIR}/RocketStageModel.cpp
-                 ${CMAKE_CURRENT_SOURCE_DIR}/TwoStageRocketSimulator.cpp)
+# RocketStageModel.cpp and the simulator instantiation are part of Aetherion::Dynamics
+# (src/FlightDynamics/TwoStageRocket).
+add_executable(TwoStageRocket ${CMAKE_CURRENT_SOURCE_DIR}/TwoStageRocket.cpp)
 
 target_compile_features(TwoStageRocket PRIVATE cxx_std_23)
 

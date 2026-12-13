@@ -12,7 +12,7 @@
 // All method bodies are defined in the header (required for a class template).
 // ------------------------------------------------------------------------------
 
-#include <Aetherion/Examples/TwoStageRocket/TwoStageRocketSimulator.h>
+#include <Aetherion/FlightDynamics/TwoStageRocket/TwoStageRocketSimulator.h>
 
 namespace Aetherion::Examples::TwoStageRocket {
 

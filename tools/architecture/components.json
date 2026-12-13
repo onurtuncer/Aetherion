@@ -1,5 +1,5 @@
 {
-  "_comment": "Classification of the source tree into the ADR-0001 target components. Rules are matched in order; the first match wins. Math lives in Aetherion/Math and Aetherion/Spatial; the legacy paths under ODE/RKMK/Lie, ODE/RKMK/Core/Scalar.h is a forwarding header owned by Math; Estimation/SE23.h is the Estimation alias header for the moved SE23 type. tests/ rules classify test sources by the component they exercise; their edges are inventoried (kind 'test') but not enforced. Vehicle-model headers that sit under Simulation/ or Examples/ but depend only on Math, Environment and Dynamics (the Snapshot1/2 and MakeSnapshot1/2 observation code, BodySpecificForce, the F-16 policy types and the two-stage-rocket simulator with its stage model and aero policy) are classified Dynamics by file, listed first so they win; the plant FMUs build on them, and the checker now stops them from growing an Application dependency. The Aggregate (Aetherion/Aetherion.h) may include Application because it is the legacy client umbrella over the entry-point headers; nothing may include the aggregate.",
+  "_comment": "Classification of the source tree into the ADR-0001 target components. Rules are matched in order; the first match wins. Math lives in Aetherion/Math and Aetherion/Spatial; the legacy paths under ODE/RKMK/Lie, ODE/RKMK/Core/Scalar.h is a forwarding header owned by Math; Estimation/SE23.h is the Estimation alias header for the moved SE23 type. tests/ rules classify test sources by the component they exercise; their edges are inventoried (kind 'test') but not enforced. The vehicle models the plant FMUs build on (Snapshot1/2 and MakeSnapshot1/2 observation code, BodySpecificForce, the F-16 policy types, the two-stage-rocket simulator, stage model and aero policy) live under Aetherion/FlightDynamics and src/FlightDynamics; the headers at their former Simulation/ and Examples/ paths are forwarding headers owned by Application. The Aggregate (Aetherion/Aetherion.h) may include Application because it is the legacy client umbrella over the entry-point headers; nothing may include the aggregate.",
   "scan_roots": [
     "Aetherion",
     "src",
@@ -11,42 +11,6 @@
     "src"
   ],
   "rules": [
-    {
-      "prefix": "Aetherion/Simulation/Snapshot1.h",
-      "component": "Dynamics"
-    },
-    {
-      "prefix": "Aetherion/Simulation/MakeSnapshot1.h",
-      "component": "Dynamics"
-    },
-    {
-      "prefix": "Aetherion/Simulation/Snapshot2.h",
-      "component": "Dynamics"
-    },
-    {
-      "prefix": "Aetherion/Simulation/MakeSnapshot2.h",
-      "component": "Dynamics"
-    },
-    {
-      "prefix": "Aetherion/Simulation/BodySpecificForce.h",
-      "component": "Dynamics"
-    },
-    {
-      "prefix": "Aetherion/Examples/F16SteadyFlight/F16Types.h",
-      "component": "Dynamics"
-    },
-    {
-      "prefix": "Aetherion/Examples/TwoStageRocket/RocketStageModel.h",
-      "component": "Dynamics"
-    },
-    {
-      "prefix": "Aetherion/Examples/TwoStageRocket/RocketAeroPolicy.h",
-      "component": "Dynamics"
-    },
-    {
-      "prefix": "Aetherion/Examples/TwoStageRocket/TwoStageRocketSimulator.h",
-      "component": "Dynamics"
-    },
     {
       "prefix": "Aetherion/Math/",
       "component": "Math"

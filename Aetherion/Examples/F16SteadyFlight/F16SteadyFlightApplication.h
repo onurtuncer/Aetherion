@@ -33,9 +33,9 @@
 
 #include <Aetherion/Simulation/Application.h>
 #include <Aetherion/Simulation/Log.h>
-#include <Aetherion/Simulation/Snapshot2.h>
+#include <Aetherion/FlightDynamics/Observation/Snapshot2.h>
 #include <Aetherion/Simulation/SnapshotTraits.h>
-#include <Aetherion/Simulation/MakeSnapshot1.h>
+#include <Aetherion/FlightDynamics/Observation/MakeSnapshot1.h>
 #include <Aetherion/RigidBody/BuildInitialState.h>
 #include <Aetherion/Examples/F16SteadyFlight/F16SteadyFlightSimulator.h>
 

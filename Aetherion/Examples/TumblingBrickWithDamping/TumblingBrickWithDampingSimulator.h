@@ -19,8 +19,8 @@
 
 #include <Aetherion/Examples/TumblingBrickWithDamping/TumblingBrickWithDampingTypes.h>
 #include <Aetherion/Simulation/ISimulator.h>
-#include <Aetherion/Simulation/MakeSnapshot1.h>
-#include <Aetherion/Simulation/Snapshot1.h>
+#include <Aetherion/FlightDynamics/Observation/MakeSnapshot1.h>
+#include <Aetherion/FlightDynamics/Observation/Snapshot1.h>
 #include <Aetherion/RigidBody/InertialParameters.h>
 #include <Aetherion/RigidBody/AerodynamicParameters.h>
 #include <Aetherion/ODE/RKMK/Core/NewtonOptions.h>

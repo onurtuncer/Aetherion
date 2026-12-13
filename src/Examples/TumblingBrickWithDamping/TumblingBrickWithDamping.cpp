@@ -23,8 +23,8 @@
 #include <Aetherion/Examples/TumblingBrickWithDamping/TumblingBrickWithDampingApplication.h>
 
 #include <Aetherion/Simulation/Log.h>
-#include <Aetherion/Simulation/Snapshot1.h>
-#include <Aetherion/Simulation/MakeSnapshot1.h>
+#include <Aetherion/FlightDynamics/Observation/Snapshot1.h>
+#include <Aetherion/FlightDynamics/Observation/MakeSnapshot1.h>
 #include <Aetherion/Serialization/LoadConfig.h>
 #include <Aetherion/RigidBody/BuildInitialState.h>
 #include <Aetherion/RigidBody/StateLayout.h>

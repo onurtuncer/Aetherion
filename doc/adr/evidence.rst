@@ -339,21 +339,29 @@ Progress since the audited commit
   and the FMU built by ``generateFMU()``. The Dynamics-on test suite, the
   examples and the generator in a Dynamics-on tree were not run.
 * Include-edge cleanup: the seven baselined include edges are gone and
-  ``tools/architecture/baseline_violations.json`` is empty (330 files, 1153 edges,
-  0 forbidden). This is a reclassification, not a relocation: the aggregate may
-  depend on Application, and nine vehicle-model headers that depend only on Math,
-  Environment and Dynamics are classified Dynamics by file (see
-  ``inventory.rst``). The rocket FMU still compiles
-  ``RocketStageModel.cpp`` (and the simulator source) from ``src/Examples``, which
-  the include checker classifies as Application; that source-level edge is not
-  covered by the include checker or by the link guards. Moving the vehicle models
-  and those sources into the Dynamics library is the follow-up that would make the
-  layout match the classification. No C++ source changed, so no
-  build was re-run for this step.
+  ``tools/architecture/baseline_violations.json`` is empty (339 files, 1162 edges,
+  0 forbidden). The aggregate may depend on Application (it is the legacy client
+  umbrella over the entry-point headers). The vehicle models the plant FMUs build
+  on moved into Dynamics, with forwarding headers at the old paths, and the
+  rocket stage model and simulator instantiation are now compiled into
+  ``Aetherion::Dynamics`` instead of being listed in the example, the test and
+  the FMU CMake files (see ``inventory.rst``). No file is classified by name any
+  more. A new check rejects a plant FMU CMake file that compiles a source from
+  ``src/Examples`` or ``src/Simulation``; adding such a line made it fail.
+  Local run of the Dynamics-on tree with tests, examples, simulation and FMUs
+  (GCC 13.3, Ninja, Release, vcpkg off, ecos submodule, libtbb installed for the
+  ecos feed-through test): everything builds and 782 of 782 tests pass, including
+  the rocket stage-event tests, the F-16 tests and the two tests that still include
+  the old ``Simulation/Snapshot1.h`` and ``Snapshot2.h`` paths through the
+  forwarding headers; the relocated install contains the three FMUs and builds the
+  full consumer. The estimator-only configuration still configures. I did not
+  re-run the estimator-only build, the codegen tree or the FMU co-simulation
+  scenarios, and there was no pre-change run of the same tree to compare counts
+  against.
 * Still open for ADR-0001: MSVC/Windows evidence for the estimator-only tree; a
   CI run of ``estimator_only.yml`` and of the unchanged workflows on these
   changes; Hemerion's pinned replay and target build against the moved generator;
-  the physical relocation described above; and the independent-consumer check for
+  and the independent-consumer check for
   ``Dynamics`` alone (the full consumer builds every component but does not assert
   that Dynamics reaches no estimator target).
 

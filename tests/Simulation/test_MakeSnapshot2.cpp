@@ -7,8 +7,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
 
-#include <Aetherion/Simulation/MakeSnapshot1.h>
-#include <Aetherion/Simulation/MakeSnapshot2.h>
+#include <Aetherion/FlightDynamics/Observation/MakeSnapshot1.h>
+#include <Aetherion/FlightDynamics/Observation/MakeSnapshot2.h>
 #include <Aetherion/RigidBody/State.h>
 #include <Aetherion/FlightDynamics/Policies/GravityPolicies.h>
 #include <Aetherion/FlightDynamics/Policies/AeroPolicies.h>

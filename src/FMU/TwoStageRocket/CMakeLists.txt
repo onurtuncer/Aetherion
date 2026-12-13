@@ -8,8 +8,8 @@
 # Builds the TwoStageRocket FMI 2.0 Co-Simulation FMU.
 #
 # The DAVE-ML data files are copied into the FMU archive under resources/ by the RESOURCE_FOLDER argument. At runtime
-# the FMU reads them from fmu4cpp::fmu_base::resourceLocation(). RocketStageModel.cpp is not part of the Aetherion
-# library (it is only otherwise compiled into the TwoStageRocket example executable), so it is listed directly here.
+# the FMU reads them from fmu4cpp::fmu_base::resourceLocation(). The stage model comes from Aetherion::Dynamics, so the
+# FMU compiles nothing from src/Examples (ADR-0001).
 # ------------------------------------------------------------------------------
 
 set(TWOSTAGE_DATA_DIR "${PROJECT_SOURCE_DIR}/data/TwoStageRocket_S119_source")
@@ -26,7 +26,6 @@ generatefmu(
   fmi2
   SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/TwoStageRocketFMU.cpp"
-  "${PROJECT_SOURCE_DIR}/src/Examples/TwoStageRocket/RocketStageModel.cpp"
   INCLUDE_DIRS
   "${PROJECT_SOURCE_DIR}" # <Aetherion/...> headers
   "${PROJECT_SOURCE_DIR}/vendor/eigen" # <Eigen/...>

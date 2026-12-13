@@ -16,10 +16,10 @@
 
 #include <Aetherion/Simulation/Application.h>
 #include <Aetherion/Simulation/Log.h>
-#include <Aetherion/Simulation/Snapshot2.h>
+#include <Aetherion/FlightDynamics/Observation/Snapshot2.h>
 #include <Aetherion/Simulation/SnapshotTraits.h>
 
-#include <Aetherion/Examples/TwoStageRocket/TwoStageRocketSimulator.h>
+#include <Aetherion/FlightDynamics/TwoStageRocket/TwoStageRocketSimulator.h>
 
 #include <fstream>
 #include <memory>

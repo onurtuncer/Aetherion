@@ -21,8 +21,8 @@
 // ------------------------------------------------------------------------------
 
 #include <Aetherion/Examples/TwoStageRocket/TwoStageRocketApplication.h>
-#include <Aetherion/Examples/TwoStageRocket/TwoStageRocketSimulator.h>
-#include <Aetherion/Examples/TwoStageRocket/RocketStageModel.h>
+#include <Aetherion/FlightDynamics/TwoStageRocket/TwoStageRocketSimulator.h>
+#include <Aetherion/FlightDynamics/TwoStageRocket/RocketStageModel.h>
 
 #include <Aetherion/Simulation/Log.h>
 #include <Aetherion/Simulation/SnapshotTraits.h>

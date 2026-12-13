@@ -68,7 +68,7 @@
 //  out.specificForce_* is the non-gravitational acceleration an ideal
 //  accelerometer at the CG would sense, (F_aero + F_thrust)/m, in the same body
 //  axes as out.aero_F*_N.  Gravitation is excluded entirely, so it reads zero in
-//  free fall.  See Aetherion/Simulation/BodySpecificForce.h.
+//  free fall.  See Aetherion/FlightDynamics/Observation/BodySpecificForce.h.
 //
 // FMU lifecycle
 // ─────────────────────────────────────────────────────────────────────────────
@@ -104,7 +104,7 @@
 
 // Aetherion — two-stage rocket simulator (includes RocketStageModel,
 // RocketAeroPolicy, Snapshot2/MakeSnapshot2)
-#include <Aetherion/Examples/TwoStageRocket/TwoStageRocketSimulator.h>
+#include <Aetherion/FlightDynamics/TwoStageRocket/TwoStageRocketSimulator.h>
 
 // Initial state construction
 #include <Aetherion/RigidBody/InertialParameters.h>

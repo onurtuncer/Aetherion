@@ -109,7 +109,7 @@
 //  out.specificForce_* is the non-gravitational acceleration an ideal
 //  accelerometer at the CG would sense, (F_aero + F_thrust)/m, in the same body
 //  axes as out.aero_F*_N.  Gravitation is excluded entirely, so it reads zero in
-//  free fall.  See Aetherion/Simulation/BodySpecificForce.h.
+//  free fall.  See Aetherion/FlightDynamics/Observation/BodySpecificForce.h.
 //
 // FMU lifecycle
 // ─────────────────────────────────────────────────────────────────────────────
@@ -146,12 +146,12 @@
 #include <string>
 
 // Aetherion — F16 type aliases (includes VectorField, SixDoFStepper, policies)
-#include <Aetherion/Examples/F16SteadyFlight/F16Types.h>
+#include <Aetherion/FlightDynamics/Policies/F16/F16Types.h>
 
 // Snapshot + coordinate output
-#include <Aetherion/Simulation/Snapshot1.h>
-#include <Aetherion/Simulation/MakeSnapshot1.h>
-#include <Aetherion/Simulation/BodySpecificForce.h>
+#include <Aetherion/FlightDynamics/Observation/Snapshot1.h>
+#include <Aetherion/FlightDynamics/Observation/MakeSnapshot1.h>
+#include <Aetherion/FlightDynamics/Observation/BodySpecificForce.h>
 
 // Initial state construction
 #include <Aetherion/RigidBody/InertialParameters.h>

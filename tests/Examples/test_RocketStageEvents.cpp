@@ -17,7 +17,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include <Aetherion/Examples/TwoStageRocket/RocketStageModel.h>
+#include <Aetherion/FlightDynamics/TwoStageRocket/RocketStageModel.h>
 #include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
 
 #include <cmath>

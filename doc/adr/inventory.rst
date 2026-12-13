@@ -43,13 +43,17 @@ tools/architecture/baseline_violations.json is empty:
   Simulation/EntryPoint.h. The aggregate is the legacy client umbrella over those
   entry-point headers, so the graph now lets Aggregate depend on Application;
   nothing may include the aggregate.
-* The F-16 and two-stage-rocket plant FMUs include vehicle-model headers that sit
-  under Simulation/ and Examples/: Snapshot1/2, MakeSnapshot1/2,
-  BodySpecificForce, F16Types, and the rocket simulator with its stage model and
-  aero policy. They include only Math, Environment and Dynamics headers, so
-  components.json classifies those nine files as Dynamics, by file, ahead of the
-  directory rules. The files did not move and their include paths are unchanged;
-  the checker now fails if one of them gains an Application dependency.
+* The F-16 and two-stage-rocket plant FMUs included vehicle-model headers that
+  sat under Simulation/ and Examples/. They include only Math, Environment and
+  Dynamics headers, so they moved into the Dynamics component: Snapshot1/2,
+  MakeSnapshot1/2 and BodySpecificForce to ``Aetherion/FlightDynamics/Observation/``,
+  F16Types to ``Aetherion/FlightDynamics/Policies/F16/``, and the rocket simulator,
+  stage model and aero policy to ``Aetherion/FlightDynamics/TwoStageRocket/``, with
+  ``RocketStageModel.cpp`` and the simulator instantiation compiled into
+  ``Aetherion::Dynamics`` (``src/FlightDynamics/TwoStageRocket``). Forwarding
+  headers remain at every old path, so client code keeps compiling; the C++
+  namespaces are unchanged. The checker also fails if a plant FMU's CMake file
+  compiles a source from ``src/Examples`` or ``src/Simulation``.
 
 The check fails on a new forbidden edge, on a baseline entry that disappeared
 (remove it so the debt only shrinks), on an unclassified source file, on an
