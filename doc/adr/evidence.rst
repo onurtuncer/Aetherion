@@ -372,10 +372,23 @@ Progress since the audited commit
   requested (``find_package(Aetherion COMPONENTS Dynamics)`` also leaves
   ``Aetherion::Estimation`` defined), so independence is a property of the link
   closures and of the checker, not of what ``find_package`` loads.
+* Hemerion and behaviour preservation (local, Dec 2026): Hemerion's committed
+  ``modules/gnc/src/hemerion_ekf.c`` and ``.h`` (right-invariant, nav-baro-gnss16,
+  hash ``0x9eb76d407a6991d9``, generated at Aetherion ``eb787c2``) were regenerated
+  with the moved ``generate_ekf_c`` (CppADCodeGen built from its GitHub master,
+  the version string passed as 2.5.0, banner reconstructed from the file header)
+  and are byte-identical. The TwoStageRocket and F16Plant FMUs built after the
+  relocation have the same ``modelDescription.xml`` (GUID and date ignored) as
+  those built before it, and co-simulating each under FMPy (rocket: 150 s at 0.5 s;
+  F-16 plant: 20 s) gives identical outputs on every channel (maximum absolute
+  difference 0.0). Hemerion's own CI builds Aetherion at its pin, ``49e75b8``
+  (v0.18.2), so it is unaffected until that pin moves; its integration gate
+  (plant FMU, Hemerion sensor FMUs, EKFReplay) was not run against current
+  Aetherion.
 * Still open for ADR-0001: MSVC/Windows evidence for the estimator-only tree; a
   CI run of ``estimator_only.yml`` and of the unchanged workflows on these
-  changes; and Hemerion's pinned replay and target build against the moved
-  generator.
+  changes; and, before the Hemerion pin is bumped, its integration gate against
+  the new Aetherion.
 
 Updating this record
 --------------------
