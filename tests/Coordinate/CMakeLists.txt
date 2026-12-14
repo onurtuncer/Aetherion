@@ -14,7 +14,8 @@ add_executable(
   test_Math.cpp
   test_inertial_to_local.cpp
   test_ECItoNED.cpp
-  test_RandomRoundTripConversion.cpp)
+  test_RandomRoundTripConversion.cpp
+  test_FrameConventions.cpp)
 
 target_link_libraries(
   test_coordinate
