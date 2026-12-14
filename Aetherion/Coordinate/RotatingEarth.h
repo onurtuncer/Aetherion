@@ -49,7 +49,7 @@ namespace Aetherion::Coordinate {
     template <class Scalar, class Vector>
     inline Vec3<Scalar> EarthSurfaceVelocity(const Vector& r)
     {
-        const Scalar w = Scalar(Environment::WGS84::kRotationRate_rad_s);
+        const auto w = Scalar(Environment::WGS84::kRotationRate_rad_s);
         return { -w * r[1], w * r[0], Scalar(0) };
     }
 
