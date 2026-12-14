@@ -8,6 +8,7 @@ add_executable(
   test_estimation
   test_Configuration.cpp
   test_ChartTransform.cpp
+  test_JacobianCharts.cpp
   test_CovarianceForm.cpp
   test_EKF.cpp
   test_GoldenVectors.cpp

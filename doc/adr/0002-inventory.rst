@@ -68,6 +68,13 @@ matrices row-major, quaternions ``[w, x, y, z]`` rotating body into ECI.
        a covariance moves as ``J P J^T`` with ``J = diag(Ad_X, I)``
      - ``test_ChartTransform`` (finite-difference Jacobian, sigma-point
        covariance, negative controls)
+   * - ``Estimation/Charts.h`` (measurement Jacobians, innovations, ``P``, ``R``)
+     - Declared frames of every block's error and every measurement's
+       innovation per convention (right: LCI, left: body); exact maps
+       ``errorMap`` / ``innovationMap`` between conventions. Not hashed
+     - ``test_JacobianCharts`` (models' own ``H``, ``z``, ``R`` in one convention
+       equal the declared conversion of the other; chart-independent NIS;
+       wrong maps detected; hash unchanged)
    * - ``MakeLaunchStateECI(...)``
      - Position in ECI, body-forward direction and body-to-ECI quaternion;
        body axes x forward, y right, z down; roll 0 gives z down
@@ -179,9 +186,8 @@ fixed in this record.
 Not yet covered by this inventory
 ---------------------------------
 
-* Covariance and Jacobian chart *declarations* in ``Estimation``: the two
-  error charts and their relation are tested (``test_ChartTransform``), but the
-  source and target coordinates of the measurement Jacobians and of the
-  generated code have no machine-checkable declaration that this survey found.
+* The source and target coordinates of the *generated* estimator code carry no
+  chart comment: emitting one would change the generated text that Hemerion
+  verifies byte for byte, so it is a separate decision.
 * The MSVC leg of the acceptance criteria ("existing dynamics and estimation
   regressions on GCC and MSVC").

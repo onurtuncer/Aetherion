@@ -90,6 +90,7 @@ the poles and rotating-Earth velocity against independent references.
 The canonical velocity-transport functions are ``Coordinate/RotatingEarth.h``.
 The Earth-rate literals in examples now use the WGS-84 constant.
 Chart-change covariance (``test_ChartTransform``) and spatial power under point shifts
-(``test_PointShift``) are checked against finite perturbations. Declarations of source
-and target coordinates for the measurement Jacobians and the MSVC regressions are pending. This is a decision, not a claim of
+(``test_PointShift``) are checked against finite perturbations. Source and target coordinates of
+the measurement Jacobians are declared in ``Estimation/Charts.h`` and checked against the
+models (``test_JacobianCharts``). The MSVC regressions are pending. This is a decision, not a claim of
 project-wide compliance.
