@@ -48,6 +48,13 @@ matrices row-major, quaternions ``[w, x, y, z]`` rotating body into ECI.
    * - ``NEDToInertialRotationMatrix(lat, lon, theta)``
      - ``R_IN``: columns are N, E, D expressed in ECI; ``v_eci = R_IN v_ned``
      - ``test_FrameConventions`` (columns, det +1, composition ``R3 R_EN``)
+   * - ``InertialVelocityFromECEFRelative``, ``ECEFRelativeVelocityFromInertial``,
+       ``EarthSurfaceVelocity``, ``EarthRotationVector``
+     - ``Coordinate/RotatingEarth.h``. Velocity across the rotating Earth:
+       ``v_I = R_IE v_E + omega_E x r_I`` and ``v_E = R_EI v_I - omega_E x r_E``;
+       scalar generic
+     - ``test_RotatingEarth`` (finite-difference reference, inverse, 465 m/s at
+       the equator), ``test_FrameConventions``
    * - ``MakeLaunchStateECI(...)``
      - Position in ECI, body-forward direction and body-to-ECI quaternion;
        body axes x forward, y right, z down; roll 0 gives z down
@@ -112,29 +119,25 @@ Findings
 These are observations, not changes. None alters behaviour and none has been
 fixed in this record.
 
-1. **No canonical velocity transport function.** ``ECEFToECI`` rotates
-   components only, as ADR-0002 requires of a free-vector operation. The
-   rotating-frame term ``omega_E x r`` is written out by hand wherever a
-   velocity changes relative motion: ``BuildInitialState.h``,
-   ``MakeSnapshot1.h``, ``MakeSnapshot2.h`` (ECEF-relative velocity),
-   ``AirRelative.h`` (velocity and rates), ``AeroPolicies.h`` (four sites) and
-   ``Examples/F16AltitudeChange`` (air-relative velocity) --- ten
-   ``omega_E`` constructions in six files. Each site builds
-   ``omega_E = (0, 0, kRotationRate_rad_s)`` itself. A single function with the
-   frame, origin and epoch stated in its signature is the natural replacement.
-   ``test_FrameConventions`` contains the reference formula and checks it
-   against a finite-difference derivative of position, including a stationary
-   Earth-fixed point, so a replacement has an executable specification.
-2. **The Earth rate is also hard-coded as a literal** (``7.2921150e-5``) in
-   seven example simulator headers
-   (``DraglessSphere``, ``DroppedSphere2DWindShear``, ``DroppedSphereSteadyWind``,
-   ``F16SteadyFlight``, ``SphereWithAtmosphericDrag``,
-   ``TumblingBrickNoDamping``, ``TumblingBrickWithDamping``) and eight example
-   programs under ``src/Examples/`` (the F-16 manoeuvres, ``CircleNorthPole``
-   and ``CircleEquatorDateLine``), and in
-   ``tests/FlightDynamics/test_BuildInitialStateVector.cpp``. The value agrees
-   with the WGS-84 constant today; the duplicates are the kind of copy the ADR
-   asks review to reject.
+1. **Velocity transport (resolved).** ``ECEFToECI`` rotates
+   components only, as ADR-0002 requires of a free-vector operation, and the
+   rotating-frame term ``omega_E x r`` used to be written by hand at ten
+   ``omega_E`` constructions in six files. ``Coordinate/RotatingEarth.h`` is now
+   the single implementation, used by ``BuildInitialState.h``,
+   ``MakeSnapshot1.h``, ``MakeSnapshot2.h``, ``AirRelative.h``,
+   ``AeroPolicies.h`` and ``Examples/F16AltitudeChange``. The existing
+   dynamics and replay regressions are unchanged by the substitution; the new
+   functions are checked against a finite-difference derivative of position.
+   One remaining use of ``omega_E`` is the body-rate term in
+   ``BuildInitialState.h`` (a rotation rate, not a velocity transport).
+2. **Earth-rate literals (resolved).** ``7.2921150e-5`` was repeated in seven
+   example simulator headers and eight example programs; all now use
+   ``Environment::WGS84::kRotationRate_rad_s``. The one remaining literal is
+   deliberate: ``tests/FlightDynamics/test_BuildInitialStateVector.cpp`` and
+   ``test_FrameConventions.cpp`` keep an independent copy as the oracle that
+   pins the library constant. ``tools/architecture/check_constants.py`` (run in the
+   Architecture workflow, with negative controls) now fails if the literal
+   reappears in non-test sources.
 3. **A stale duplicate of the conversion header sits under ``tests/``.**
    ``tests/Coordinate/test_ECEFtoGeodetic.cpp`` is not a test: it is a
    ``#pragma once`` copy of conversion code (``ECIToECEF``, geodetic

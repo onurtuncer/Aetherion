@@ -33,6 +33,7 @@
 
 #pragma once
 
+#include <Aetherion/Coordinate/RotatingEarth.h>
 #include <Aetherion/Environment/DrydenTurbulence.h> // GustState
 #include <Aetherion/Environment/WGS84.h>
 #include <Aetherion/Environment/detail/MathWrappers.h>
@@ -61,8 +62,8 @@ namespace Aetherion::FlightDynamics {
         using Environment::detail::Cosine;
 
         constexpr double kOmegaE = Environment::WGS84::kRotationRate_rad_s;
-        const Eigen::Matrix<S, 3, 1> omega_E(S(0), S(0), S(kOmegaE));
-        const Eigen::Matrix<S, 3, 1> v_surface = g.R.transpose() * omega_E.cross(g.p);
+        const auto ws = Coordinate::EarthSurfaceVelocity<S>(g.p);
+        const Eigen::Matrix<S, 3, 1> v_surface = g.R.transpose() * Eigen::Matrix<S, 3, 1>(ws[0], ws[1], ws[2]);
         Eigen::Matrix<S, 3, 1> v_rel = nu_B.template tail<3>() - v_surface;
 
         if (windECEF.squaredNorm() > 0.0) {
@@ -95,7 +96,8 @@ namespace Aetherion::FlightDynamics {
         const Environment::GustState& gust)
     {
         constexpr double kOmegaE = Environment::WGS84::kRotationRate_rad_s;
-        const Eigen::Matrix<S, 3, 1> omega_E(S(0), S(0), S(kOmegaE));
+        const auto we = Coordinate::EarthRotationVector<S>();
+        const Eigen::Matrix<S, 3, 1> omega_E(we[0], we[1], we[2]);
         Eigen::Matrix<S, 3, 1> omega_B = nu_B.template head<3>() - g.R.transpose() * omega_E;
         const S gust_p = ODE::RKMK::Core::TapeParameter<S>(gust.p_rad_s);
         const S gust_q = ODE::RKMK::Core::TapeParameter<S>(gust.q_rad_s);

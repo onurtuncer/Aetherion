@@ -34,6 +34,7 @@
 #include <Aetherion/RigidBody/InertialParameters.h>
 #include <Aetherion/ODE/RKMK/Core/NewtonOptions.h>
 #include <Aetherion/Coordinate/InertialToLocal.h>
+#include <Aetherion/Coordinate/RotatingEarth.h>
 #include <Aetherion/Environment/Atmosphere.h>
 #include <Aetherion/Environment/WGS84.h>
 
@@ -220,9 +221,8 @@ namespace Aetherion::Examples::F16AltitudeChange {
         const auto atm = Env::US1976Atmosphere(alt_m);
 
         // ── Atmosphere-relative body velocity (same calc as F16AeroPolicy) ────────
-        constexpr double kOmE = Environment::WGS84::kRotationRate_rad_s;
-        const Vec3d omega_E(0.0, 0.0, kOmE);
-        const Vec3d v_surface = s.g.R.transpose() * omega_E.cross(s.g.p);
+        const auto ws = Coordinate::EarthSurfaceVelocity<double>(s.g.p);
+        const Vec3d v_surface = s.g.R.transpose() * Vec3d(ws[0], ws[1], ws[2]);
         const Vec3d v_rel = s.nu_B.tail<3>() - v_surface;
 
         const double u = v_rel(0);

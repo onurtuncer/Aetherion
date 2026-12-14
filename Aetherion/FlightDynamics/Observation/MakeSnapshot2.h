@@ -22,6 +22,7 @@
 
 #include "Snapshot2.h"
 #include <Aetherion/RigidBody/State.h>
+#include <Aetherion/Coordinate/RotatingEarth.h>
 #include <Aetherion/Coordinate/InertialToLocal.h>
 #include <Aetherion/Environment/Atmosphere.h>
 #include <Aetherion/Environment/WGS84.h>
@@ -103,14 +104,9 @@ namespace Aetherion::Simulation {
         const Vec3d v_B = s.nu_B.tail<3>();
         const Vec3d v_eci_v = s.g.R * v_B;
         const CArr3 v_eci_arr{ v_eci_v.x(), v_eci_v.y(), v_eci_v.z() };
-        const CArr3 v_ecef_rot = Coord::ECIToECEF(v_eci_arr, theta_gst);
-
-        const Vec3d r_ecef_v(r_ecef_arr[0], r_ecef_arr[1], r_ecef_arr[2]);
-        constexpr double kOmegaE = Env::WGS84::kRotationRate_rad_s;
-        const Vec3d omega_E(0.0, 0.0, kOmegaE);
-        const Vec3d v_ecef_v = Vec3d(v_ecef_rot[0], v_ecef_rot[1], v_ecef_rot[2]) - omega_E.cross(r_ecef_v);
-
-        const CArr3 v_ecef_arr2{ v_ecef_v.x(), v_ecef_v.y(), v_ecef_v.z() };
+        // v_ECEF = R_EI * v_ECI - omega_E x r_ECEF  (Coordinate/RotatingEarth.h)
+        const CArr3 v_ecef_arr2 =
+            Coord::ECEFRelativeVelocityFromInertial(v_eci_arr, r_ecef_arr, theta_gst);
         const CArr3 v_ned_arr = Coord::ECEFToNED(v_ecef_arr2, lat_rad, lon_rad);
         snap.feVelocity_m_s = Vec3d(v_ned_arr[0], v_ned_arr[1], v_ned_arr[2]);
         snap.altitudeRateWrtMsl_m_s = -v_ned_arr[2];

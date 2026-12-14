@@ -87,6 +87,7 @@ inventory of frame and unit contracts is :doc:`0002-inventory`, with its
 findings; ``tests/Coordinate/test_FrameConventions.cpp`` pins composition,
 inverse, right handedness, quaternion sign equivalence, longitude wrapping,
 the poles and rotating-Earth velocity against independent references.
-Covariance and spatial-power checks, a canonical velocity-transport function
-and the MSVC regressions are pending. This is a decision, not a claim of
+The canonical velocity-transport functions are ``Coordinate/RotatingEarth.h``.
+The Earth-rate literals in examples now use the WGS-84 constant.
+Covariance and spatial-power checks and the MSVC regressions are pending. This is a decision, not a claim of
 project-wide compliance.

@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include <Aetherion/Environment/WGS84.h>
 #include <Aetherion/Examples/SphereWithAtmosphericDrag/SphereWithAtmosphereicDragTypes.h>
 #include <Aetherion/Simulation/ISimulator.h>
 #include <Aetherion/FlightDynamics/Observation/MakeSnapshot1.h>
@@ -38,7 +39,7 @@ namespace Aetherion::Examples::SphereWithAtmosphericDrag {
         : public Simulation::ISimulator<SphereWithAtmosphericDragVF, Simulation::Snapshot1>
     {
     public:
-        static constexpr double kOmegaEarth_rad_s = 7.2921150e-5;
+        static constexpr double kOmegaEarth_rad_s = Aetherion::Environment::WGS84::kRotationRate_rad_s;
 
         explicit SphereWithAtmosphericDragSimulator(
             const RigidBody::InertialParameters& ip,

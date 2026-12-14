@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include <Aetherion/Environment/WGS84.h>
 #include <Aetherion/Examples/TumblingBrickWithDamping/TumblingBrickWithDampingTypes.h>
 #include <Aetherion/Simulation/ISimulator.h>
 #include <Aetherion/FlightDynamics/Observation/MakeSnapshot1.h>
@@ -31,7 +32,7 @@ namespace Aetherion::Examples::TumblingBrickWithDamping {
         : public Simulation::ISimulator<TumblingBrickWithDampingVF, Simulation::Snapshot1>
     {
     public:
-        static constexpr double kOmegaEarth_rad_s = 7.2921150e-5;
+        static constexpr double kOmegaEarth_rad_s = Aetherion::Environment::WGS84::kRotationRate_rad_s;
 
         explicit TumblingBrickWithDampingSimulator(
             const RigidBody::InertialParameters& ip,

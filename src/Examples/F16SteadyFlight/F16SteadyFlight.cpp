@@ -9,6 +9,7 @@
 // F16SteadyFlight.cpp  —  NASA TM-2015-218675 Atmospheric Scenario 11
 //
 
+#include <Aetherion/Environment/WGS84.h>
 #include <Aetherion/Examples/F16SteadyFlight/F16SteadyFlightApplication.h>
 
 #include <Aetherion/Simulation/Log.h>
@@ -254,7 +255,7 @@ namespace Aetherion::Examples::F16SteadyFlight {
 
     double F16SteadyFlightApplication::computeInitialERA(double t0) noexcept
     {
-        constexpr double kOmegaE = 7.2921150e-5;
+        constexpr double kOmegaE = Aetherion::Environment::WGS84::kRotationRate_rad_s;
         return kOmegaE * t0;
     }
 
