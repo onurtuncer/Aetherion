@@ -22,7 +22,6 @@
 #include <Aetherion/Estimation/EstimationState.h>
 
 using namespace Aetherion::Estimation;
-using Catch::Approx;
 
 namespace {
     using State = EstimationState<double>;
@@ -68,7 +67,7 @@ namespace {
     }
 
     template <class F>
-    MatX finiteDifferenceJacobian(F&& g, int n, double h)
+    MatX finiteDifferenceJacobian(const F& g, int n, double h)
     {
         MatX J(n, n);
         for (int j = 0; j < n; ++j)
@@ -96,7 +95,7 @@ namespace {
 
     // Second moment of g(+-s L e_i) -> J P J^T as s -> 0 (symmetric sigma points, no linearisation of g).
     template <class F>
-    MatX sampledCovariance(F&& g, const MatX& P, double s)
+    MatX sampledCovariance(const F& g, const MatX& P, double s)
     {
         const MatX L = Eigen::LLT<MatX>(P).matrixL();
         MatX out = MatX::Zero(P.rows(), P.cols());
