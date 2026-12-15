@@ -12,6 +12,7 @@
 // Closed-loop with LQR SAS + autopilot (F16_control.dml).
 //
 
+#include <Aetherion/Environment/WGS84.h>
 #include <Aetherion/Examples/F16AltitudeChange/F16AltitudeChangeApplication.h>
 
 #include <Aetherion/Simulation/Log.h>
@@ -272,7 +273,7 @@ namespace Aetherion::Examples::F16AltitudeChange {
 
     double F16AltitudeChangeApplication::computeInitialERA(double t0) noexcept
     {
-        constexpr double kOmegaE = 7.2921150e-5;
+        constexpr double kOmegaE = Aetherion::Environment::WGS84::kRotationRate_rad_s;
         return kOmegaE * t0;
     }
 

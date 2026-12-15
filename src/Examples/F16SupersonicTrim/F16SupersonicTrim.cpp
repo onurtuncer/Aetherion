@@ -14,6 +14,7 @@
 // Reuses F16SteadyFlightSimulator unchanged — same physics, different IC.
 //
 
+#include <Aetherion/Environment/WGS84.h>
 #include <Aetherion/Examples/F16SupersonicTrim/F16SupersonicTrimApplication.h>
 
 #include <Aetherion/Examples/F16SteadyFlight/F16SteadyFlightSimulator.h>
@@ -266,7 +267,7 @@ namespace Aetherion::Examples::F16SupersonicTrim {
 
     double F16SupersonicTrimApplication::computeInitialERA(double t0) noexcept
     {
-        constexpr double kOmegaE = 7.2921150e-5;
+        constexpr double kOmegaE = Aetherion::Environment::WGS84::kRotationRate_rad_s;
         return kOmegaE * t0;
     }
 

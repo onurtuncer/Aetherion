@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include <Aetherion/Environment/WGS84.h>
 #include <Aetherion/FlightDynamics/Policies/F16/F16Types.h>
 #include <Aetherion/Simulation/ISimulator.h>
 #include <Aetherion/FlightDynamics/Observation/Snapshot1.h>
@@ -33,7 +34,7 @@ namespace Aetherion::Examples::F16SteadyFlight {
         : public Simulation::ISimulator<F16VF, Simulation::Snapshot1>
     {
     public:
-        static constexpr double kOmegaEarth_rad_s = 7.2921150e-5;
+        static constexpr double kOmegaEarth_rad_s = Aetherion::Environment::WGS84::kRotationRate_rad_s;
 
         /// @param ip          Inertial parameters (mass, MOI) read from F16_inertia.dml.
         /// @param trim        Trim solution (alpha, elevator, throttle).

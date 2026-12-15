@@ -25,6 +25,7 @@
 
 #include "Snapshot1.h"
 #include <Aetherion/RigidBody/State.h>
+#include <Aetherion/Coordinate/RotatingEarth.h>
 #include <Aetherion/Coordinate/InertialToLocal.h> // ECIToECEF, ECEFToGeodeticWGS84,
                                                   // ECEFToNED, NEDToInertialRotationMatrix
 #include <Aetherion/Environment/Atmosphere.h>
@@ -125,17 +126,10 @@ namespace Aetherion::Simulation {
 
         // Convert ECI velocity to Earth-relative ECEF velocity:
         //   v_ECEF = R_EI * v_ECI - omega_E x r_ECEF
-        // The rotation-only step ECIToECEF is correct for positions but omits
-        // the omega x r Coriolis term for velocities.
+        // (Coordinate/RotatingEarth.h; rotating components alone omits the second term.)
         const CArr3 v_eci_arr = { v_eci_vec.x(), v_eci_vec.y(), v_eci_vec.z() };
-        const CArr3 v_ecef_rot_arr = Coord::ECIToECEF(v_eci_arr, theta_gst);
-
-        const Vec3d r_ecef_vec(r_ecef_arr[0], r_ecef_arr[1], r_ecef_arr[2]);
-        constexpr double kOmegaE = Aetherion::Environment::WGS84::kRotationRate_rad_s;
-        const Vec3d omega_E(0.0, 0.0, kOmegaE);
-        const Vec3d v_ecef_vec = Vec3d(v_ecef_rot_arr[0], v_ecef_rot_arr[1], v_ecef_rot_arr[2]) - omega_E.cross(r_ecef_vec);
-
-        const CArr3 v_ecef_arr = { v_ecef_vec.x(), v_ecef_vec.y(), v_ecef_vec.z() };
+        const CArr3 v_ecef_arr =
+            Coord::ECEFRelativeVelocityFromInertial(v_eci_arr, r_ecef_arr, theta_gst);
         const CArr3 v_ned_arr = Coord::ECEFToNED(v_ecef_arr, lat_rad, lon_rad);
 
         snap.feVelocity_m_s = Vec3d(v_ned_arr[0], v_ned_arr[1], v_ned_arr[2]);
