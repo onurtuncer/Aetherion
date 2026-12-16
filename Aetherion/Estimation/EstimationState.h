@@ -45,7 +45,7 @@ namespace Aetherion::Estimation {
         using VecX = Eigen::Matrix<S, Eigen::Dynamic, 1>;
         using Tangent = typename ODE::RKMK::Lie::SE23<S>::Tangent;
 
-        ODE::RKMK::Lie::SE23<S> X;                     ///< Navigation core: attitude body -> LCI, velocity, position in LCI
+        ODE::RKMK::Lie::SE23<S> X;     ///< Navigation core: attitude body -> LCI, velocity, position in LCI
         Vec3 gyroBias = Vec3::Zero();  ///< [rad/s], body
         Vec3 accelBias = Vec3::Zero(); ///< [m/s^2], body
         S baroBias = S(0);             ///< [m] of pressure altitude
