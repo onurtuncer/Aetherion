@@ -188,7 +188,7 @@ TEST_CASE("Charts - wrong maps are detected", "[adr0002][charts][negative]")
         REQUIRE((r.H * errorMap<double>(cfg(), x.X, kLI, kRI) - l.H).cwiseAbs().maxCoeff() > 1e-3);
         // Using the transpose of Ad in place of the inverse.
         MatX M_wrong = MatX::Identity(n, n);
-        M_wrong.block<9, 9>(0, 0) = SE23<double>::Adjoint(x.X).transpose();
+        M_wrong.block<9, 9>(0, 0) = Aetherion::ODE::RKMK::Lie::SE23<double>::Adjoint(x.X).transpose();
         REQUIRE((T * r.H * M_wrong - l.H).cwiseAbs().maxCoeff() > 1e-3);
         // Using R in place of R^T on the innovation.
         REQUIRE((x.X.R * r.z - l.z).norm() > 1e-3);

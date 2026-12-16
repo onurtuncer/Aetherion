@@ -67,7 +67,7 @@
 #include <Aetherion/Estimation/Configuration.h>
 #include <Aetherion/Estimation/EstimationState.h>
 #include <Aetherion/Estimation/LciFrame.h>
-#include <Aetherion/Estimation/SE23.h>
+#include <Aetherion/Math/SE23.h>
 #include <Aetherion/Math/Lie/SO3.h>
 #include <Aetherion/Spatial/Skew.h>
 
@@ -180,7 +180,7 @@ namespace Aetherion::Estimation {
 
             if constexpr (C == ErrorConvention::RightInvariant)
             {
-                const typename SE23<S>::Mat9 Ad = SE23<S>::Adjoint(x.X);
+                const typename ODE::RKMK::Lie::SE23<S>::Mat9 Ad = ODE::RKMK::Lie::SE23<S>::Adjoint(x.X);
                 F.template block<3, 3>(iNu, iPhi) = Spatial::skew(g) - Gg * Spatial::skew(x.X.p);
                 F.template block<3, 3>(iNu, iRho) = Gg;
                 F.template block<3, 3>(iRho, iNu) = I;

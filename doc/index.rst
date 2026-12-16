@@ -23,7 +23,7 @@ Flight Dynamics with Spatial Vector Algebra
    Istanbul Technical University, Dept. of Aeronautical Engineering<br>
    Maslak, Istanbul, Türkiye<br>
    <a href="mailto:onur.tuncer@itu.edu.tr">onur.tuncer@itu.edu.tr</a><br>
-   <strong>Version:</strong> 0.20.0 (December 13th, 2026)</p>
+   <strong>Version:</strong> 0.21.0 (December 16th, 2026)</p>
 
 .. toctree::
    :maxdepth: 2

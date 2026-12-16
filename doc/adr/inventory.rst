@@ -81,7 +81,7 @@ to the ADR definition by an independent two-sided test.
    * - ``SO3::LeftJacobian``, ``SO3::LeftJacobianInverse``
        (ODE/RKMK/Lie/SO3.h:72-121)
      - ``J_l(w)``, closed form with CondExp small-angle branch
-     - ``SE3.inl:58``, ``Estimation/SE23.h:76,86``; tests/ODE/test_SO3.cpp:118-154,
+     - ``SE3.inl:58``, ``Math/SE23.h:76,86``; tests/ODE/test_SO3.cpp:118-154,
        tests/Estimation/test_ProcessModel.cpp:107
    * - ``SE3::dexp_inv(x)`` (Lie/SE3.h:102, SE3.inl:64)
      - Inverse of the exponential differential at ``x``
