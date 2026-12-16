@@ -101,3 +101,7 @@ jobs:
           "${{ runner.temp }}/consumer/aetherion_consumer"
           "${{ runner.temp }}/consumer/aetherion_dynamics_consumer"
           python tests/InstallConsumer/check_fmu.py "${{ runner.temp }}/consumer/models/fmi2/ConsumerAtmosphere.fmu"
+
+      # find_package(Aetherion COMPONENTS X) defines X and what X needs, and no other component (ADR-0001).
+      - name: Check component isolation of the moved installation
+        run: python tests/InstallConsumer/check_component_isolation.py "${{ runner.temp }}/aetherion-moved"

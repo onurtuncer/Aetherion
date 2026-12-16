@@ -185,27 +185,60 @@ if(AETHERION_INSTALL)
   set_target_properties(descriptionGenerator PROPERTIES EXCLUDE_FROM_ALL OFF)
 
   # ── Library targets ──────────────────────────────────────────────────────────
-  set(_aetherion_install_components
-      Aetherion
-      AetherionMath
-      AetherionEnvironment
-      AetherionEstimation
-      AetherionReplay)
+  # One export file per component (ADR-0001), so that find_package(Aetherion COMPONENTS X) defines X and what X needs and
+  # nothing else. AetherionConfig.cmake includes AetherionMathTargets.cmake, AetherionEnvironmentTargets.cmake, ... for
+  # the requested components and their dependencies; the aggregate Aetherion::Aetherion (every component) is loaded only
+  # when no component is named. All files share the namespace Aetherion::, so a component's file refers to the targets of
+  # the components it depends on by their final names.
+  set(_aetherion_export_dir ${CMAKE_INSTALL_LIBDIR}/cmake/Aetherion)
+  set(_aetherion_component_exports Math Environment Estimation Replay)
   if(TARGET AetherionDynamics)
-    list(APPEND _aetherion_install_components AetherionDynamics)
+    list(APPEND _aetherion_component_exports Dynamics)
   endif()
 
+  foreach(_aetherion_component IN LISTS _aetherion_component_exports)
+    install(
+      TARGETS Aetherion${_aetherion_component}
+      EXPORT Aetherion${_aetherion_component}Targets
+      ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+      LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+      RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(
+      EXPORT Aetherion${_aetherion_component}Targets
+      FILE Aetherion${_aetherion_component}Targets.cmake
+      NAMESPACE Aetherion::
+      DESTINATION ${_aetherion_export_dir})
+  endforeach()
+
+  # The FMI infrastructure: the FMU component, the fmu4cpp wrappers and the description generator generateFMU() runs.
   install(
-    TARGETS ${_aetherion_install_components}
-            AetherionFMU
+    TARGETS AetherionFMU
             aetherion_fmu4cpp_base
             aetherion_fmu4cpp_fmi2
             aetherion_fmu4cpp_fmi3
             descriptionGenerator
-    EXPORT AetherionTargets
+    EXPORT AetherionFMUTargets
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+  install(
+    EXPORT AetherionFMUTargets
+    FILE AetherionFMUTargets.cmake
+    NAMESPACE Aetherion::
+    DESTINATION ${_aetherion_export_dir})
+
+  # The aggregate: loaded only when every component is wanted (no COMPONENTS given).
+  install(
+    TARGETS Aetherion
+    EXPORT AetherionAggregateTargets
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+  install(
+    EXPORT AetherionAggregateTargets
+    FILE AetherionAggregateTargets.cmake
+    NAMESPACE Aetherion::
+    DESTINATION ${_aetherion_export_dir})
 
   # ── Headers ────────────────────────────────────────────────────────────────── Aetherion public headers →
   # include/Aetherion/
@@ -281,11 +314,6 @@ if(AETHERION_INSTALL)
                 "${CMAKE_CURRENT_BINARY_DIR}/AetherionConfigVersion.cmake"
           DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Aetherion)
 
-  install(
-    EXPORT AetherionTargets
-    FILE AetherionTargets.cmake
-    NAMESPACE Aetherion::
-    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Aetherion)
 
   # ── Bundled MATLAB/Simulink assets ────────────────────────────────────────── Ships the co-simulation build script
   # (matlab/build_f16_simulink.m) and any other matlab/ content so users can regenerate F16_Autopilot.slx locally with
