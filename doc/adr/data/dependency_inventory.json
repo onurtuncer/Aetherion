@@ -292,7 +292,6 @@
       "Aetherion/Estimation/LogContract.h",
       "Aetherion/Estimation/MeasurementModels.h",
       "Aetherion/Estimation/ProcessModel.h",
-      "Aetherion/Estimation/SE23.h",
       "tests/Estimation/SyntheticTruth.h",
       "tests/Estimation/golden/GoldenVectors.h",
       "tests/Estimation/golden/generate_golden_vectors.cpp",

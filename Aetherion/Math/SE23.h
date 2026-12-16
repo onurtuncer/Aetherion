@@ -28,7 +28,7 @@
 // plain enough to tape.
 //
 // The group lives in Aetherion::ODE::RKMK::Lie next to SO3 and SE3. It used to be declared in Aetherion::Estimation;
-// that name remains available as an alias from <Aetherion/Estimation/SE23.h>.
+// the Estimation alias and its <Aetherion/Estimation/SE23.h> header were removed in v0.21.0.
 // ------------------------------------------------------------------------------
 
 #pragma once

@@ -296,8 +296,9 @@ Progress since the audited commit
   gives an estimator-only tree: no Dynamics, simulation, FMU, example or
   dynamics-test targets, no ecos download and no fmu4cpp configuration unless an
   install is requested. ``SE23`` now lives in ``Aetherion::ODE::RKMK::Lie`` beside
-  ``SO3`` and ``SE3``; ``Aetherion::Estimation::SE23`` remains an alias of the
-  same type (``<Aetherion/Estimation/SE23.h>``). Evidence recorded on the
+  ``SO3`` and ``SE3``; the ``Aetherion::Estimation::SE23`` alias and
+  ``<Aetherion/Estimation/SE23.h>`` were removed in v0.21.0, so ``SE23`` is only
+  reachable as ``Aetherion::ODE::RKMK::Lie::SE23`` from ``<Aetherion/Math/SE23.h>``. Evidence recorded on the
   implementing PR: the estimator-only tree builds and passes its 189 tests; the
   all-options tree builds and matches the earlier test results; relocated installs
   of both configurations build their consumers; ``Dynamics`` is rejected as a
