@@ -42,7 +42,7 @@ Flight Dynamics with Spatial Vector Algebra
    :maxdepth: 2
    :caption: How-to guides
 
-   examples
+   examples/index
    codegen
 
 .. toctree::

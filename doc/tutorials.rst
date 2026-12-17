@@ -22,7 +22,7 @@ Until they exist, the closest material is:
 
 * the *Tutorial* section of :doc:`codegen`, which builds with CppADCodeGen,
   generates the filter's C code and calls it;
-* the *Building and Running* section of each case in :doc:`examples`.
+* the *Building and Running* section of each case in :doc:`examples/index`.
 
 How the documentation is organised
 ----------------------------------
@@ -42,7 +42,7 @@ documentation by what the reader is trying to do:
      - this page, until the tutorials above are written
    * - How-to guides
      - get a specific task done
-     - :doc:`examples` (run a validation case), :doc:`codegen`
+     - :doc:`examples/index` (run a validation case), :doc:`codegen`
    * - Reference
      - look a fact up
      - :doc:`api`, :doc:`fmus`, notation and frames, models and policies

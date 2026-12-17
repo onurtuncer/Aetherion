@@ -206,7 +206,7 @@ ADR-0006: Verification and validation
   independent-seed statistical acceptance campaign.
 * tests/Estimation/codegen/test_EkfCodeGen.cpp:364 deliberately
   perturbs a generated result to test defect detection.
-* :doc:`../examples`, :doc:`../rkmk`, :doc:`../sensor_fusion`
+* :doc:`../examples/index`, :doc:`../rkmk`, :doc:`../sensor_fusion`
   and :doc:`../codegen` describe prior scientific evidence.
   No new numerical campaigns were run in this audit.
 * Issue #139 remains unresolved:
