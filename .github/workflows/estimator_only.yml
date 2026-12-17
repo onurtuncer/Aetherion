@@ -67,3 +67,6 @@ jobs:
           cmake -S tests/InstallConsumer/EstimationOnly -B "${{ runner.temp }}/consumer" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="${{ runner.temp }}/aetherion-moved"
           cmake --build "${{ runner.temp }}/consumer"
           "${{ runner.temp }}/consumer/aetherion_estimation_consumer"
+
+      - name: Check component isolation of the moved installation
+        run: python3 tests/InstallConsumer/check_component_isolation.py "${{ runner.temp }}/aetherion-moved" --no-dynamics

@@ -45,10 +45,10 @@ set(EIGEN3_VENDOR_DIR "${PROJECT_SOURCE_DIR}/vendor/eigen")
 if(EXISTS "${EIGEN3_VENDOR_DIR}/Eigen/Dense")
   message(STATUS "Using vendored Eigen headers in ${EIGEN3_VENDOR_DIR}")
 
-  # IMPORTED GLOBAL (matching CppAD::cppad above): a plain, non-imported target would have to join AetherionTargets'
-  # export set. It carries the name Eigen3::Eigen itself rather than being an ALIAS of an internal name: the export
-  # records the real name in Aetherion's INTERFACE_LINK_LIBRARIES, and an internal name (eigen3_vendor, before) is
-  # unknown to an installed SDK's consumers, whose AetherionConfig.cmake defines Eigen3::Eigen (pre-DOI audit F07).
+  # IMPORTED GLOBAL (matching CppAD::cppad above): a plain, non-imported target would have to join an Aetherion export
+  # set. It carries the name Eigen3::Eigen itself rather than being an ALIAS of an internal name: the export records the
+  # real name in Aetherion's INTERFACE_LINK_LIBRARIES, and an internal name (eigen3_vendor, before) is unknown to an
+  # installed SDK's consumers, whose AetherionConfig.cmake defines Eigen3::Eigen (pre-DOI audit F07).
   add_library(
     Eigen3::Eigen
     INTERFACE

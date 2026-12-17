@@ -368,11 +368,26 @@ Progress since the audited commit
   full install the closures print as ``Dynamics;Math;Environment`` and
   ``Replay;Estimation;Math;Environment``; adding ``Aetherion::Estimation`` to
   Dynamics' link libraries in a copy of the installed targets file made the
-  configure step fail. ``linux.yml`` runs the new executable. Finding: the
-  installed package defines every installed target whatever components are
-  requested (``find_package(Aetherion COMPONENTS Dynamics)`` also leaves
-  ``Aetherion::Estimation`` defined), so independence is a property of the link
-  closures and of the checker, not of what ``find_package`` loads.
+  configure step fail. ``linux.yml`` runs the new executable. Finding (v0.20): the
+  installed package defined every installed target whatever components were requested
+  (``find_package(Aetherion COMPONENTS Dynamics)`` also left ``Aetherion::Estimation``
+  defined), so independence was a property of the link closures and of the checker,
+  not of what ``find_package`` loaded. Resolved in v0.21.0: the install has one export
+  file per component (``Aetherion<Component>Targets.cmake``, plus
+  ``AetherionFMUTargets.cmake`` and ``AetherionAggregateTargets.cmake``) and
+  ``AetherionConfig.cmake`` loads the requested components and their dependencies,
+  dependencies first, and the aggregate ``Aetherion::Aetherion`` only when no
+  ``COMPONENTS`` are named. ``tests/InstallConsumer/check_component_isolation.py``
+  configures ``tests/InstallConsumer/ComponentIsolation`` once per request against a
+  relocated install and requires that exactly the expected targets exist; ``linux.yml``
+  and ``estimator_only.yml`` run it. Evidence is limited: the export and config logic
+  was exercised on a stub project with the same export-set layout and the config
+  text taken verbatim from this tree (all requests, repeated and optional calls,
+  Dynamics present and absent), and the checker fails 8 of its cases when the config
+  is made to load everything. It was not run against a real Aetherion install and the
+  CI workflows have not run on these changes. A consumer that names ``COMPONENTS``
+  and uses ``generateFMU()`` or ``Aetherion::Aetherion`` must now ask for ``FMU``
+  or name no components.
 * Hemerion and behaviour preservation (local, Dec 2026): Hemerion's committed
   ``modules/gnc/src/hemerion_ekf.c`` and ``.h`` (right-invariant, nav-baro-gnss16,
   hash ``0x9eb76d407a6991d9``, generated at Aetherion ``eb787c2``) were regenerated
