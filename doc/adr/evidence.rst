@@ -309,7 +309,11 @@ Progress since the audited commit
   the tests, installs, relocates the prefix and builds
   ``tests/InstallConsumer/EstimationOnly`` against it. Reproduced locally
   (189/189 tests, consumer runs, a full install fails the consumer's
-  Dynamics-absent check); the workflow itself has not yet run on GitHub.
+  Dynamics-absent check). The Linux job has since run on GitHub and passed on
+  main at the merge of PR #161 (b1c876e, run 49893120284, 2026-12-16), together
+  with the GCC Release, Sanitizers, IWYU, Clang-Tidy and CMake workflows. A
+  second job, ``estimator-only-windows``, repeats the same steps with MSVC
+  (preset ``release``, Ninja); it was added after that run and has not yet run.
 * ADR-0001 step 4 and link-direction enforcement: the estimator generators
   (``generate_ekf_c``, ``generate_estimation_cg``) and the models they tape moved
   from ``tests/Estimation/codegen`` to ``tools/estimator_codegen`` with unchanged
@@ -386,10 +390,11 @@ Progress since the audited commit
   (v0.18.2), so it is unaffected until that pin moves; its integration gate
   (plant FMU, Hemerion sensor FMUs, EKFReplay) was not run against current
   Aetherion.
-* Still open for ADR-0001: MSVC/Windows evidence for the estimator-only tree; a
-  CI run of ``estimator_only.yml`` and of the unchanged workflows on these
-  changes; and, before the Hemerion pin is bumped, its integration gate against
-  the new Aetherion.
+* Still open for ADR-0001: a green run of ``estimator-only-windows`` (MSVC) on
+  GitHub, which closes the MSVC/Windows acceptance item; and, before the
+  Hemerion pin is bumped, Hemerion's integration gate against the new Aetherion.
+  The Linux estimator-only job and the unchanged workflows are green on main
+  (see above).
 
 Updating this record
 --------------------
