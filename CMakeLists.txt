@@ -185,13 +185,18 @@ if(AETHERION_INSTALL)
   set_target_properties(descriptionGenerator PROPERTIES EXCLUDE_FROM_ALL OFF)
 
   # ── Library targets ──────────────────────────────────────────────────────────
-  # One export file per component (ADR-0001), so that find_package(Aetherion COMPONENTS X) defines X and what X needs and
-  # nothing else. AetherionConfig.cmake includes AetherionMathTargets.cmake, AetherionEnvironmentTargets.cmake, ... for
-  # the requested components and their dependencies; the aggregate Aetherion::Aetherion (every component) is loaded only
-  # when no component is named. All files share the namespace Aetherion::, so a component's file refers to the targets of
-  # the components it depends on by their final names.
+  #
+  # One export file per component (ADR-0001), so that find_package(Aetherion COMPONENTS X) defines X and what X needs
+  # and nothing else. AetherionConfig.cmake includes AetherionMathTargets.cmake, AetherionEnvironmentTargets.cmake, ...
+  # for the requested components and their dependencies; the aggregate Aetherion::Aetherion (every component) is loaded
+  # only when no component is named. All files share the namespace Aetherion::, so a component's file refers to the
+  # targets of the components it depends on by their final names.
   set(_aetherion_export_dir ${CMAKE_INSTALL_LIBDIR}/cmake/Aetherion)
-  set(_aetherion_component_exports Math Environment Estimation Replay)
+  set(_aetherion_component_exports
+      Math
+      Environment
+      Estimation
+      Replay)
   if(TARGET AetherionDynamics)
     list(APPEND _aetherion_component_exports Dynamics)
   endif()
@@ -313,7 +318,6 @@ if(AETHERION_INSTALL)
   install(FILES "${CMAKE_CURRENT_BINARY_DIR}/AetherionConfig.cmake"
                 "${CMAKE_CURRENT_BINARY_DIR}/AetherionConfigVersion.cmake"
           DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Aetherion)
-
 
   # ── Bundled MATLAB/Simulink assets ────────────────────────────────────────── Ships the co-simulation build script
   # (matlab/build_f16_simulink.m) and any other matlab/ content so users can regenerate F16_Autopilot.slx locally with
