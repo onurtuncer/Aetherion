@@ -3,7 +3,7 @@
 generate_f16_gnc_diagrams.py
 Copyright(c) 2025-2026, Onur Tuncer, PhD, Istanbul Technical University
 
-Block diagrams of the F-16 GNC model (F16_control.dml) for doc/examples.rst:
+Block diagrams of the F-16 GNC model (F16_control.dml) for doc/examples/:
 
     f16_gnc_overview.png      two-loop architecture (autopilot outer loop,
                               LQR stability-augmentation inner loop)

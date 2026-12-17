@@ -12,17 +12,22 @@ Tutorials
 =========
 
 A tutorial takes a newcomer from nothing to a working result along one path,
-with no choices to make on the way. Aetherion does not have standalone
-tutorials yet; two are planned:
+with no choices to make on the way.
 
-* run a first simulation (the dropped sphere) from a clean checkout to a plot;
-* replay a recorded flight through the invariant EKF.
+.. toctree::
+   :maxdepth: 1
 
-Until they exist, the closest material is:
+   tutorials/first_simulation
+
+A second tutorial, replaying a recorded flight through the invariant EKF, is
+planned. It needs sensor logs from a Hemerion co-simulation run, which this
+repository does not ship, so it is not written yet. Until it exists, the
+closest material is:
 
 * the *Tutorial* section of :doc:`codegen`, which builds with CppADCodeGen,
   generates the filter's C code and calls it;
-* the *Building and Running* section of each case in :doc:`examples/index`.
+* the replay harness and the ``EkfReplay`` executable, described in
+  :doc:`sensor_fusion`.
 
 How the documentation is organised
 ----------------------------------
@@ -39,7 +44,7 @@ documentation by what the reader is trying to do:
      - Where it is here
    * - Tutorials
      - learn by doing
-     - this page, until the tutorials above are written
+     - :doc:`tutorials/first_simulation`
    * - How-to guides
      - get a specific task done
      - :doc:`examples/index` (run a validation case), :doc:`codegen`
