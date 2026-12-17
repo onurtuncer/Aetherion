@@ -44,6 +44,10 @@ Flight Dynamics with Spatial Vector Algebra
 
    examples/index
    codegen
+   howto/use_installed_package
+   howto/build_without_dynamics
+   howto/regenerate_figures
+   howto/run_tests
 
 .. toctree::
    :maxdepth: 2

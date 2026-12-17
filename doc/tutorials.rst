@@ -18,8 +18,10 @@ with no choices to make on the way.
    :maxdepth: 1
 
    tutorials/first_simulation
+   tutorials/drag_and_wind
+   tutorials/f16_trim
 
-A second tutorial, replaying a recorded flight through the invariant EKF, is
+A further tutorial, replaying a recorded flight through the invariant EKF, is
 planned. It needs sensor logs from a Hemerion co-simulation run, which this
 repository does not ship, so it is not written yet. Until it exists, the
 closest material is:
@@ -44,10 +46,13 @@ documentation by what the reader is trying to do:
      - Where it is here
    * - Tutorials
      - learn by doing
-     - :doc:`tutorials/first_simulation`
+     - :doc:`tutorials/first_simulation`, :doc:`tutorials/drag_and_wind`,
+       :doc:`tutorials/f16_trim`
    * - How-to guides
      - get a specific task done
-     - :doc:`examples/index` (run a validation case), :doc:`codegen`
+     - :doc:`examples/index` (run a validation case), :doc:`codegen`,
+       :doc:`howto/use_installed_package`, :doc:`howto/build_without_dynamics`,
+       :doc:`howto/regenerate_figures`, :doc:`howto/run_tests`
    * - Reference
      - look a fact up
      - :doc:`api`, :doc:`fmus`, notation and frames, models and policies
