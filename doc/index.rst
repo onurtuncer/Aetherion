@@ -48,6 +48,8 @@ Flight Dynamics with Spatial Vector Algebra
    howto/build_without_dynamics
    howto/regenerate_figures
    howto/run_tests
+   howto/run_fmu
+   howto/daveml
 
 .. toctree::
    :maxdepth: 2

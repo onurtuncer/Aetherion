@@ -52,7 +52,8 @@ documentation by what the reader is trying to do:
      - get a specific task done
      - :doc:`examples/index` (run a validation case), :doc:`codegen`,
        :doc:`howto/use_installed_package`, :doc:`howto/build_without_dynamics`,
-       :doc:`howto/regenerate_figures`, :doc:`howto/run_tests`
+       :doc:`howto/regenerate_figures`, :doc:`howto/run_tests`,
+       :doc:`howto/run_fmu`, :doc:`howto/daveml`
    * - Reference
      - look a fact up
      - :doc:`api`, :doc:`fmus`, notation and frames, models and policies
