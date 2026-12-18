@@ -68,8 +68,8 @@ Exp differential (dexp) caller register (ADR-0003)
 --------------------------------------------------
 
 ADR-0003 defines ``J_l`` and ``J_r`` explicitly. The names below are legacy.
-"Documented meaning" is what the code comment states; none has yet been mapped
-to the ADR definition by an independent two-sided test.
+"Documented meaning" is what the code comment states. The mapping to the ADR
+definitions and the independent two-sided tests are in :doc:`0003-inventory`.
 
 .. list-table::
    :header-rows: 1

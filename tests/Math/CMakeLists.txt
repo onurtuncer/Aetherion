@@ -23,3 +23,13 @@ target_compile_options(test_math_forwarding_headers PRIVATE $<$<CXX_COMPILER_ID:
 target_link_libraries(test_math_forwarding_headers PRIVATE Aetherion Catch2::Catch2WithMain)
 
 catch_discover_tests(test_math_forwarding_headers)
+
+# ADR-0003: independent two-sided differential-of-Exp checks for SO(3), SE(3) and SE_2(3), against a finite-difference
+# oracle that shares no code with the library. Links only Aetherion::Math.
+add_executable(test_math_lie_jacobians test_LieJacobians.cpp)
+
+target_compile_options(test_math_lie_jacobians PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+
+target_link_libraries(test_math_lie_jacobians PRIVATE Aetherion::Math Catch2::Catch2WithMain)
+
+catch_discover_tests(test_math_lie_jacobians)

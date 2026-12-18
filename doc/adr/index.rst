@@ -17,6 +17,7 @@ the record with a reference to their replacement.
    0002-reference-frames-units-conventions
    0002-inventory
    0003-lie-groups-manifolds
+   0003-inventory
    0004-scalar-genericity-ad
    0005-numerical-precision-tolerances
    0006-mathematical-verification-validation

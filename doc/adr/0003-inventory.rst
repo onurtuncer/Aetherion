@@ -1,0 +1,188 @@
+.. SPDX-License-Identifier: MIT
+.. License-Filename: LICENSE
+.. _adr-0003-inventory:
+
+ADR-0003 inventory: Lie-group operations and the Exp differential
+===================================================================
+
+Inventory required by :ref:`adr-0003`. It records what the code does at
+2026-12-18 (version 0.20.0); it is not a claim of compliance. Each row names
+the operation, where it lives, the convention it implements and which test
+pins it. Findings are listed separately so that follow-up work can be sized.
+
+All three groups live in ``Aetherion/Math/`` (component ``Aetherion::Math``,
+ADR-0001) and still use the namespace ``Aetherion::ODE::RKMK::Lie``. The
+headers under ``Aetherion/ODE/RKMK/Lie/`` are one-line forwarding headers kept
+for existing consumers. ``Math`` depends on Eigen and CppAD only.
+
+Definitions the inventory is measured against
+---------------------------------------------
+
+From ADR-0003, with ``Exp`` the group exponential and ``hat``/``vee`` the usual
+isomorphism between coordinates and the matrix algebra:
+
+.. math::
+
+   J_l(a)\,b = (D\operatorname{Exp}_a[b])\operatorname{Exp}(-a),\qquad
+   J_r(a)\,b = \operatorname{Exp}(-a)\,(D\operatorname{Exp}_a[b]),\qquad
+   J_l(a) = \sum_{k\ge0}\frac{\operatorname{ad}_a^k}{(k+1)!},\quad J_r(a)=J_l(-a).
+
+Coordinate layouts as implemented: SO(3) ``w``; SE(3) ``(angular, linear)``;
+SE_2(3) ``(rotation, velocity, position)``. The SE(3) and SE_2(3) ``ad``
+matrices used by the tests are the ones obtained from the matrix commutator,
+which ``test_LieJacobians`` checks first (layout and bracket sign).
+
+Group operations
+----------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 26 34 40
+
+   * - Operation (location)
+     - Contract as implemented
+     - Pinned by
+   * - ``SO3::Exp_R(w)`` (Math/Lie/SO3.h)
+     - Rodrigues, ``I + A [w]x + B [w]x^2`` with ``so3_ABC``; series branch
+       below ``|w| = 1e-4`` through ``CondExp``
+     - ``test_LieJacobians`` (oracle matrix exponential, both sides of the
+       switch), ``tests/ODE/test_SO3.cpp``
+   * - ``SO3::Log_R(R)``
+     - Principal logarithm, ``|w| <= pi``; axis from the symmetric part within
+       1e-4 of the cut, so ``Exp(Log(R)) = R`` there. The sign of ``w`` at
+       exactly ``pi`` is not specified
+     - ``test_LieJacobians`` (group equivalence for four axes and angles up to
+       and including ``pi``), ``tests/ODE/test_SO3.cpp``
+   * - ``SO3::LeftJacobian(w)``
+     - ``J_l(w) = I + B [w]x + C [w]x^2``; ``J_r(w) = LeftJacobian(-w) = J_l(w)^T``
+     - ``test_LieJacobians``: finite difference of the oracle Exp, both
+       trivialisations, nonidentity base point, ad series, eleven angles
+       from 0 to 3.1 including 9.9e-5 and 1.01e-4
+   * - ``SO3::LeftJacobianInverse(w)``
+     - ``J_l(w)^-1`` in closed form; ``D`` series below ``|w| = 1e-4``
+     - ``test_LieJacobians`` (product with ``J_l``, continuity at the switch)
+   * - ``SE3::Exp(xi)``
+     - ``(Exp_R(w), J_l(w) v)``; ``xi = (angular, linear)``
+     - ``test_LieJacobians`` (oracle), ``tests/ODE/test_SE3.cpp``
+   * - ``SE3::operator*``, ``inverse``
+     - ``(R1 R2, p1 + R1 p2)``; ``(R^T, -R^T p)``. The quaternion is rebuilt
+       from ``R`` and normalised on every product
+     - ``tests/ODE/test_SE3.cpp``
+   * - ``SE3::ad_matrix(xi)``
+     - ``[[W, 0], [V, W]]`` on ``(angular, linear)``
+     - ``test_LieJacobians`` (equals the vee of the matrix commutator)
+   * - ``SE3::dexp_inv(x)``
+     - ``I - ad/2 + ad^2/12 - ad^4/720`` (**truncated** Bernoulli series) which
+       is ``J_l(x)^-1``
+     - ``test_LieJacobians`` (product with the oracle ``J_l`` is the identity
+       up to the truncation; wrong side detected)
+   * - ``SE3::dexp_inv_left(x)``
+     - ``dexp_inv(-x)`` which is ``J_r(x)^-1``
+     - ``test_LieJacobians`` (same, against the oracle ``J_r``)
+   * - ``SE23::Exp``, ``Log`` (Math/SE23.h)
+     - ``(Exp_R(phi), J_l(phi) nu, J_l(phi) rho)`` and its inverse
+     - ``test_LieJacobians`` (oracle Exp, Log round trip),
+       ``tests/Estimation/test_ProcessModel.cpp``
+   * - ``SE23::Adjoint``
+     - ``[[R,0,0],[[v]x R, R, 0],[[p]x R, 0, R]]``
+     - ``test_LieJacobians`` (equals ``vee(X hat(a) X^-1)`` at a nonidentity
+       element), ``test_ChartTransform``
+   * - 9x9 differential of ``SE23::Exp``
+     - Not exposed by the library. The translational blocks follow from
+       ``J_l(phi)`` applied to ``nu`` and ``rho``
+     - ``test_LieJacobians``: finite difference of the library ``Exp``
+       equals the ad series of the SE_2(3) algebra on both sides; the
+       lower-left blocks are checked to be nonzero
+
+Legacy dexp names mapped to the ADR definitions
+-----------------------------------------------
+
+The caller register in :doc:`inventory` is unchanged. This table fixes what
+each name means. Every row is now pinned by a two-sided test.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 22 48
+
+   * - Legacy name
+     - ADR meaning
+     - Note
+   * - ``SO3::LeftJacobian(w)``
+     - ``J_l(w)``
+     - Exact definition; also ``dexp`` of the rkmk.rst notation
+   * - ``SO3::LeftJacobian(-w)``
+     - ``J_r(w)``
+     - No separate function exists
+   * - ``SO3::LeftJacobianInverse(w)``
+     - ``J_l(w)^-1``
+     -
+   * - ``SE3::dexp_inv(x)``
+     - ``J_l(x)^-1``, truncated
+     - Body/right-trivialised stage rate needs ``J_r^-1``, i.e. the next row
+   * - ``SE3::dexp_inv_left(x)``
+     - ``J_r(x)^-1``, truncated
+     - The RKMK stage correction for ``g = g0 Exp(a)``, body velocity
+       ``g^-1 gdot = J_r(a) adot``
+   * - ``dexpInv``, ``left_jacobian_inv``, ``LeftJacobianInv`` probed by
+       ``detail::se3_dexp_inv`` in the Radau residual
+     - none
+     - Not defined anywhere in the tree (see findings)
+
+Findings
+--------
+
+Behaviour found while writing the tests. Items 1 to 3 are open; none was
+changed by the PR that adds this inventory.
+
+1. ``SE3::dexp_inv`` truncates the Bernoulli series after ``ad^4``. The
+   residual ``|dexp_inv(x) J_l(x) - I|_F``, measured against the converged ad
+   series for a rotation angle ``theta`` with a fixed translation of order one:
+
+   .. list-table::
+      :header-rows: 1
+
+      * - theta [rad]
+        - 0.1
+        - 0.4
+        - 0.8
+        - 1.6
+        - 3.0
+      * - residual
+        - 2.8e-9
+        - 2.9e-6
+        - 9.4e-5
+        - 3.0e-3
+        - 7.1e-2
+
+   Callers pass stage increments, which are small for the step sizes in the
+   tests, so the order tests are not affected; a large step would silently lose
+   accuracy. A closed form (the SO(3) blocks exist; the SE(3) translational block
+   needs ``Q(w, v)``) or more terms is the remedy and is a behaviour change.
+2. ``SO3::Log_R`` does not detect invalid input. ``Log_R(2 I)`` returns the zero
+   vector (the trace is clamped), ``Log_R(0)`` returns a rotation by ``pi`` about
+   the x axis and ``NaN`` propagates. ADR-0003 asks for documented
+   failure/domain behaviour and no silent projection; this is the observed
+   behaviour, not a decision. Detection needs a policy for AD scalars, where a
+   branch on validity must go through ``CondExp``.
+3. The Radau residual probes four spellings of the inverse differential; three
+   of them exist nowhere. They are dead lookups today and a trap if one is ever
+   added with a different meaning.
+4. The namespace of the Math groups is still ``Aetherion::ODE::RKMK::Lie``
+   although the code is owned by ``Math``. Renaming it is a source-breaking
+   change and belongs to the extraction step the ADR lists as pending.
+5. ``SE3::operator*`` and ``inverse`` rebuild the quaternion from ``R`` every
+   time. The quaternion is not used by the group law, so the normalisation has
+   no documented purpose or measured effect (ADR-0003: no ad hoc
+   renormalisation without a verified error effect). Not changed here.
+
+Not covered by this inventory or its tests
+------------------------------------------
+
+* Power-preserving wrench transformation: covered by ``tests/Spatial/test_Power.cpp``
+  and ``test_PointShift`` (:doc:`0002-inventory`), not re-tested here.
+* Step-halving evidence for noncommutative coupled integration:
+  ``tests/RigidBody/test_ConvergenceOrder.cpp`` (order 4 and 5), unchanged.
+* Retraction/error inverses and chart transition differentials at
+  nonidentity base points: ``test_ChartTransform`` (ADR-0002 work).
+* Estimator covariance-reset policy: out of scope of the ADR.
+* MSVC results for the new test: not run.
