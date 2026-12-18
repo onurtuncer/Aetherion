@@ -152,9 +152,17 @@ ADR-0003: Lie groups and manifolds
   The covariance chart diagnostic in PR #140 is outside this
   main snapshot and not trajectory-level evidence.
 
-Open: map every legacy dexp caller to the ADR definition, verify both
-sides independently including translational blocks, document domains,
-add missing invalid-input cases, extract Math without behavior changes.
+* tests/Math/test_LieJacobians.cpp (2026-12-18): finite-difference oracle
+  independent of the library; J_l and J_r of SO(3), SE(3) and SE_2(3) on both
+  trivialisations at a nonidentity base point, SE_2(3) translational blocks,
+  Exp/Log by group equivalence up to pi, both sides of the 1e-4 switch.
+  Mutation check: dropping the negation in SE3::dexp_inv_left fails it.
+  Mapping of legacy names and findings: :doc:`0003-inventory`.
+
+Open: truncated SE3::dexp_inv (error 3e-3 at 1.6 rad), no detection of invalid
+input in Log_R, the four-spelling probe in the Radau residual, namespace and
+quaternion-renormalisation findings of :doc:`0003-inventory`, MSVC evidence;
+extract Math without behavior changes is done under ADR-0001.
 
 ADR-0004: Scalar genericity and AD
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
