@@ -168,4 +168,33 @@ namespace Aetherion::ODE::RKMK::Core {
         B = condexp_lt(theta2, eps2, B_ser, B_trig);
         C = condexp_lt(theta2, eps2, C_ser, C_trig);
     }
+
+    // -------------------- SE(3) left-Jacobian coupling coefficients --------------------
+    // The translational block of the SE(3) left Jacobian J_l = sum ad^k/(k+1)! is
+    //   Q(w, v) = V/2 + C (WV + VW + WVW)
+    //           + q2 (WWV + VWW - 3 WVW) + q3 (WVWW + WWVW),     W = [w]x, V = [v]x,
+    // with C = (theta - sin theta)/theta^3 (so3_ABC) and
+    //   q2 = (theta^2 + 2 cos theta - 2)/(2 theta^4) = (1 - 2B)/(2 theta^2)
+    //   q3 = (2 theta - 3 sin theta + theta cos theta)/(2 theta^5) = (3C - B)/(2 theta^2).
+    // Both closed forms cancel catastrophically for small theta (q3 loses all digits near 1e-4), so
+    // the Taylor series
+    //   q2 = sum_{k>=2} (-1)^k theta^(2k-4)/(2k)!,   q3 = sum_{k>=2} (-1)^k (k-1) theta^(2k-4)/(2k+1)!
+    // is used below theta = 0.1 (theta2 < 1e-2; six terms, truncation below 1e-16). CondExp keeps
+    // the switch AD-safe in the same way as so3_ABC, and the dead branch divides a safe surrogate.
+    template <class S>
+    inline void so3_Qcoeffs(const S& theta2, const S& B, const S& C, S& q2, S& q3)
+    {
+        const S eps2 = S(1e-2);
+        const S t2 = theta2;
+
+        const S q2_ser = S(0.041666666666666664) + t2 * (S(-0.001388888888888889) + t2 * (S(2.48015873015873e-05) + t2 * (S(-2.755731922398589e-07) + t2 * (S(2.08767569878681e-09) + t2 * (S(-1.1470745597729725e-11))))));
+        const S q3_ser = S(0.008333333333333333) + t2 * (S(-0.0003968253968253968) + t2 * (S(8.267195767195768e-06) + t2 * (S(-1.0020843354176688e-07) + t2 * (S(8.029521918410807e-10) + t2 * (S(-4.58829823909189e-12))))));
+
+        const S theta2_safe = condexp_lt(theta2, eps2, S(1), theta2);
+        const S q2_trig = (S(1) - S(2) * B) / (S(2) * theta2_safe);
+        const S q3_trig = (S(3) * C - B) / (S(2) * theta2_safe);
+
+        q2 = condexp_lt(theta2, eps2, q2_ser, q2_trig);
+        q3 = condexp_lt(theta2, eps2, q3_ser, q3_trig);
+    }
 } // namespace Aetherion::ODE::RKMK::Core
