@@ -33,6 +33,10 @@
 
 #pragma once
 
+#include <limits>
+#include <optional>
+#include <type_traits>
+
 #include <Eigen/Dense>
 #include <cppad/example/cppad_eigen.hpp> // Eigen NumTraits for CppAD::AD
 
@@ -81,9 +85,24 @@ namespace Aetherion::ODE::RKMK::Lie {
 
         /// Inverse of Exp: (Log(R), J_l(phi)^-1 v, J_l(phi)^-1 p). Intended for
         /// small group elements (errors); see SO3::Log_R for the theta = pi caveat.
+        ///
+        /// Domain (ADR-0003): X.R must be a rotation. For arithmetic scalars this is checked
+        /// (SO3::IsRotation) and an invalid R gives a tangent of quiet NaN: loud, never a
+        /// projected value, and no exception. For AD scalars the check would be a branch on a
+        /// recorded value, so the unchecked SO3::Log_R is used and the tape and generated code
+        /// are unchanged.
         [[nodiscard]] static Tangent Log(const SE23& X)
         {
-            const Vec3 phi = SO3::Log_R(X.R);
+            Vec3 phi;
+            if constexpr (std::is_arithmetic_v<S>) {
+                const std::optional<Vec3> checked = SO3::Log_R_checked<S>(X.R);
+                if (!checked.has_value()) {
+                    return Tangent::Constant(std::numeric_limits<S>::quiet_NaN());
+                }
+                phi = checked.value();
+            } else {
+                phi = SO3::Log_R(X.R);
+            }
             const Mat3 Jinv = SO3::LeftJacobianInverse(phi);
             Tangent xi;
             xi.template segment<3>(0) = phi;

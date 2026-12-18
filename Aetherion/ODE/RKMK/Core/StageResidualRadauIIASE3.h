@@ -97,22 +97,12 @@ namespace Aetherion::ODE::RKMK::Core {
             }
         }
 
+        // SE3::dexp_inv(eta) = J_l(eta)^-1, exact (ADR-0003). Called directly: there is no other spelling
+        // of the inverse differential in the tree.
         template <class S>
         [[nodiscard]] inline Mat6<S> se3_dexp_inv(const Vec6<S>& eta)
         {
-            using G = Aetherion::ODE::RKMK::Lie::SE3<S>;
-            if constexpr (requires { G::dexp_inv(eta); }) {
-                return G::dexp_inv(eta);
-            } else if constexpr (requires { G::dexpInv(eta); }) {
-                return G::dexpInv(eta);
-            } else if constexpr (requires { G::left_jacobian_inv(eta); }) {
-                return G::left_jacobian_inv(eta);
-            } else if constexpr (requires { G::LeftJacobianInv(eta); }) {
-                return G::LeftJacobianInv(eta);
-            } else {
-                static_assert(always_false_v<S>,
-                    "Lie::SE3<S> must provide dexp_inv(eta) (or dexpInv/left_jacobian_inv).");
-            }
+            return Aetherion::ODE::RKMK::Lie::SE3<S>::dexp_inv(eta);
         }
 
         // Left-trivialised variant: dexp^{-1} evaluated at -eta, as required by the
@@ -121,12 +111,7 @@ namespace Aetherion::ODE::RKMK::Core {
         template <class S>
         [[nodiscard]] inline Mat6<S> se3_dexp_inv_left(const Vec6<S>& eta)
         {
-            using G = Aetherion::ODE::RKMK::Lie::SE3<S>;
-            if constexpr (requires { G::dexp_inv_left(eta); }) {
-                return G::dexp_inv_left(eta);
-            } else {
-                return se3_dexp_inv<S>((-eta).eval());
-            }
+            return Aetherion::ODE::RKMK::Lie::SE3<S>::dexp_inv_left(eta);
         }
 
         template <class G>

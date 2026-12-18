@@ -160,14 +160,15 @@ ADR-0003: Lie groups and manifolds
   Mapping of legacy names and findings: :doc:`0003-inventory`.
 
 * SE3::dexp_inv is now the exact inverse of J_l (closed-form Q, residual below
-  1e-10 to 3.1 rad, CppAD tape differentiates through the switches); SO3
-  IsRotation and Log_R_checked report invalid input (Log_R itself is unchanged
-  and unchecked). Details and measurements: :doc:`0003-inventory`.
+  1e-10 to 3.1 rad, CppAD tape differentiates through the switches). SO3
+  IsRotation and Log_R_checked report invalid input; SE23::Log uses them for
+  arithmetic scalars (NaN on an invalid rotation); Log_R itself and the AD path
+  are unchanged. The Radau residual calls dexp_inv directly. Details and
+  measurements: :doc:`0003-inventory`.
 
-Open: the four-spelling probe in the Radau residual, namespace and
-quaternion-renormalisation findings of :doc:`0003-inventory`, which call
-sites must use Log_R_checked, MSVC evidence; extract Math without behavior
-changes is done under ADR-0001.
+Open: namespace and quaternion-renormalisation findings of
+:doc:`0003-inventory`, MSVC evidence; extract Math without behavior changes is
+done under ADR-0001.
 
 ADR-0004: Scalar genericity and AD
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

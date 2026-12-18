@@ -537,3 +537,36 @@ TEST_CASE("SE23: J_l of the group, including the translational blocks, equals th
         CHECK(Jl.block<6, 3>(3, 0).norm() > 1e-3);
     }
 }
+
+TEST_CASE("SE23: Log of a valid element is unchanged and of an invalid one is NaN, never a projection",
+    "[math][adr0003][se23][log][domain]")
+{
+    using SE23d = Lie::SE23<double>;
+    const VectorXd a = Direction(se23Kind, 0.8);
+    const SE23d X = SE23d::Exp(SE23d::Tangent(a));
+    CHECK((SE23d::Log(X) - SE23d::Tangent(a)).norm() < 1e-9);
+
+    // rotation block scaled, zero, reflected and non-finite: every coordinate is NaN
+    for (const Eigen::Matrix3d& bad : { Eigen::Matrix3d(2.0 * Eigen::Matrix3d::Identity()), Eigen::Matrix3d(Eigen::Matrix3d::Zero()),
+             Eigen::Matrix3d(Eigen::Vector3d(1, 1, -1).asDiagonal()),
+             Eigen::Matrix3d(Eigen::Matrix3d::Constant(std::nan(""))) }) {
+        const SE23d::Tangent xi = SE23d::Log(SE23d(bad, Vector3d(1, 2, 3), Vector3d(4, 5, 6)));
+        CHECK(xi.array().isNaN().all());
+    }
+}
+
+TEST_CASE("SO3: the default validity tolerance follows the scalar, so float roundoff drift is not rejected",
+    "[math][adr0003][so3][log][domain]")
+{
+    using Mat3f = Eigen::Matrix3f;
+    const Mat3f step = Lie::SO3::Exp_R<float>(Eigen::Vector3f(0.01F, 0.02F, -0.015F));
+    Mat3f P = Mat3f::Identity();
+    for (int i = 0; i < 5000; ++i) P = P * step; // float products drift off the group by roundoff
+    CHECK(Lie::SO3::IsRotation<float>(P));
+    CHECK(Lie::SO3::Log_R_checked<float>(P).has_value());
+    // the same tolerance still rejects what is not a rotation
+    CHECK_FALSE(Lie::SO3::IsRotation<float>(Mat3f(2.0F * Mat3f::Identity())));
+    CHECK_FALSE(Lie::SO3::IsRotation<float>(Mat3f(1.01F * P)));
+    CHECK(Lie::SO3::DefaultRotationTolerance<double>() == 1e-6);
+    CHECK(Lie::SO3::DefaultRotationTolerance<float>() > 1e-4);
+}
