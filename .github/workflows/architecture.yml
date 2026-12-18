@@ -46,7 +46,7 @@ jobs:
           python3 tools/architecture/check_constants.py
           python3 tools/architecture/test_check_constants.py -v
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dependency-inventory
           path: dependency_inventory.json
