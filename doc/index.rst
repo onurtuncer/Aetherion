@@ -27,26 +27,53 @@ Flight Dynamics with Spatial Vector Algebra
 
 .. toctree::
    :maxdepth: 2
-   :caption: Contents
+   :caption: Start here
 
    intro
-   sva_basics
+   software_impl
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Tutorials
+
+   tutorials
+
+.. toctree::
+   :maxdepth: 2
+   :caption: How-to guides
+
+   examples/index
+   codegen
+   howto/use_installed_package
+   howto/build_without_dynamics
+   howto/regenerate_figures
+   howto/run_tests
+   howto/run_fmu
+   howto/daveml
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Reference
+
+   api
+   fmus
    frames_notation
+   unified_notation
+   aero_wind_policies
+   daveml
+   appendices
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Explanation
+
+   sva_basics
    kinematics_forces_dynamics
    launch_initialization
-   software_impl
-   adr/index
    product_manifolds
    group_exp_log
    rkmk
    sensor_fusion
-   codegen
-   unified_notation
-   aero_wind_policies
-   daveml
-   fmus
-   appendices
-   api
-   examples
+   adr/index
 
 :ref:`genindex`

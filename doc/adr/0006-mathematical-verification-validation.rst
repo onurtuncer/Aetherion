@@ -134,7 +134,7 @@ Acceptance and enforcement
 * Link evidence to each accepted mathematical change and release,
   recording commit, commands, environment, data and results.
 
-Evidence: :doc:`../examples`, :doc:`../rkmk`,
+Evidence: :doc:`../examples/index`, :doc:`../rkmk`,
 :doc:`../sensor_fusion` and :doc:`../codegen` contain baseline
 verification material. A complete traceability inventory and enforced
 release evidence matrix are pending. No new validation campaign is

@@ -56,7 +56,7 @@ _HERE = Path(__file__).resolve().parent
 # Simulations 04 and 05 start from a genuine trim.  Simulation 02 does not — in
 # the open-loop trim checks it drifts tens to hundreds of feet off altitude — so
 # an error measured against it is partly its own.  See "Trimming over a
-# rotating, curved Earth" in doc/examples.rst.
+# rotating, curved Earth" in doc/examples/.
 NASA_REF = sys.argv[2] if len(sys.argv) > 2 else "05"
 
 _BUILD_NASA = _HERE / f"Atmos_13p4_sim_{NASA_REF}.csv"
