@@ -11,7 +11,7 @@
 #include <Eigen/Geometry>
 #include "Aetherion/Math/Lie/SO3.h"
 
-namespace Aetherion::ODE::RKMK::Lie {
+namespace Aetherion::Math::Lie {
 
     /// @brief Rigid-body transformation group SE(3): rotation + translation in 3D space.
     ///
@@ -99,7 +99,7 @@ namespace Aetherion::ODE::RKMK::Lie {
         /// @brief Inverse of the left Jacobian of Exp, @f$ J_l(x)^{-1} @f$ (ADR-0003).
         ///
         /// Exact for every argument: @f$ J_l = \begin{bmatrix} J & 0 \\ Q & J \end{bmatrix} @f$ is inverted blockwise,
-        /// with @f$ J @f$ the SO(3) left Jacobian and @f$ Q(\omega, v) @f$ in closed form (Core::so3_Qcoeffs). The
+        /// with @f$ J @f$ the SO(3) left Jacobian and @f$ Q(\omega, v) @f$ in closed form (ODE::RKMK::Core::so3_Qcoeffs). The
         /// small-angle branches are CondExp-switched, so the map is AD-safe.
         /// @param x Tangent vector at which to evaluate the map, [omega; v].
         /// @return 6×6 matrix @f$ J_l(x)^{-1} = d\exp^{-1}(x) @f$.
@@ -140,7 +140,7 @@ namespace Aetherion::ODE::RKMK::Lie {
         }
     };
 
-} // namespace Aetherion::ODE::RKMK::Lie
+} // namespace Aetherion::Math::Lie
 
 // AV Rule 32 deviation (#include shall only include .h files): SE3.inl holds the
 // templated implementation that must stay header-visible; see CODING_STANDARDS.md,

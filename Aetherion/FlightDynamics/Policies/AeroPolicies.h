@@ -28,7 +28,7 @@ namespace Aetherion::FlightDynamics {
     {
         template <class S>
         Spatial::Wrench<S>
-        operator()(const ODE::RKMK::Lie::SE3<S>&,
+        operator()(const Math::Lie::SE3<S>&,
             const Eigen::Matrix<S, 6, 1>&,
             S, S) const
         {
@@ -63,7 +63,7 @@ namespace Aetherion::FlightDynamics {
 
         template <class S>
         Spatial::Wrench<S>
-        operator()(const ODE::RKMK::Lie::SE3<S>& g,
+        operator()(const Math::Lie::SE3<S>& g,
             const Eigen::Matrix<S, 6, 1>& nu_B,
             S /*mass*/, S /*t*/) const
         {
@@ -145,7 +145,7 @@ namespace Aetherion::FlightDynamics {
 
         template <class Sc>
         Spatial::Wrench<Sc>
-        operator()(const ODE::RKMK::Lie::SE3<Sc>& g,
+        operator()(const Math::Lie::SE3<Sc>& g,
             const Eigen::Matrix<Sc, 6, 1>& nu_B,
             Sc /*mass*/, Sc /*t*/) const
         {
@@ -230,7 +230,7 @@ namespace Aetherion::FlightDynamics {
 
         template <class S>
         Spatial::Wrench<S>
-        operator()(const ODE::RKMK::Lie::SE3<S>& g,
+        operator()(const Math::Lie::SE3<S>& g,
             const Eigen::Matrix<S, 6, 1>& nu_B,
             S /*mass*/, S t) const
         {
@@ -309,7 +309,7 @@ namespace Aetherion::FlightDynamics {
 
         template <class S>
         Spatial::Wrench<S>
-        operator()(const ODE::RKMK::Lie::SE3<S>& g,
+        operator()(const Math::Lie::SE3<S>& g,
             const Eigen::Matrix<S, 6, 1>& nu_B,
             S /*mass*/, S t) const
         {

@@ -27,7 +27,7 @@ namespace Aetherion::ODE::RKMK {
     concept KinematicsFieldOnSE3 = requires(
         const KF& kf,
         const Scalar& t,
-        const Lie::SE3<Scalar>& g,
+        const Math::Lie::SE3<Scalar>& g,
         const Eigen::Matrix<Scalar, 6, 1>& xi) {
         // same_as (not convertible_to) so wrong-dimension returns fail here.
         {
@@ -44,7 +44,7 @@ namespace Aetherion::ODE::RKMK {
     concept VectorFieldOnProductSE3 = requires(
         const VF& vf,
         const Scalar& t,
-        const Lie::SE3<Scalar>& g,
+        const Math::Lie::SE3<Scalar>& g,
         const Eigen::Matrix<Scalar, N, 1>& x) {
         {
             vf(t, g, x)
@@ -63,7 +63,7 @@ namespace Aetherion::ODE::RKMK {
     concept RKMKIntegratorOnProductSE3 = requires(
         const I& integrator,
         const Scalar& t0,
-        const Lie::SE3<Scalar>& g0,
+        const Math::Lie::SE3<Scalar>& g0,
         const typename I::VecE& x0,
         const Scalar& h,
         const Core::NewtonOptions& opt) {
@@ -79,7 +79,7 @@ namespace Aetherion::ODE::RKMK {
         requires requires(typename I::StepResult r) {
             {
                 r.g1
-            } -> std::convertible_to<Lie::SE3<Scalar>>;
+            } -> std::convertible_to<Math::Lie::SE3<Scalar>>;
             {
                 r.x1
             } -> std::convertible_to<typename I::VecE>;

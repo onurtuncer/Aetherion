@@ -500,7 +500,7 @@ public:
                                          "the Dryden statistics are defined for a fixed step.");
                     m_turbStepWarned = true;
                 }
-                const Aetherion::ODE::RKMK::Lie::SE3<double> g_now(m_state.g.R, m_state.g.p);
+                const Aetherion::Math::Lie::SE3<double> g_now(m_state.g.R, m_state.g.p);
                 const double V = vf.aero.airRelativeVelocity_B<double>(g_now, m_state.nu_B, t_local).norm();
                 const AE_ENV::GustState gust = m_turb->step(step, V);
                 vf.aero.setGust(gust);
@@ -1166,7 +1166,7 @@ private:
         // Alpha and beta from the same air-relative velocity the aero policy
         // formed its forces from (Earth-surface velocity, steady wind and gust
         // all subtracted), so out.alpha_deg agrees with out.aero_F*_N.
-        const Aetherion::ODE::RKMK::Lie::SE3<double> g_now(m_state.g.R, m_state.g.p);
+        const Aetherion::Math::Lie::SE3<double> g_now(m_state.g.R, m_state.g.p);
         const Eigen::Vector3d v_rel = vf.aero.airRelativeVelocity_B<double>(g_now, m_state.nu_B, t);
         const double vt = std::sqrt(v_rel.squaredNorm() + 1.0e-30);
         state_.alpha_deg = std::atan2(v_rel.z(), v_rel.x() + 1.0e-12) * (180.0 / std::numbers::pi);

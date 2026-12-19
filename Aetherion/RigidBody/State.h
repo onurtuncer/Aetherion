@@ -37,7 +37,7 @@ namespace Aetherion::RigidBody {
     struct State
     {
         using Scalar = S;
-        using SE3Type = ODE::RKMK::Lie::SE3<S>;
+        using SE3Type = Math::Lie::SE3<S>;
         using Vec6 = Eigen::Matrix<S, 6, 1>;
 
         SE3Type g{};               ///< Pose in SE(3): attitude (rotation) + ECI position.

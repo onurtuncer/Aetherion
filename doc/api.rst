@@ -59,7 +59,7 @@ Euclidean steps, preserving the manifold structure of the solution at each stage
 
 Sub-modules:
 
-* ``Aetherion::ODE::RKMK::Lie`` — :math:`\mathrm{SO}(3)` and :math:`\mathrm{SE}(3)`
+* ``Aetherion::Math::Lie`` — :math:`\mathrm{SO}(3)` and :math:`\mathrm{SE}(3)`
   exponential/logarithm maps and left Jacobians.
 * ``Aetherion::ODE::RKMK::Core`` — Butcher tableaux, stage packing, Newton solver,
   and C++20 concepts constraining integrator template parameters.
@@ -160,7 +160,7 @@ Radau IIA scheme without changing any other part of the stack:
    using DefaultStepper   = RigidBody::SixDoFStepper<MyVF>;
    using DefaultSimulator = Simulation::ISimulator<MyVF, Snapshot1>;
 
-.. doxygennamespace:: Aetherion::ODE::RKMK::Lie
+.. doxygennamespace:: Aetherion::Math::Lie
    :content-only:
 
 .. doxygennamespace:: Aetherion::ODE::RKMK::Core

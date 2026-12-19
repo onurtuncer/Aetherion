@@ -5,7 +5,7 @@
 // License-Filename: LICENSE
 // ------------------------------------------------------------------------------
 //
-// Eigen interop helpers for Lie::SE3-like types.
+// Eigen interop helpers for Math::Lie::SE3-like types.
 //
 // Provides:
 //   - get_q(g): Eigen::Quaternion<Scalar>
@@ -30,7 +30,7 @@
 #include <Eigen/Core>
 #include <Eigen/Geometry>
 
-namespace Aetherion::ODE::RKMK::Lie {
+namespace Aetherion::Math::Lie {
 
     namespace detail {
 
@@ -199,4 +199,4 @@ namespace Aetherion::ODE::RKMK::Lie {
         return { q, p };
     }
 
-} // namespace Aetherion::ODE::RKMK::Lie
+} // namespace Aetherion::Math::Lie

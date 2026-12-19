@@ -37,7 +37,7 @@
 
 namespace {
 
-    namespace Lie = Aetherion::ODE::RKMK::Lie;
+    namespace Lie = Aetherion::Math::Lie;
     using Eigen::MatrixXd;
     using Eigen::Vector3d;
     using Eigen::VectorXd;

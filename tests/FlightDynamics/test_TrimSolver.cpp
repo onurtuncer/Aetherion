@@ -228,7 +228,7 @@ TEST_CASE("TrimSolver: the trim point is an equilibrium of F16AeroPolicy", "[tri
         using L = Aetherion::RigidBody::StateLayout;
 
         const Eigen::Quaterniond q(x0[L::IDX_Q], x0[L::IDX_Q + 1], x0[L::IDX_Q + 2], x0[L::IDX_Q + 3]);
-        const Aetherion::ODE::RKMK::Lie::SE3<double> pose(
+        const Aetherion::Math::Lie::SE3<double> pose(
             q.normalized().toRotationMatrix(),
             Eigen::Vector3d(x0[L::IDX_P], x0[L::IDX_P + 1], x0[L::IDX_P + 2]));
         Eigen::Matrix<double, 6, 1> nu_B;

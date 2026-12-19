@@ -27,7 +27,7 @@
 
 namespace {
 
-    using SE3d = Aetherion::ODE::RKMK::Lie::SE3<double>;
+    using SE3d = Aetherion::Math::Lie::SE3<double>;
     using Mat3d = Eigen::Matrix3d;
     using Vec3d = Eigen::Vector3d;
 
@@ -65,7 +65,7 @@ TEST_CASE("ZeroGravityPolicy: returns zero wrench for any pose or mass",
     SECTION("AD<double> evaluation gives all zeros")
     {
         using AD = CppAD::AD<double>;
-        using SE3ad = Aetherion::ODE::RKMK::Lie::SE3<AD>;
+        using SE3ad = Aetherion::Math::Lie::SE3<AD>;
 
         SE3ad g_ad(Mat3d::Identity().cast<AD>(), Vec3d(kRe, 0.0, 0.0).cast<AD>());
         auto w_ad = p(g_ad, AD(1.0));
@@ -171,7 +171,7 @@ TEST_CASE("CentralGravityPolicy: AD<double> evaluation matches double result",
     using namespace Aetherion::FlightDynamics;
     using Catch::Matchers::WithinAbs;
     using AD = CppAD::AD<double>;
-    using SE3ad = Aetherion::ODE::RKMK::Lie::SE3<AD>;
+    using SE3ad = Aetherion::Math::Lie::SE3<AD>;
 
     const double mass = 2.0;
     SE3ad g_ad(Mat3d::Identity().cast<AD>(), Vec3d(kRe, 0.0, 0.0).cast<AD>());
@@ -255,7 +255,7 @@ TEST_CASE("J2GravityPolicy: AD<double> evaluation matches double result",
     using namespace Aetherion::FlightDynamics;
     using Catch::Matchers::WithinAbs;
     using AD = CppAD::AD<double>;
-    using SE3ad = Aetherion::ODE::RKMK::Lie::SE3<AD>;
+    using SE3ad = Aetherion::Math::Lie::SE3<AD>;
 
     const double mass = 1.0;
     SE3ad g_ad(Mat3d::Identity().cast<AD>(), Vec3d(kRe, 0.0, 0.0).cast<AD>());

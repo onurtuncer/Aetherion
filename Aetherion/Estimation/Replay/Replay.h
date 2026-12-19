@@ -456,7 +456,7 @@ namespace Aetherion::Estimation::Replay {
         {
             const int nav = cfg.offset(BlockId::NavCore);
             const Eigen::Vector3d dth = err.segment<3>(nav + NavCoreLayout::kAttitude);
-            x.X.R = ODE::RKMK::Lie::SO3::Exp_R(dth) * x.X.R;
+            x.X.R = Math::Lie::SO3::Exp_R(dth) * x.X.R;
             x.X.v += err.segment<3>(nav + NavCoreLayout::kVelocity);
             x.X.p += err.segment<3>(nav + NavCoreLayout::kPosition);
             if (const int o = cfg.offset(BlockId::GyroBias); o >= 0)

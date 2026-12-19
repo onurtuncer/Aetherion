@@ -75,7 +75,7 @@ namespace {
     constexpr double kXcg_ft = 1.132;
     constexpr double kOmegaE = Environment::WGS84::kRotationRate_rad_s;
 
-    using SE3d = ODE::RKMK::Lie::SE3<double>;
+    using SE3d = Math::Lie::SE3<double>;
     using Vec6d = Eigen::Matrix<double, 6, 1>;
 
     struct Scene
@@ -430,7 +430,7 @@ TEST_CASE("F16Environment: evaluates with CppAD::AD<double> in wind, gust and of
 
     const auto wd = pol(pose(st), st.nu_B, kMass_kg, t);
 
-    ODE::RKMK::Lie::SE3<AD> gAD(st.g.R.cast<AD>(), st.g.p.cast<AD>());
+    Math::Lie::SE3<AD> gAD(st.g.R.cast<AD>(), st.g.p.cast<AD>());
     Eigen::Matrix<AD, 6, 1> nuAD = st.nu_B.cast<AD>();
     const auto wAD = pol(gAD, nuAD, AD(kMass_kg), AD(t));
     for (int i = 0; i < 6; ++i) CHECK_THAT(CppAD::Value(wAD.f(i)), WithinRel(wd.f(i), 1e-12));

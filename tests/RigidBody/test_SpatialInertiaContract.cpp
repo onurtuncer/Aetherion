@@ -46,7 +46,7 @@ using Catch::Matchers::WithinAbs;
 
 namespace {
 
-    using SE3d = ODE::RKMK::Lie::SE3<double>;
+    using SE3d = Math::Lie::SE3<double>;
     using Vec6 = Eigen::Matrix<double, 6, 1>;
     using Vec7 = Eigen::Matrix<double, 7, 1>;
 
@@ -55,7 +55,7 @@ namespace {
     {
         Vec6 w = Vec6::Zero();
         template <class S>
-        Spatial::Wrench<S> operator()(const ODE::RKMK::Lie::SE3<S>&, S) const
+        Spatial::Wrench<S> operator()(const Math::Lie::SE3<S>&, S) const
         {
             Spatial::Wrench<S> out{};
             out.f = w.template cast<S>();
@@ -68,7 +68,7 @@ namespace {
     struct UniformGravityPolicy
     {
         template <class S>
-        Spatial::Wrench<S> operator()(const ODE::RKMK::Lie::SE3<S>&, S mass) const
+        Spatial::Wrench<S> operator()(const Math::Lie::SE3<S>&, S mass) const
         {
             Spatial::Wrench<S> out{};
             out.f.setZero();

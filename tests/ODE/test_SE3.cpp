@@ -29,7 +29,7 @@
 namespace {
     using Catch::Approx;
 
-    namespace Lie = Aetherion::ODE::RKMK::Lie;
+    namespace Lie = Aetherion::Math::Lie;
     using SE3d = Lie::SE3<double>;
 
     // 8-point Gauss–Legendre nodes/weights on [-1,1]

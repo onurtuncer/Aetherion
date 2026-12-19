@@ -79,7 +79,7 @@ namespace {
     double angleBetween(const ReplayResult& a, const ReplayResult& b)
     {
         const Eigen::Matrix3d dR = b.states.back().estimate.X.R * a.states.back().estimate.X.R.transpose();
-        return Aetherion::ODE::RKMK::Lie::SO3::Log_R(dR).norm();
+        return Aetherion::Math::Lie::SO3::Log_R(dR).norm();
     }
 } // namespace
 

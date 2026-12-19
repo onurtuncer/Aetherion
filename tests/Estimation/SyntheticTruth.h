@@ -106,7 +106,7 @@ namespace Aetherion::Estimation::Testing {
         /// Navigation core at t; biases zero.
         [[nodiscard]] EstimationState<double> at(double t) const
         {
-            namespace SO3 = ODE::RKMK::Lie::SO3;
+            namespace SO3 = Math::Lie::SO3;
             const double psi = psiDot * t;
             EstimationState<double> x;
             x.X.R =

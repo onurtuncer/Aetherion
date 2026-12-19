@@ -99,12 +99,12 @@ namespace {
     // Initial SE(3) state: equatorial launch site, pitched 55° from horizontal
     // (same as Scenario 17 initial conditions), placed at low Earth orbit
     // altitude so J2 gravity is well-defined.
-    ODE::RKMK::Lie::SE3<double> pitched_pose()
+    Math::Lie::SE3<double> pitched_pose()
     {
         constexpr double alt_m = 30'000.0; // 30 km — within atmosphere
         constexpr double pitch = 55.0 * std::numbers::pi / 180.0;
 
-        ODE::RKMK::Lie::SE3<double> g = ODE::RKMK::Lie::SE3<double>::Identity();
+        Math::Lie::SE3<double> g = Math::Lie::SE3<double>::Identity();
         // Place on equatorial +x axis at given altitude
         g.p(0) = Environment::WGS84::kSemiMajorAxis_m + alt_m;
         g.p(1) = 0.0;

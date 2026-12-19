@@ -59,7 +59,7 @@ namespace Aetherion::ODE::RKMK::Integrators {
         using Vec6 = Eigen::Matrix<S, 6, 1>;
     } // namespace detail
 
-    namespace Lie = Aetherion::ODE::RKMK::Lie;
+    namespace Lie = Aetherion::Math::Lie;
 
     template <class VectorField>
     class RadauIIA_RKMK_SE3 final
@@ -73,7 +73,7 @@ namespace Aetherion::ODE::RKMK::Integrators {
         static constexpr int XDim = 6 * Stages; // = 18
 
         using Tableau = Aetherion::ODE::RKMK::Core::ButcherTableau<Scalar, Stages>;
-        using SE3d = Aetherion::ODE::RKMK::Lie::SE3<Scalar>;
+        using SE3d = Aetherion::Math::Lie::SE3<Scalar>;
         using Vec6d = detail::Vec6<Scalar>;
         using VecX = Eigen::Matrix<double, XDim, 1>;    // full stage vector, stack-resident
         using MatX = Eigen::Matrix<double, XDim, XDim>; // Jacobian, stack-resident
@@ -318,7 +318,7 @@ namespace Aetherion::ODE::RKMK::Integrators {
 //    // not done here: every degree of freedom advances under the same Radau
 //    // IIA tableau and the same group operation.
 //
-//    namespace Lie = Aetherion::ODE::RKMK::Lie;
+//    namespace Lie = Aetherion::Math::Lie;
 //
 //    template<class VectorField>
 //    class RadauIIA_RKMK_SE3 final {
@@ -331,7 +331,7 @@ namespace Aetherion::ODE::RKMK::Integrators {
 //        static constexpr int XDim = 6 * Stages;  // = 18
 //
 //        using Tableau = Aetherion::ODE::RKMK::Core::ButcherTableau<Scalar, Stages>;
-//        using SE3d = Aetherion::ODE::RKMK::Lie::SE3<Scalar>;
+//        using SE3d = Aetherion::Math::Lie::SE3<Scalar>;
 //        using Vec6d = detail::Vec6<Scalar>;
 //        using VecX = Eigen::Matrix<double, XDim, 1>;   // full stage vector, stack-resident
 //        using MatX = Eigen::Matrix<double, XDim, XDim>; // Jacobian, stack-resident
@@ -519,7 +519,7 @@ namespace Aetherion::ODE::RKMK::Integrators {
 //    // RadauIIA_RKMK_SE3
 //    // -----------------------------------------------------------------------------
 //
-//    namespace Lie = Aetherion::ODE::RKMK::Lie;
+//    namespace Lie = Aetherion::Math::Lie;
 //
 //    template<class VectorField>
 //    class RadauIIA_RKMK_SE3 final {
@@ -528,7 +528,7 @@ namespace Aetherion::ODE::RKMK::Integrators {
 //        static constexpr int Stages = 3;
 //
 //        using Tableau = Aetherion::ODE::RKMK::Core::ButcherTableau<Scalar, Stages>;
-//        using SE3d = Aetherion::ODE::RKMK::Lie::SE3<Scalar>;
+//        using SE3d = Aetherion::Math::Lie::SE3<Scalar>;
 //        using Vec6d = detail::Vec6<Scalar>;
 //
 //

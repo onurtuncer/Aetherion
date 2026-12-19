@@ -64,7 +64,7 @@ namespace {
     {
         F16VF vf;
         template <class S>
-        Eigen::Matrix<S, 7, 1> operator()(S t, const ODE::RKMK::Lie::SE3<S>& g, const Eigen::Matrix<S, 7, 1>& x) const
+        Eigen::Matrix<S, 7, 1> operator()(S t, const Math::Lie::SE3<S>& g, const Eigen::Matrix<S, 7, 1>& x) const
         {
             return vf(t, g, x);
         }

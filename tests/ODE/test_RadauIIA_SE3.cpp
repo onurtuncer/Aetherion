@@ -25,7 +25,7 @@ namespace {
     using Catch::Approx;
 
     namespace Core = Aetherion::ODE::RKMK::Core;
-    namespace Lie = Aetherion::ODE::RKMK::Lie;
+    namespace Lie = Aetherion::Math::Lie;
     namespace Int = Aetherion::ODE::RKMK::Integrators;
 
     template <class...>

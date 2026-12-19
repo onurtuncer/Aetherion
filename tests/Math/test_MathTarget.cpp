@@ -17,7 +17,7 @@
 
 TEST_CASE("Math target: SO3 Exp/Log round trip", "[math][target]")
 {
-    using namespace Aetherion::ODE::RKMK::Lie;
+    using namespace Aetherion::Math::Lie;
     const Eigen::Vector3d w(0.3, -0.2, 0.5);
     const Eigen::Vector3d back = SO3::Log_R(SO3::Exp_R(w));
     CHECK((back - w).norm() < 1e-12);
@@ -25,14 +25,14 @@ TEST_CASE("Math target: SO3 Exp/Log round trip", "[math][target]")
 
 TEST_CASE("Math target: SE3 compiled implementation links", "[math][target]")
 {
-    using SE3d = Aetherion::ODE::RKMK::Lie::SE3<double>;
+    using SE3d = Aetherion::Math::Lie::SE3<double>;
     const SE3d::Tangent x = (SE3d::Tangent() << 0.1, -0.2, 0.3, 1.0, 2.0, -1.0).finished();
     CHECK((SE3d::dexp_inv(SE3d::Tangent::Zero(), x) - x).norm() < 1e-14);
 }
 
 TEST_CASE("Math target: SE23 Exp/Log round trip and group law", "[math][target]")
 {
-    using SE23d = Aetherion::ODE::RKMK::Lie::SE23<double>;
+    using SE23d = Aetherion::Math::Lie::SE23<double>;
     SE23d::Tangent xi = (SE23d::Tangent() << 0.1, -0.2, 0.3, 1.0, -2.0, 0.5, 4.0, 3.0, -1.0).finished();
     const SE23d X = SE23d::Exp(xi);
     CHECK((SE23d::Log(X) - xi).norm() < 1e-12);

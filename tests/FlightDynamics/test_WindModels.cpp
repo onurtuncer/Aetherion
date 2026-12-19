@@ -37,7 +37,7 @@ static_assert(Aetherion::Environment::is_wind_model_v<Aetherion::FlightDynamics:
 
 namespace {
     using Vec3d = Eigen::Vector3d;
-    using SE3d = Aetherion::ODE::RKMK::Lie::SE3<double>;
+    using SE3d = Aetherion::Math::Lie::SE3<double>;
     using Vec6d = Eigen::Matrix<double, 6, 1>;
     using Mat3d = Eigen::Matrix3d;
     using Catch::Matchers::WithinAbs;
@@ -245,7 +245,7 @@ TEST_CASE("WindAwareDragPolicy<GeodesicCallbackWind>: callback-driven wind",
 TEST_CASE("WindAwareDragPolicy<ZeroWind>: AD<double> evaluates", "[wind][policy][AD]")
 {
     using AD = CppAD::AD<double>;
-    using SE3AD = Aetherion::ODE::RKMK::Lie::SE3<AD>;
+    using SE3AD = Aetherion::Math::Lie::SE3<AD>;
     using Vec6AD = Eigen::Matrix<AD, 6, 1>;
     using Mat3AD = Eigen::Matrix<AD, 3, 3>;
     using Vec3AD = Eigen::Matrix<AD, 3, 1>;

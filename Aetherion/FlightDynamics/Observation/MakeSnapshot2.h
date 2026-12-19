@@ -148,7 +148,7 @@ namespace Aetherion::Simulation {
 
         // ── 10. Aerodynamic wrench ────────────────────────────────────────────
         // Wrench layout: [moment(0:2); force(3:5)]
-        using SE3d = ODE::RKMK::Lie::SE3<double>;
+        using SE3d = Math::Lie::SE3<double>;
         const SE3d g(s.g.R, s.g.p);
         const auto wrench = aero(g, s.nu_B, s.m, t);
 

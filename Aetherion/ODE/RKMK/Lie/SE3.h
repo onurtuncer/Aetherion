@@ -9,3 +9,4 @@
 #pragma once
 
 #include <Aetherion/Math/Lie/SE3.h>
+#include <Aetherion/ODE/RKMK/Lie/LegacyNamespace.h>

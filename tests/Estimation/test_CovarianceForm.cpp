@@ -25,7 +25,7 @@
 #include "SyntheticTruth.h"
 
 using namespace Aetherion::Estimation;
-namespace SO3 = Aetherion::ODE::RKMK::Lie::SO3;
+namespace SO3 = Aetherion::Math::Lie::SO3;
 
 namespace {
     constexpr double kDeg = std::numbers::pi / 180.0;

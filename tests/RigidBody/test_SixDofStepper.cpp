@@ -65,9 +65,9 @@ namespace {
 
     // GEO position: [42164e3, 0, 0] metres in ECI frame.
     // At this radius gravity magnitude ~ 0.224 m/s^2.
-    ODE::RKMK::Lie::SE3<double> geo_pose()
+    Math::Lie::SE3<double> geo_pose()
     {
-        ODE::RKMK::Lie::SE3<double> g = ODE::RKMK::Lie::SE3<double>::Identity();
+        Math::Lie::SE3<double> g = Math::Lie::SE3<double>::Identity();
         g.p(0) = 42164.0e3;
         return g;
     }
@@ -278,7 +278,7 @@ TEST_CASE("SixDoFStepper -- symmetric torque-free body conserves rotational KE",
 
     // Pure spin -- no translation, no gravity, no external forces.
     StateD s = rest_state();
-    s.g = ODE::RKMK::Lie::SE3<double>::Identity(); // origin, no gravity
+    s.g = Math::Lie::SE3<double>::Identity(); // origin, no gravity
     s.nu_B << 1.0, 0.5, 0.25, 0.0, 0.0, 0.0;
 
     double ke0 = ke(s);

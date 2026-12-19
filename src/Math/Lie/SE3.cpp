@@ -5,7 +5,7 @@
 // ------------------------------------------------------------------------------
 #include <Aetherion/Math/Lie/SE3.h>
 
-namespace Aetherion::ODE::RKMK::Lie {
+namespace Aetherion::Math::Lie {
 
     // Instantiate the common scalars
     template struct SE3<double>;
@@ -14,4 +14,4 @@ namespace Aetherion::ODE::RKMK::Lie {
     template struct SE3<CppAD::AD<double>>;
 #endif
 
-} // namespace Aetherion::ODE::RKMK::Lie
+} // namespace Aetherion::Math::Lie

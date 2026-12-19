@@ -33,7 +33,7 @@
 #include <Aetherion/Coordinate/LocalToInertial.h>
 
 namespace {
-    using SE3d = Aetherion::ODE::RKMK::Lie::SE3<double>;
+    using SE3d = Aetherion::Math::Lie::SE3<double>;
     using Vec6d = Eigen::Matrix<double, 6, 1>;
     using Mat3d = Eigen::Matrix3d;
     using Vec3d = Eigen::Vector3d;
@@ -346,7 +346,7 @@ TEST_CASE("DragOnlyAeroPolicy: evaluates with AD<double> scalars",
     "[FlightDynamics][aero][dragonly][AD]")
 {
     using AD = CppAD::AD<double>;
-    using SE3AD = Aetherion::ODE::RKMK::Lie::SE3<AD>;
+    using SE3AD = Aetherion::Math::Lie::SE3<AD>;
     using Vec6AD = Eigen::Matrix<AD, 6, 1>;
     using Mat3AD = Eigen::Matrix<AD, 3, 3>;
     using Vec3AD = Eigen::Matrix<AD, 3, 1>;
@@ -496,7 +496,7 @@ TEST_CASE("BrickDampingAeroPolicy: evaluates with AD<double>",
     "[FlightDynamics][aero][brickdamping][AD]")
 {
     using AD = CppAD::AD<double>;
-    using SE3AD = Aetherion::ODE::RKMK::Lie::SE3<AD>;
+    using SE3AD = Aetherion::Math::Lie::SE3<AD>;
     using Vec6AD = Eigen::Matrix<AD, 6, 1>;
     using Mat3AD = Eigen::Matrix<AD, 3, 3>;
     using Vec3AD = Eigen::Matrix<AD, 3, 1>;
@@ -630,7 +630,7 @@ TEST_CASE("SteadyWindDragPolicy: evaluates with AD<double>",
     "[FlightDynamics][aero][wind][AD]")
 {
     using AD = CppAD::AD<double>;
-    using SE3AD = Aetherion::ODE::RKMK::Lie::SE3<AD>;
+    using SE3AD = Aetherion::Math::Lie::SE3<AD>;
     using Vec6AD = Eigen::Matrix<AD, 6, 1>;
     using Mat3AD = Eigen::Matrix<AD, 3, 3>;
     using Vec3AD = Eigen::Matrix<AD, 3, 1>;

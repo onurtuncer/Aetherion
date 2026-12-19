@@ -189,7 +189,7 @@ namespace Aetherion::RigidBody {
         template <class S>
         Eigen::Matrix<S, 7, 1>
         operator()(S t,
-            const ODE::RKMK::Lie::SE3<S>& g,
+            const Math::Lie::SE3<S>& g,
             const Eigen::Matrix<S, 7, 1>& x) const
         {
             const Eigen::Matrix<S, 6, 1> nu_B = x.template head<6>();
