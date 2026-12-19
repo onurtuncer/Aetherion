@@ -27,7 +27,7 @@ What it does
 For each requested scenario:
 
   1. runs the corresponding Aetherion example at the parameters documented in
-     ``doc/examples.rst`` (30 s, dt = 2 ms, one sample per 50 steps);
+     ``doc/examples/`` (30 s, dt = 2 ms, one sample per 50 steps);
   2. compares the output against the NASA reference run nominated by the docs,
      ``Atmos_XX_sim_01_si_units.csv``, via ``compare_sim_validation.py``;
   3. writes the per-channel plots, the overview dashboard and
@@ -85,7 +85,7 @@ SCRIPTS = REPO / "scripts"
 DATA = REPO / "data"
 STATIC = REPO / "doc" / "_static"
 
-# Run parameters, from the documented commands in doc/examples.rst.  All eight
+# Run parameters, from the documented commands in doc/examples/.  All eight
 # scenarios share them; writeInterval 50 at dt = 2 ms gives one sample per
 # 0.1 s, which is the cadence of the reference files (301 rows over 30 s).
 END_TIME = 30.0

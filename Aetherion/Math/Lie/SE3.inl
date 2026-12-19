@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <Aetherion/Math/Scalar.h>
 #include <Aetherion/Spatial/Skew.h>
 
 #include <utility>
@@ -70,11 +71,35 @@ namespace Aetherion::ODE::RKMK::Lie {
     template <class Scalar>
     typename SE3<Scalar>::Mat6 SE3<Scalar>::dexp_inv(const Tangent& x)
     {
-        const Mat6 adx = ad_matrix(x);
-        const Mat6 adx2 = adx * adx;
-        const Mat6 adx4 = adx2 * adx2;
-        const Mat6 I = Mat6::Identity();
-        return I - Scalar(0.5) * adx + (Scalar(1) / Scalar(12)) * adx2 - (Scalar(1) / Scalar(720)) * adx4;
+        // J_l(x) = [[J, 0], [Q, J]] with J = SO3::LeftJacobian(w) and Q(w, v) from Core::so3_Qcoeffs, so
+        //   J_l(x)^-1 = [[J^-1, 0], [-J^-1 Q J^-1, J^-1]]
+        // exactly, for every |w| (ADR-0003). The earlier series I - ad/2 + ad^2/12 - ad^4/720 stopped at ad^4
+        // and lost accuracy for large arguments (residual 3e-3 at 1.6 rad).
+        const Vec3 w = x.template head<3>();
+        const Vec3 v = x.template tail<3>();
+
+        const Mat3 W = Spatial::skew(w);
+        const Mat3 V = Spatial::skew(v);
+
+        const Scalar theta2 = w.squaredNorm();
+        Scalar A{}, B{}, C{};
+        Core::so3_ABC(theta2, A, B, C);
+        (void)A;
+        Scalar q2{}, q3{};
+        Core::so3_Qcoeffs(theta2, B, C, q2, q3);
+
+        const Mat3 WV = W * V;
+        const Mat3 VW = V * W;
+        const Mat3 WVW = WV * W;
+        const Mat3 Q = Scalar(0.5) * V + C * (WV + VW + WVW) + q2 * (W * WV + VW * W - Scalar(3) * WVW) + q3 * (WVW * W + W * WVW);
+
+        const Mat3 Jinv = SO3::LeftJacobianInverse(w);
+
+        Mat6 out = Mat6::Zero();
+        out.template block<3, 3>(0, 0) = Jinv;
+        out.template block<3, 3>(3, 0) = -(Jinv * Q * Jinv);
+        out.template block<3, 3>(3, 3) = Jinv;
+        return out;
     }
 
 } // namespace Aetherion::ODE::RKMK::Lie

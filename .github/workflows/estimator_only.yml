@@ -68,6 +68,9 @@ jobs:
           cmake --build "${{ runner.temp }}/consumer"
           "${{ runner.temp }}/consumer/aetherion_estimation_consumer"
 
+      - name: Check component isolation of the moved installation
+        run: python3 tests/InstallConsumer/check_component_isolation.py "${{ runner.temp }}/aetherion-moved" --no-dynamics
+
   # ADR-0001 acceptance: the estimator-only tree must also configure, build, test, install, relocate and be consumed on
   # MSVC/Windows. Same checks as the Linux job; no submodules, no CppADCodeGen, no Dynamics.
   estimator-only-windows:
@@ -126,3 +129,7 @@ jobs:
           cmake --build "$env:RUNNER_TEMP/consumer"
           & "$env:RUNNER_TEMP/consumer/aetherion_estimation_consumer.exe"
           if ($LASTEXITCODE -ne 0) { throw "consumer failed with exit code $LASTEXITCODE" }
+
+      - name: Check component isolation of the moved installation
+        shell: pwsh
+        run: python tests/InstallConsumer/check_component_isolation.py "$env:RUNNER_TEMP/aetherion-moved" --no-dynamics

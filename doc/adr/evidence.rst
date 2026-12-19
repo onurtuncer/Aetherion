@@ -152,9 +152,23 @@ ADR-0003: Lie groups and manifolds
   The covariance chart diagnostic in PR #140 is outside this
   main snapshot and not trajectory-level evidence.
 
-Open: map every legacy dexp caller to the ADR definition, verify both
-sides independently including translational blocks, document domains,
-add missing invalid-input cases, extract Math without behavior changes.
+* tests/Math/test_LieJacobians.cpp (2026-12-18): finite-difference oracle
+  independent of the library; J_l and J_r of SO(3), SE(3) and SE_2(3) on both
+  trivialisations at a nonidentity base point, SE_2(3) translational blocks,
+  Exp/Log by group equivalence up to pi, both sides of the 1e-4 switch.
+  Mutation check: dropping the negation in SE3::dexp_inv_left fails it.
+  Mapping of legacy names and findings: :doc:`0003-inventory`.
+
+* SE3::dexp_inv is now the exact inverse of J_l (closed-form Q, residual below
+  1e-10 to 3.1 rad, CppAD tape differentiates through the switches). SO3
+  IsRotation and Log_R_checked report invalid input; SE23::Log uses them for
+  arithmetic scalars (NaN on an invalid rotation); Log_R itself and the AD path
+  are unchanged. The Radau residual calls dexp_inv directly. Details and
+  measurements: :doc:`0003-inventory`.
+
+Open: namespace and quaternion-renormalisation findings of
+:doc:`0003-inventory`, MSVC evidence; extract Math without behavior changes is
+done under ADR-0001.
 
 ADR-0004: Scalar genericity and AD
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -206,7 +220,7 @@ ADR-0006: Verification and validation
   independent-seed statistical acceptance campaign.
 * tests/Estimation/codegen/test_EkfCodeGen.cpp:364 deliberately
   perturbs a generated result to test defect detection.
-* :doc:`../examples`, :doc:`../rkmk`, :doc:`../sensor_fusion`
+* :doc:`../examples/index`, :doc:`../rkmk`, :doc:`../sensor_fusion`
   and :doc:`../codegen` describe prior scientific evidence.
   No new numerical campaigns were run in this audit.
 * Issue #139 remains unresolved:
@@ -372,11 +386,26 @@ Progress since the audited commit
   full install the closures print as ``Dynamics;Math;Environment`` and
   ``Replay;Estimation;Math;Environment``; adding ``Aetherion::Estimation`` to
   Dynamics' link libraries in a copy of the installed targets file made the
-  configure step fail. ``linux.yml`` runs the new executable. Finding: the
-  installed package defines every installed target whatever components are
-  requested (``find_package(Aetherion COMPONENTS Dynamics)`` also leaves
-  ``Aetherion::Estimation`` defined), so independence is a property of the link
-  closures and of the checker, not of what ``find_package`` loads.
+  configure step fail. ``linux.yml`` runs the new executable. Finding (v0.20): the
+  installed package defined every installed target whatever components were requested
+  (``find_package(Aetherion COMPONENTS Dynamics)`` also left ``Aetherion::Estimation``
+  defined), so independence was a property of the link closures and of the checker,
+  not of what ``find_package`` loaded. Resolved in v0.21.0: the install has one export
+  file per component (``Aetherion<Component>Targets.cmake``, plus
+  ``AetherionFMUTargets.cmake`` and ``AetherionAggregateTargets.cmake``) and
+  ``AetherionConfig.cmake`` loads the requested components and their dependencies,
+  dependencies first, and the aggregate ``Aetherion::Aetherion`` only when no
+  ``COMPONENTS`` are named. ``tests/InstallConsumer/check_component_isolation.py``
+  configures ``tests/InstallConsumer/ComponentIsolation`` once per request against a
+  relocated install and requires that exactly the expected targets exist; ``linux.yml``
+  and ``estimator_only.yml`` run it. Evidence is limited: the export and config logic
+  was exercised on a stub project with the same export-set layout and the config
+  text taken verbatim from this tree (all requests, repeated and optional calls,
+  Dynamics present and absent), and the checker fails 8 of its cases when the config
+  is made to load everything. It was not run against a real Aetherion install and the
+  CI workflows have not run on these changes. A consumer that names ``COMPONENTS``
+  and uses ``generateFMU()`` or ``Aetherion::Aetherion`` must now ask for ``FMU``
+  or name no components.
 * Hemerion and behaviour preservation (local, Dec 2026): Hemerion's committed
   ``modules/gnc/src/hemerion_ekf.c`` and ``.h`` (right-invariant, nav-baro-gnss16,
   hash ``0x9eb76d407a6991d9``, generated at Aetherion ``eb787c2``) were regenerated

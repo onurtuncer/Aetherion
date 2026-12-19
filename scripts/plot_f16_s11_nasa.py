@@ -15,7 +15,7 @@ Build directory (after CMake copies this script next to the executable):
 
     sim_csv  optional path to the simulation output CSV (default: f16_s11.csv
              in the same directory as this script, as written by the run
-             command in doc/examples.rst: F16SteadyFlight --timeStep 0.01
+             command in doc/examples/: F16SteadyFlight --timeStep 0.01
              --startTime 0 --endTime 180 --writeInterval 10
              --outputFileName f16_s11.csv).
     nasa_ref  optional NASA reference simulation: 02, 04 or 05 (default: 05).
@@ -62,7 +62,7 @@ _HERE = Path(__file__).resolve().parent
 # Simulations 04 and 05 start from a genuine trim.  Simulation 02 does not — in
 # the open-loop trim checks it drifts tens to hundreds of feet off altitude — so
 # an error measured against it is partly its own.  See "Trimming over a
-# rotating, curved Earth" in doc/examples.rst.
+# rotating, curved Earth" in doc/examples/.
 NASA_REF = sys.argv[2] if len(sys.argv) > 2 else "05"
 
 _BUILD_NASA = _HERE / f"Atmos_11_sim_{NASA_REF}.csv"
