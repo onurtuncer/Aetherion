@@ -63,14 +63,16 @@ Through the first-stage burn and the coast, altitude and speed stay within 0.2 %
 - **Launch-centred inertial (LCI) navigation frame** with WGS-84 J2 gravity; strapdown process model with a trapezoidal transition matrix
 - **GNSS position, GNSS velocity and barometer** measurement models; Joseph-form updates; NEES/NIS consistency metrics
 - **Composable state blocks** and a hashed vehicle configuration (`kNavBaroGnss16`), plus a log contract for replaying co-simulation logs
-- *(Planned)* replay harness, tuning on the F-16 check cases, float32 rerun, and C code generation of f, h and their Jacobians
+- **Replay harness** (`Aetherion::Replay`, `EkfReplay` example) that runs the reference filter over Hemerion's co-simulation logs
+- **C code generation** of the filter's f, h and their Jacobians (`generate_ekf_c`, see [`doc/codegen.rst`](doc/codegen.rst)), with golden vectors and a configuration hash for embedded implementations. Generated C is delivered to Hemerion and is never published from this repository
+- *(In progress)* tuning and consistency work on the F-16 check cases, and long float32 reference runs
 
 See [`doc/sensor_fusion.rst`](doc/sensor_fusion.rst) and [`TODO-sensor-fusion.md`](TODO-sensor-fusion.md) for the design and roadmap.
 
 ### Algorithmic Differentiation
 - **AD-friendly formulations** throughout — compatible with CppAD, dual numbers, and similar libraries
 - **CppAD-taped Jacobians** in the trim solver and the estimator: the process and measurement models tape through Eigen and are checked against finite differences
-- *(Planned)* CppADCodeGen export of the estimator Jacobians as plain C
+- **CppADCodeGen export** of the estimator Jacobians as plain C, behind the optional `codegen` vcpkg feature (host-side only; never linked into the library or the FMUs)
 
 ### Environment Models
 - **US1976 Standard Atmosphere** (temperature, pressure, density, speed of sound), with ISA + dT and sea-level pressure offsets re-integrated hydrostatically
@@ -93,7 +95,7 @@ See [`doc/sensor_fusion.rst`](doc/sensor_fusion.rst) and [`TODO-sensor-fusion.md
 ### Code Quality
 - **Post-modern C++23** design throughout
 - Enforces a **practical subset of the JSF AV C++ coding standard**
-- CI gates: Clang-Format · CMake-Format · CMake-Lint · IWYU · Clang-Tidy · Metrix++ cyclomatic complexity · AddressSanitizer / UBSan
+- CI gates: Clang-Format · CMake-Format · CMake-Lint · IWYU · Clang-Tidy · Metrix++ cyclomatic complexity · AddressSanitizer / UBSan · code coverage · architecture checks (dependency and constant rules, `tools/architecture`) · an estimator-only build · opt-in mutation testing
 
 The two CMake gates share their configuration in [`.cmake-format`](.cmake-format) and cover every
 `CMakeLists.txt` and `*.cmake` outside the pruned `build/`, `out/`, `vendor/` and `.venv/`
@@ -212,6 +214,9 @@ Each example below runs an atmospheric check case from **NASA TM-2015-218675** (
 | [Eigen](https://eigen.tuxfamily.org) | Linear algebra | vendored (`vendor/eigen`) |
 | [CppAD](https://coin-or.github.io/CppAD/) | Algorithmic differentiation | vcpkg (`vcpkg.json`) |
 | [nlohmann/json](https://github.com/nlohmann/json) | JSON configuration files | vendored (header-only) |
+| [spdlog](https://github.com/gabime/spdlog) | Simulation logging | vendored (`vendor/spdlog`) |
+| Janus | DAVE-ML model parsing (with its bundled pugixml) | vendored (`vendor/Janus`) |
+| [CppADCodeGen](https://github.com/joaoleal/CppADCodeGen) | Generating plain C from the estimator models (optional, host-side) | vcpkg feature `codegen` |
 | [fmu4cpp](https://github.com/markaren/fmu4cpp) | FMI/FMU export | vendored (`vendor/fmu4cpp`) |
 | [ecos](https://github.com/Ecos-platform/ecos) | FMI co-simulation engine (FMU smoke testing) | submodule (`vendor/ecos`) |
 | [Catch2 v3](https://github.com/catchorg/Catch2) | Unit testing | fetched at configure time |
@@ -260,6 +265,19 @@ at configure time — no separate `vcpkg install` step. Two caveats:
   leaves alone.
 - To build against a CppAD that is already installed system-wide, configure with
   `-DAETHERION_USE_VCPKG=OFF` and make sure the prefix is on `CMAKE_PREFIX_PATH`.
+
+### Estimator only
+
+The estimator (Math, Environment, Estimation, Replay) builds, tests and installs without the Dynamics component, the FMUs,
+the simulation layer or the `ecos` submodule:
+
+```bash
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DAETHERION_BUILD_DYNAMICS=OFF -DAETHERION_WITH_CPPADCG=OFF
+cmake --build build --parallel
+ctest --test-dir build
+```
+
+CI checks this on a checkout without submodules (the *Estimator-only build* workflow).
 
 ### Windows — Visual Studio
 
