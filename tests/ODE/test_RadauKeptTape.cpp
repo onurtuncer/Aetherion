@@ -45,7 +45,7 @@
 
 namespace {
     namespace Core = Aetherion::ODE::RKMK::Core;
-    namespace Lie = Aetherion::ODE::RKMK::Lie;
+    namespace Lie = Aetherion::Math::Lie;
     namespace Int = Aetherion::ODE::RKMK::Integrators;
     using Core::TapeParameter;
     using SE3d = Lie::SE3<double>;

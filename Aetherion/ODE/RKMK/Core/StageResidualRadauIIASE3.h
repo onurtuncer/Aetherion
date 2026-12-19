@@ -60,7 +60,7 @@ namespace Aetherion::ODE::RKMK::Core {
         [[nodiscard]] inline auto make_se3_from_qp(const Eigen::Quaterniond& qd,
             const Eigen::Vector3d& pd)
         {
-            using G = Aetherion::ODE::RKMK::Lie::SE3<S>;
+            using G = Aetherion::Math::Lie::SE3<S>;
 
             // Eigen stores the coefficients as (x, y, z, w).
             const Eigen::Quaternion<S> q(TapeParameter<S>(qd.coeffs()(3)),
@@ -79,7 +79,7 @@ namespace Aetherion::ODE::RKMK::Core {
                 return G::from_quat_translation(q, p);
             } else {
                 static_assert(always_false_v<S>,
-                    "Lie::SE3<S> must be constructible from (Eigen::Quaternion<S>, Vec3) "
+                    "Math::Lie::SE3<S> must be constructible from (Eigen::Quaternion<S>, Vec3) "
                     "or provide FromQuatTranslation / from_quat_translation.");
             }
         }
@@ -87,13 +87,13 @@ namespace Aetherion::ODE::RKMK::Core {
         template <class S>
         [[nodiscard]] inline auto se3_exp(const Vec6<S>& eta)
         {
-            using G = Aetherion::ODE::RKMK::Lie::SE3<S>;
+            using G = Aetherion::Math::Lie::SE3<S>;
             if constexpr (requires { G::Exp(eta); }) {
                 return G::Exp(eta);
             } else if constexpr (requires { G::exp(eta); }) {
                 return G::exp(eta);
             } else {
-                static_assert(always_false_v<S>, "Lie::SE3<S> must provide static Exp(eta) or exp(eta).");
+                static_assert(always_false_v<S>, "Math::Lie::SE3<S> must provide static Exp(eta) or exp(eta).");
             }
         }
 
@@ -102,7 +102,7 @@ namespace Aetherion::ODE::RKMK::Core {
         template <class S>
         [[nodiscard]] inline Mat6<S> se3_dexp_inv(const Vec6<S>& eta)
         {
-            return Aetherion::ODE::RKMK::Lie::SE3<S>::dexp_inv(eta);
+            return Aetherion::Math::Lie::SE3<S>::dexp_inv(eta);
         }
 
         // Left-trivialised variant: dexp^{-1} evaluated at -eta, as required by the
@@ -111,7 +111,7 @@ namespace Aetherion::ODE::RKMK::Core {
         template <class S>
         [[nodiscard]] inline Mat6<S> se3_dexp_inv_left(const Vec6<S>& eta)
         {
-            return Aetherion::ODE::RKMK::Lie::SE3<S>::dexp_inv_left(eta);
+            return Aetherion::Math::Lie::SE3<S>::dexp_inv_left(eta);
         }
 
         template <class G>

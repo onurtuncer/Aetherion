@@ -35,7 +35,7 @@ using Itgd = ODE::RKMK::Integrators::RadauIIA_RKMK_ProductSE3<KFd, CVFd, 7>;
 // ------------------------------------------------------------------------------
 namespace {
 
-    using SE3d = Lie::SE3<double>;
+    using SE3d = Math::Lie::SE3<double>;
 
     // --- KinematicsField doubles ---
 

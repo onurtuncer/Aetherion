@@ -52,7 +52,7 @@ namespace Aetherion::FlightDynamics {
     /// @param gust       Gust in body axes; only its linear part is used here.
     template <class S>
     [[nodiscard]] Eigen::Matrix<S, 3, 1>
-    AirRelativeVelocity_B(const ODE::RKMK::Lie::SE3<S>& g,
+    AirRelativeVelocity_B(const Math::Lie::SE3<S>& g,
         const Eigen::Matrix<S, 6, 1>& nu_B,
         const S& t,
         const Eigen::Vector3d& windECEF,
@@ -91,7 +91,7 @@ namespace Aetherion::FlightDynamics {
     /// angular velocity of the gust field.
     template <class S>
     [[nodiscard]] Eigen::Matrix<S, 3, 1>
-    AirRelativeRates_B(const ODE::RKMK::Lie::SE3<S>& g,
+    AirRelativeRates_B(const Math::Lie::SE3<S>& g,
         const Eigen::Matrix<S, 6, 1>& nu_B,
         const Environment::GustState& gust)
     {

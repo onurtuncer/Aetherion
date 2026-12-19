@@ -25,7 +25,7 @@
 #include <Aetherion/Estimation/MeasurementModels.h>
 
 using namespace Aetherion::Estimation;
-namespace SO3 = Aetherion::ODE::RKMK::Lie::SO3;
+namespace SO3 = Aetherion::Math::Lie::SO3;
 namespace WGS84 = Aetherion::Environment::WGS84;
 
 using Vec3 = Eigen::Vector3d;

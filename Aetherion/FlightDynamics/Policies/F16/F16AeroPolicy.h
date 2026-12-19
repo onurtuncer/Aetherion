@@ -134,7 +134,7 @@ namespace Aetherion::FlightDynamics {
         /// and TAS are formed from.
         template <class S>
         [[nodiscard]] Eigen::Matrix<S, 3, 1>
-        airRelativeVelocity_B(const ODE::RKMK::Lie::SE3<S>& g,
+        airRelativeVelocity_B(const Math::Lie::SE3<S>& g,
             const Eigen::Matrix<S, 6, 1>& nu_B,
             const S& t) const
         {
@@ -146,7 +146,7 @@ namespace Aetherion::FlightDynamics {
         /// velocity of the gust field.
         template <class S>
         [[nodiscard]] Eigen::Matrix<S, 3, 1>
-        airRelativeRates_B(const ODE::RKMK::Lie::SE3<S>& g,
+        airRelativeRates_B(const Math::Lie::SE3<S>& g,
             const Eigen::Matrix<S, 6, 1>& nu_B) const
         {
             return AirRelativeRates_B(g, nu_B, m_gust);
@@ -156,7 +156,7 @@ namespace Aetherion::FlightDynamics {
 
         template <class S>
         Spatial::Wrench<S>
-        operator()(const ODE::RKMK::Lie::SE3<S>& g,
+        operator()(const Math::Lie::SE3<S>& g,
             const Eigen::Matrix<S, 6, 1>& nu_B,
             S /*mass*/, S t) const
         {

@@ -28,7 +28,7 @@
 #include "SyntheticTruth.h"
 
 using namespace Aetherion::Estimation;
-namespace SO3 = Aetherion::ODE::RKMK::Lie::SO3;
+namespace SO3 = Aetherion::Math::Lie::SO3;
 
 using Vec3 = Eigen::Vector3d;
 using Mat3 = Eigen::Matrix3d;
@@ -322,7 +322,7 @@ TEST_CASE("Both conventions agree in normal operation", "[estimation][ekf]")
     // And the covariances agree through the adjoint of the estimate.
     const MatX Ad = [&] {
         MatX A = MatX::Identity(16, 16);
-        A.block<9, 9>(0, 0) = Aetherion::ODE::RKMK::Lie::SE23<double>::Adjoint(li.xEnd.X);
+        A.block<9, 9>(0, 0) = Aetherion::Math::Lie::SE23<double>::Adjoint(li.xEnd.X);
         return A;
     }();
     const MatX P_li_in_ri = Ad * li.P * Ad.transpose();

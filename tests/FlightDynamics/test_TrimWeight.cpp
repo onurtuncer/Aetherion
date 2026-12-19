@@ -34,7 +34,7 @@ using Catch::Matchers::WithinRel;
 
 namespace {
 
-    using SE3d = ODE::RKMK::Lie::SE3<double>;
+    using SE3d = Math::Lie::SE3<double>;
 
     constexpr double kDegRad = std::numbers::pi / 180.0;
     constexpr double kFt_m = 0.3048;

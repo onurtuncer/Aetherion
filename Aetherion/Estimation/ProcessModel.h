@@ -145,7 +145,7 @@ namespace Aetherion::Estimation {
         /// of dt).
         [[nodiscard]] State propagate(const State& x, const ImuSample<S>& u, const S& dt) const
         {
-            namespace SO3 = ODE::RKMK::Lie::SO3;
+            namespace SO3 = Math::Lie::SO3;
             const Vec3 w = u.gyro_rad_s - x.gyroBias;
             const Vec3 a = u.accel_m_s2 - x.accelBias;
             const Mat3 R_mid = x.X.R * SO3::Exp_R(Vec3(w * (S(0.5) * dt)));
@@ -180,7 +180,7 @@ namespace Aetherion::Estimation {
 
             if constexpr (C == ErrorConvention::RightInvariant)
             {
-                const typename ODE::RKMK::Lie::SE23<S>::Mat9 Ad = ODE::RKMK::Lie::SE23<S>::Adjoint(x.X);
+                const typename Math::Lie::SE23<S>::Mat9 Ad = Math::Lie::SE23<S>::Adjoint(x.X);
                 F.template block<3, 3>(iNu, iPhi) = Spatial::skew(g) - Gg * Spatial::skew(x.X.p);
                 F.template block<3, 3>(iNu, iRho) = Gg;
                 F.template block<3, 3>(iRho, iNu) = I;

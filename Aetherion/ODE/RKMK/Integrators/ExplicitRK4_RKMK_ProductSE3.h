@@ -34,7 +34,7 @@
 
 namespace Aetherion::ODE::RKMK::Integrators {
 
-    namespace Lie = Aetherion::ODE::RKMK::Lie;
+    namespace Lie = Aetherion::Math::Lie;
     namespace Core = Aetherion::ODE::RKMK::Core;
 
     template <class XiField, class FField, int EuclidDim = 7>

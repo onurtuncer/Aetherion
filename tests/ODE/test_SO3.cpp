@@ -21,7 +21,7 @@
 namespace {
     using Vec3d = Eigen::Vector3d;
     using Mat3d = Eigen::Matrix3d;
-    namespace SO3 = Aetherion::ODE::RKMK::Lie::SO3;
+    namespace SO3 = Aetherion::Math::Lie::SO3;
     using Catch::Matchers::WithinAbs;
 
     constexpr double kPi = std::numbers::pi;

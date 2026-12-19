@@ -22,7 +22,7 @@
 #include <Aetherion/Estimation/MeasurementModels.h>
 
 using namespace Aetherion::Estimation;
-namespace SO3 = Aetherion::ODE::RKMK::Lie::SO3;
+namespace SO3 = Aetherion::Math::Lie::SO3;
 
 using Vec3 = Eigen::Vector3d;
 using Mat3 = Eigen::Matrix3d;
@@ -188,7 +188,7 @@ TEST_CASE("Charts - wrong maps are detected", "[adr0002][charts][negative]")
         REQUIRE((r.H * errorMap<double>(cfg(), x.X, kLI, kRI) - l.H).cwiseAbs().maxCoeff() > 1e-3);
         // Using the transpose of Ad in place of the inverse.
         MatX M_wrong = MatX::Identity(n, n);
-        M_wrong.block<9, 9>(0, 0) = Aetherion::ODE::RKMK::Lie::SE23<double>::Adjoint(x.X).transpose();
+        M_wrong.block<9, 9>(0, 0) = Aetherion::Math::Lie::SE23<double>::Adjoint(x.X).transpose();
         REQUIRE((T * r.H * M_wrong - l.H).cwiseAbs().maxCoeff() > 1e-3);
         // Using R in place of R^T on the innovation.
         REQUIRE((x.X.R * r.z - l.z).norm() > 1e-3);

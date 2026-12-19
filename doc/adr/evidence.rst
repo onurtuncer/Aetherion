@@ -166,7 +166,7 @@ ADR-0003: Lie groups and manifolds
   are unchanged. The Radau residual calls dexp_inv directly. Details and
   measurements: :doc:`0003-inventory`.
 
-Open: namespace and quaternion-renormalisation findings of
+Open: the ``Core`` scalar-helper namespace noted under finding 4 of
 :doc:`0003-inventory`, MSVC evidence; extract Math without behavior changes is
 done under ADR-0001.
 

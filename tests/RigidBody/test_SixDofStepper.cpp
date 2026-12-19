@@ -65,9 +65,9 @@ namespace {
 
     // GEO position: [42164e3, 0, 0] metres in ECI frame.
     // At this radius gravity magnitude ~ 0.224 m/s^2.
-    ODE::RKMK::Lie::SE3<double> geo_pose()
+    Math::Lie::SE3<double> geo_pose()
     {
-        ODE::RKMK::Lie::SE3<double> g = ODE::RKMK::Lie::SE3<double>::Identity();
+        Math::Lie::SE3<double> g = Math::Lie::SE3<double>::Identity();
         g.p(0) = 42164.0e3;
         return g;
     }
@@ -220,7 +220,7 @@ TEST_CASE("SixDoFStepper -- resting body stays nearly at rest over short window"
 // --------------------------------------------------------------------------
 // [stepper][manifold]
 // --------------------------------------------------------------------------
-TEST_CASE("SixDoFStepper -- g1 stays on SE(3): quaternion norm = 1",
+TEST_CASE("SixDoFStepper -- g1 stays on SE(3): R is orthonormal",
     "[stepper][manifold]")
 {
     TestStepper stepper{ unit_sphere() };
@@ -230,8 +230,9 @@ TEST_CASE("SixDoFStepper -- g1 stays on SE(3): quaternion norm = 1",
         auto res = stepper.step(i * 0.05, s, 0.05);
         REQUIRE(res.converged);
 
-        const double qnorm = res.g1.q.norm();
-        REQUIRE(qnorm == Catch::Approx(1.0).epsilon(1e-12));
+        const double orth = (res.g1.R.transpose() * res.g1.R - Eigen::Matrix3d::Identity()).norm();
+        REQUIRE(orth < 1e-12);
+        REQUIRE(res.g1.rotation().norm() == Catch::Approx(1.0).epsilon(1e-12));
 
         s = TestStepper::unpack(res);
     }
@@ -278,7 +279,7 @@ TEST_CASE("SixDoFStepper -- symmetric torque-free body conserves rotational KE",
 
     // Pure spin -- no translation, no gravity, no external forces.
     StateD s = rest_state();
-    s.g = ODE::RKMK::Lie::SE3<double>::Identity(); // origin, no gravity
+    s.g = Math::Lie::SE3<double>::Identity(); // origin, no gravity
     s.nu_B << 1.0, 0.5, 0.25, 0.0, 0.0, 0.0;
 
     double ke0 = ke(s);

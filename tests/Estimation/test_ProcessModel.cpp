@@ -26,7 +26,7 @@
 #include <Aetherion/Estimation/ProcessModel.h>
 
 using namespace Aetherion::Estimation;
-namespace SO3 = Aetherion::ODE::RKMK::Lie::SO3;
+namespace SO3 = Aetherion::Math::Lie::SO3;
 
 using Vec3 = Eigen::Vector3d;
 using Mat3 = Eigen::Matrix3d;
@@ -114,7 +114,7 @@ TEST_CASE("SO(3): Log inverts Exp, J_l^-1 inverts J_l, including small angles", 
 
 TEST_CASE("SE2(3): composition, inverse, Exp/Log, adjoint", "[estimation][se23]")
 {
-    using G = Aetherion::ODE::RKMK::Lie::SE23<double>;
+    using G = Aetherion::Math::Lie::SE23<double>;
     Vec9 xi;
     xi << 0.3, -0.2, 1.1, 5.0, -2.0, 1.0, 100.0, 50.0, -20.0;
     const G X = G::Exp(xi);
@@ -185,7 +185,7 @@ TEST_CASE("retract and error are exact inverses in both conventions", "[estimati
         // exact for the group part because Xhat Exp(xi) Xhat^-1 = Exp(Ad xi)).
         const auto y = x.retract<ErrorConvention::LeftInvariant>(cfg, d);
         const VecX eR = x.error<ErrorConvention::RightInvariant>(cfg, y);
-        const Vec9 expected = Aetherion::ODE::RKMK::Lie::SE23<double>::Adjoint(x.X) * d.head<9>();
+        const Vec9 expected = Aetherion::Math::Lie::SE23<double>::Adjoint(x.X) * d.head<9>();
         REQUIRE((eR.head<9>() - expected).norm() < 1e-9);
         REQUIRE((eR.tail<7>() - d.tail<7>()).norm() < 1e-12);
     }

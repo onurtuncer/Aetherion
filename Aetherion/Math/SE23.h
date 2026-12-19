@@ -27,7 +27,7 @@
 // The rotation is stored as a matrix only (no quaternion), so the type is
 // plain enough to tape.
 //
-// The group lives in Aetherion::ODE::RKMK::Lie next to SO3 and SE3. It used to be declared in Aetherion::Estimation;
+// The group lives in Aetherion::Math::Lie next to SO3 and SE3. It used to be declared in Aetherion::Estimation;
 // the Estimation alias and its <Aetherion/Estimation/SE23.h> header were removed in v0.21.0.
 // ------------------------------------------------------------------------------
 
@@ -43,7 +43,7 @@
 #include <Aetherion/Math/Lie/SO3.h>
 #include <Aetherion/Spatial/Skew.h>
 
-namespace Aetherion::ODE::RKMK::Lie {
+namespace Aetherion::Math::Lie {
 
     template <class S>
     struct SE23
@@ -129,4 +129,4 @@ namespace Aetherion::ODE::RKMK::Lie {
         }
     };
 
-} // namespace Aetherion::ODE::RKMK::Lie
+} // namespace Aetherion::Math::Lie

@@ -170,7 +170,7 @@ namespace Aetherion::Estimation::CodeGenTest {
     /// series branch (the error of a state against itself is the identity).
     inline Point pointA()
     {
-        namespace SO3 = ODE::RKMK::Lie::SO3;
+        namespace SO3 = Math::Lie::SO3;
         Point p;
         p.x.X.R = SO3::Exp_R(Eigen::Vector3d(0.3, -0.2, 1.1));
         p.x.X.v = Eigen::Vector3d(120.0, 40.0, -5.0);
@@ -193,7 +193,7 @@ namespace Aetherion::Estimation::CodeGenTest {
     /// frozen at the taping point (A) cannot match the reference here.
     inline Point pointB()
     {
-        namespace SO3 = ODE::RKMK::Lie::SO3;
+        namespace SO3 = Math::Lie::SO3;
         Point p;
         p.delta = { 0.15, -0.1, 0.17, 1.5, -0.7, 0.3, 25.0, -12.0, 6.0, 4e-4, -3e-4, 2e-4, 0.02, -0.01, 0.015, 3.0 };
         p.x.X.R = SO3::Exp_R(Eigen::Vector3d(-1.2, 0.4, 2.3));

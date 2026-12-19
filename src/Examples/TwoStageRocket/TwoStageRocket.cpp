@@ -191,8 +191,7 @@ namespace Aetherion::Examples::TwoStageRocket {
             x0_flat[Layout::IDX_Q + 1],
             x0_flat[Layout::IDX_Q + 2],
             x0_flat[Layout::IDX_Q + 3]);
-        x0.g.q = q.normalized();
-        x0.g.R = x0.g.q.toRotationMatrix();
+        x0.g.R = q.normalized().toRotationMatrix();
 
         x0.nu_B << x0_flat[Layout::IDX_W],
             x0_flat[Layout::IDX_W + 1],

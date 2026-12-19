@@ -88,7 +88,7 @@ namespace {
     StateD initial_state()
     {
         StateD s;
-        s.g = Lie::SE3<double>::Identity();
+        s.g = Math::Lie::SE3<double>::Identity();
         s.nu_B << kOmega0, kV0;
         s.m = 1.0;
         return s;

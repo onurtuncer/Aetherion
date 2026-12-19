@@ -15,7 +15,7 @@
 #include <cppad/cppad.hpp>
 #endif
 
-namespace Aetherion::ODE::RKMK::Lie::Math {
+namespace Aetherion::Math::Lie::Math {
 
     // -------------------------------------------------------------------------
     // Scalar traits
@@ -67,4 +67,4 @@ namespace Aetherion::ODE::RKMK::Lie::Math {
     template <class...>
     inline constexpr bool always_false_v = false;
 
-} // namespace Aetherion::ODE::RKMK::Lie::Math
+} // namespace Aetherion::Math::Lie::Math

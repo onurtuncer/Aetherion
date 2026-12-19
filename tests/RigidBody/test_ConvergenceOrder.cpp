@@ -126,7 +126,7 @@ namespace {
     StateD sphere_initial_state()
     {
         StateD s;
-        s.g = Lie::SE3<double>::Identity();
+        s.g = Math::Lie::SE3<double>::Identity();
         s.nu_B << 1.0, 0.5, 0.25,
             0.0, 0.0, 0.0;
         s.m = 1.0;
@@ -138,7 +138,7 @@ namespace {
     StateD asymmetric_initial_state()
     {
         StateD s;
-        s.g = Lie::SE3<double>::Identity();
+        s.g = Math::Lie::SE3<double>::Identity();
         s.nu_B << 1.0, 2.0, 0.5,
             50.0, 5.0, -3.0;
         s.m = 1.0;

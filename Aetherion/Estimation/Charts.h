@@ -165,7 +165,7 @@ namespace Aetherion::Estimation {
     /// Exact, not a first-order approximation (xi_R = Ad_X xi_L).
     template <class S>
     [[nodiscard]] Eigen::Matrix<S, Eigen::Dynamic, Eigen::Dynamic>
-    errorMap(const Configuration& cfg, const ODE::RKMK::Lie::SE23<S>& X, ErrorConvention from, ErrorConvention to)
+    errorMap(const Configuration& cfg, const Math::Lie::SE23<S>& X, ErrorConvention from, ErrorConvention to)
     {
         using MatX = Eigen::Matrix<S, Eigen::Dynamic, Eigen::Dynamic>;
         const int n = cfg.dimension();
@@ -173,7 +173,7 @@ namespace Aetherion::Estimation {
         if (from == to)
             return M;
         const int nav = cfg.offset(BlockId::NavCore);
-        const auto Ad = ODE::RKMK::Lie::SE23<S>::Adjoint(X);
+        const auto Ad = Math::Lie::SE23<S>::Adjoint(X);
         if (from == ErrorConvention::LeftInvariant)
             M.template block<9, 9>(nav, nav) = Ad;
         else
@@ -185,7 +185,7 @@ namespace Aetherion::Estimation {
     /// R^T from LCI to body, R from body to LCI, the identity otherwise.
     template <class S>
     [[nodiscard]] Eigen::Matrix<S, Eigen::Dynamic, Eigen::Dynamic>
-    innovationMap(MeasurementId id, const ODE::RKMK::Lie::SE23<S>& X, ErrorConvention from, ErrorConvention to)
+    innovationMap(MeasurementId id, const Math::Lie::SE23<S>& X, ErrorConvention from, ErrorConvention to)
     {
         using MatX = Eigen::Matrix<S, Eigen::Dynamic, Eigen::Dynamic>;
         const int m = measurementSpec(id).dim;
@@ -205,7 +205,7 @@ namespace Aetherion::Estimation {
     [[nodiscard]] Eigen::Matrix<S, Eigen::Dynamic, Eigen::Dynamic>
     convertJacobian(const Configuration& cfg,
         MeasurementId id,
-        const ODE::RKMK::Lie::SE23<S>& X,
+        const Math::Lie::SE23<S>& X,
         const Eigen::Matrix<S, Eigen::Dynamic, Eigen::Dynamic>& H_from,
         ErrorConvention from,
         ErrorConvention to)
@@ -217,7 +217,7 @@ namespace Aetherion::Estimation {
     template <class S>
     [[nodiscard]] Eigen::Matrix<S, Eigen::Dynamic, Eigen::Dynamic>
     convertCovariance(const Configuration& cfg,
-        const ODE::RKMK::Lie::SE23<S>& X,
+        const Math::Lie::SE23<S>& X,
         const Eigen::Matrix<S, Eigen::Dynamic, Eigen::Dynamic>& P_from,
         ErrorConvention from,
         ErrorConvention to)
@@ -230,7 +230,7 @@ namespace Aetherion::Estimation {
     template <class S>
     [[nodiscard]] Eigen::Matrix<S, Eigen::Dynamic, Eigen::Dynamic>
     convertMeasurementCovariance(MeasurementId id,
-        const ODE::RKMK::Lie::SE23<S>& X,
+        const Math::Lie::SE23<S>& X,
         const Eigen::Matrix<S, Eigen::Dynamic, Eigen::Dynamic>& R_from,
         ErrorConvention from,
         ErrorConvention to)

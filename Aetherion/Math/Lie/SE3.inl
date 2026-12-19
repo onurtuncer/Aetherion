@@ -12,20 +12,18 @@
 
 #include <utility>
 
-namespace Aetherion::ODE::RKMK::Lie {
+namespace Aetherion::Math::Lie {
 
     template <class Scalar>
     SE3<Scalar>::SE3(const Mat3& R_in, Vec3 p_in)
-        : q(Eigen::Quaternion<Scalar>(R_in).normalized())
-        , R(q.toRotationMatrix())
+        : R(R_in)
         , p(std::move(p_in))
     {
     }
 
     template <class Scalar>
     SE3<Scalar>::SE3(const Eigen::Quaternion<Scalar>& q_in, Vec3 p_in)
-        : q(q_in.normalized())
-        , R(q.toRotationMatrix())
+        : R(q_in.normalized().toRotationMatrix())
         , p(std::move(p_in))
     {
     }
@@ -35,8 +33,6 @@ namespace Aetherion::ODE::RKMK::Lie {
     {
         SE3 out;
         out.R = R.transpose();
-        out.q = Eigen::Quaternion<Scalar>(out.R);
-        out.q.normalize();
         out.p = -(out.R * p);
         return out;
     }
@@ -71,7 +67,7 @@ namespace Aetherion::ODE::RKMK::Lie {
     template <class Scalar>
     typename SE3<Scalar>::Mat6 SE3<Scalar>::dexp_inv(const Tangent& x)
     {
-        // J_l(x) = [[J, 0], [Q, J]] with J = SO3::LeftJacobian(w) and Q(w, v) from Core::so3_Qcoeffs, so
+        // J_l(x) = [[J, 0], [Q, J]] with J = SO3::LeftJacobian(w) and Q(w, v) from ODE::RKMK::Core::so3_Qcoeffs, so
         //   J_l(x)^-1 = [[J^-1, 0], [-J^-1 Q J^-1, J^-1]]
         // exactly, for every |w| (ADR-0003). The earlier series I - ad/2 + ad^2/12 - ad^4/720 stopped at ad^4
         // and lost accuracy for large arguments (residual 3e-3 at 1.6 rad).
@@ -83,10 +79,10 @@ namespace Aetherion::ODE::RKMK::Lie {
 
         const Scalar theta2 = w.squaredNorm();
         Scalar A{}, B{}, C{};
-        Core::so3_ABC(theta2, A, B, C);
+        ODE::RKMK::Core::so3_ABC(theta2, A, B, C);
         (void)A;
         Scalar q2{}, q3{};
-        Core::so3_Qcoeffs(theta2, B, C, q2, q3);
+        ODE::RKMK::Core::so3_Qcoeffs(theta2, B, C, q2, q3);
 
         const Mat3 WV = W * V;
         const Mat3 VW = V * W;
@@ -102,4 +98,4 @@ namespace Aetherion::ODE::RKMK::Lie {
         return out;
     }
 
-} // namespace Aetherion::ODE::RKMK::Lie
+} // namespace Aetherion::Math::Lie

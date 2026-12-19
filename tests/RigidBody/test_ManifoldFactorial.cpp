@@ -99,7 +99,7 @@ namespace {
     StateD se3_initial_state()
     {
         StateD s;
-        s.g = Lie::SE3<double>::Identity();
+        s.g = Math::Lie::SE3<double>::Identity();
         s.nu_B << kOmega0, kV0;
         s.m = 1.0;
         return s;
@@ -373,7 +373,7 @@ namespace {
         double c_lin{ 0.0 };
 
         template <class S>
-        Spatial::Wrench<S> operator()(const Lie::SE3<S>&,
+        Spatial::Wrench<S> operator()(const Math::Lie::SE3<S>&,
             const Eigen::Matrix<S, 6, 1>& nu_B,
             S, S) const
         {

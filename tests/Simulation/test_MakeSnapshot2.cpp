@@ -24,7 +24,6 @@ static RigidBody::StateD makeState()
 {
     RigidBody::StateD s;
     s.g.R = Eigen::Matrix3d::Identity();
-    s.g.q = Eigen::Quaterniond::Identity();
     s.g.p = Eigen::Vector3d(6.6e6, 0.0, 0.0);
     s.nu_B.setZero();
     s.nu_B(4) = 7700.0; // v_B_y ≈ orbital speed [m/s]

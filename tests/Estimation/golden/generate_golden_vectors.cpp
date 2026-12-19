@@ -106,7 +106,7 @@ namespace {
     template <Est::ErrorConvention C>
     Golden::File build(const Est::Configuration& cfg, const std::string& configName, double duration)
     {
-        namespace SO3 = Aetherion::ODE::RKMK::Lie::SO3;
+        namespace SO3 = Aetherion::Math::Lie::SO3;
         const Est::LciFrame<double> frame = Est::LciFrame<double>::FromGeodetic(41.1 * kDeg, 29.0 * kDeg, 120.0, 1.2);
         const Est::ProcessNoise<double> noise{ 2e-4, 5e-3, 2e-6, 2e-5, 0.05 }; // the replay default
         const SyntheticTruth truth;

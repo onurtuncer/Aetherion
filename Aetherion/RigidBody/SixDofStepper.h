@@ -100,7 +100,7 @@ namespace Aetherion::RigidBody {
         static constexpr int kTwistDim = 6;
 
         using KinematicsField = KinematicsXiField;
-        using SE3d = ODE::RKMK::Lie::SE3<double>;
+        using SE3d = Math::Lie::SE3<double>;
         using VecE = Eigen::Matrix<double, EuclidDim, 1>;
         using Integrator = IntegratorPolicy;
         using StepResult = typename Integrator::StepResult;

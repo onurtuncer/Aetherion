@@ -405,8 +405,7 @@ public:
         m_state.g.p = Eigen::Vector3d(x0vec[L::IDX_P], x0vec[L::IDX_P + 1], x0vec[L::IDX_P + 2]);
         const Eigen::Quaterniond q0(x0vec[L::IDX_Q], x0vec[L::IDX_Q + 1],
             x0vec[L::IDX_Q + 2], x0vec[L::IDX_Q + 3]);
-        m_state.g.q = q0.normalized();
-        m_state.g.R = m_state.g.q.toRotationMatrix();
+        m_state.g.R = (q0.normalized()).toRotationMatrix();
         m_state.nu_B << x0vec[L::IDX_W], x0vec[L::IDX_W + 1], x0vec[L::IDX_W + 2],
             x0vec[L::IDX_V], x0vec[L::IDX_V + 1], x0vec[L::IDX_V + 2];
         m_state.m = x0vec[L::IDX_M];
@@ -500,7 +499,7 @@ public:
                                          "the Dryden statistics are defined for a fixed step.");
                     m_turbStepWarned = true;
                 }
-                const Aetherion::ODE::RKMK::Lie::SE3<double> g_now(m_state.g.R, m_state.g.p);
+                const Aetherion::Math::Lie::SE3<double> g_now(m_state.g.R, m_state.g.p);
                 const double V = vf.aero.airRelativeVelocity_B<double>(g_now, m_state.nu_B, t_local).norm();
                 const AE_ENV::GustState gust = m_turb->step(step, V);
                 vf.aero.setGust(gust);
@@ -1061,7 +1060,6 @@ private:
             for (int j = 0; j < 3; ++j)
                 m_state.g.R(i, j) = state_.R[(i * 3) + j];
         // Re-derive quaternion from rotation matrix (SE3 keeps both in sync)
-        m_state.g.q = Eigen::Quaterniond(m_state.g.R).normalized();
         m_state.g.p = Eigen::Vector3d(state_.r_I[0], state_.r_I[1], state_.r_I[2]);
         for (int i = 0; i < 6; ++i)
             m_state.nu_B(i) = state_.nu_B[i];
@@ -1166,7 +1164,7 @@ private:
         // Alpha and beta from the same air-relative velocity the aero policy
         // formed its forces from (Earth-surface velocity, steady wind and gust
         // all subtracted), so out.alpha_deg agrees with out.aero_F*_N.
-        const Aetherion::ODE::RKMK::Lie::SE3<double> g_now(m_state.g.R, m_state.g.p);
+        const Aetherion::Math::Lie::SE3<double> g_now(m_state.g.R, m_state.g.p);
         const Eigen::Vector3d v_rel = vf.aero.airRelativeVelocity_B<double>(g_now, m_state.nu_B, t);
         const double vt = std::sqrt(v_rel.squaredNorm() + 1.0e-30);
         state_.alpha_deg = std::atan2(v_rel.z(), v_rel.x() + 1.0e-12) * (180.0 / std::numbers::pi);

@@ -25,7 +25,7 @@ namespace Aetherion::FlightDynamics {
     {
         template <class S>
         Spatial::Wrench<S>
-        operator()(const ODE::RKMK::Lie::SE3<S>&, S) const
+        operator()(const Math::Lie::SE3<S>&, S) const
         {
             Spatial::Wrench<S> w{};
             w.f.setZero();
@@ -48,7 +48,7 @@ namespace Aetherion::FlightDynamics {
 
         template <class S>
         Spatial::Wrench<S>
-        operator()(const ODE::RKMK::Lie::SE3<S>& g, S mass) const
+        operator()(const Math::Lie::SE3<S>& g, S mass) const
         {
             const Environment::Vec3<S> r{ g.p(0), g.p(1), g.p(2) };
             const auto g_arr = Environment::CentralGravity(r, S(mu));
@@ -81,7 +81,7 @@ namespace Aetherion::FlightDynamics {
 
         template <class S>
         Spatial::Wrench<S>
-        operator()(const ODE::RKMK::Lie::SE3<S>& g, S mass) const
+        operator()(const Math::Lie::SE3<S>& g, S mass) const
         {
             const Environment::Vec3<S> r{ g.p(0), g.p(1), g.p(2) };
             const auto g_arr = Environment::J2(r, S(mu), S(Re), S(J2));

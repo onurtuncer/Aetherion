@@ -63,7 +63,7 @@ namespace Aetherion::RigidBody {
         [[nodiscard]]
         Eigen::Matrix<S, 6, 1> operator()(
             const S& /*t*/,
-            const ODE::RKMK::Lie::SE3<S>& /*g*/,
+            const Math::Lie::SE3<S>& /*g*/,
             const Eigen::Matrix<S, 6, 1>& xi) const noexcept
         {
             return xi;

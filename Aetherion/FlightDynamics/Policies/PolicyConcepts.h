@@ -23,7 +23,7 @@ namespace Aetherion::FlightDynamics {
         template <class P, class S>
         concept GravityPolicyFor =
             requires(const P& p,
-                const ODE::RKMK::Lie::SE3<S>& g,
+                const Math::Lie::SE3<S>& g,
                 S mass) {
                 {
                     p(g, mass)
@@ -33,7 +33,7 @@ namespace Aetherion::FlightDynamics {
         template <class P, class S>
         concept AeroPolicyFor =
             requires(const P& p,
-                const ODE::RKMK::Lie::SE3<S>& g,
+                const Math::Lie::SE3<S>& g,
                 const Eigen::Matrix<S, 6, 1>& nu_B,
                 S mass, S t) {
                 {

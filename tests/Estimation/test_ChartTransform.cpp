@@ -38,7 +38,7 @@ namespace {
         const Mat3 R = (Eigen::AngleAxisd(yaw, Vec3::UnitZ()) * Eigen::AngleAxisd(pitch, Vec3::UnitY()) *
                         Eigen::AngleAxisd(roll, Vec3::UnitX()))
                            .toRotationMatrix();
-        x.X = Aetherion::ODE::RKMK::Lie::SE23<double>(R, Vec3(120.0, -35.0, 8.0), Vec3(2400.0, -1800.0, 950.0));
+        x.X = Aetherion::Math::Lie::SE23<double>(R, Vec3(120.0, -35.0, 8.0), Vec3(2400.0, -1800.0, 950.0));
         x.gyroBias = Vec3(1e-3, -2e-3, 5e-4);
         x.accelBias = Vec3(0.02, 0.01, -0.03);
         x.baroBias = 4.0;
@@ -49,7 +49,7 @@ namespace {
     MatX adjointOnError(const State& x)
     {
         MatX J = MatX::Identity(cfg().dimension(), cfg().dimension());
-        J.block<9, 9>(cfg().offset(BlockId::NavCore), cfg().offset(BlockId::NavCore)) = Aetherion::ODE::RKMK::Lie::SE23<double>::Adjoint(x.X);
+        J.block<9, 9>(cfg().offset(BlockId::NavCore), cfg().offset(BlockId::NavCore)) = Aetherion::Math::Lie::SE23<double>::Adjoint(x.X);
         return J;
     }
 

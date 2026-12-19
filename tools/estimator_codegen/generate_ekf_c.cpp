@@ -192,7 +192,7 @@ namespace {
     {
         constexpr double deg = std::numbers::pi / 180.0;
         Est::EstimationState<double> x;
-        x.X.R = Aetherion::ODE::RKMK::Lie::SO3::Exp_R(Eigen::Vector3d(0.3, -0.2, 1.1));
+        x.X.R = Aetherion::Math::Lie::SO3::Exp_R(Eigen::Vector3d(0.3, -0.2, 1.1));
         x.X.v = Eigen::Vector3d(120.0, 40.0, -5.0);
         x.X.p = Eigen::Vector3d(8000.0, -3000.0, -1500.0);
         x.gyroBias = Eigen::Vector3d(0.002, -0.001, 0.0015);
