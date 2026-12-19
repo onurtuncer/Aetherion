@@ -25,6 +25,8 @@
 //   SO3::Log_R(R)                → rotation vector w with Exp_R(w) = R
 //   SO3::LeftJacobian(w)         → 3×3 left Jacobian  J_l(w)
 //   SO3::LeftJacobianInverse(w)  → J_l(w)^-1 in closed form
+//   SO3::IsRotation(R, tol)      → validity test (arithmetic scalars)
+//   SO3::Log_R_checked(R, tol)   → std::optional rotation vector, nullopt on invalid R
 //
 // Log_R and LeftJacobianInverse were added for the SE2(3) estimator
 // (Math/SE23.h); both are AD-safe by the same CondExp switch as
@@ -33,7 +35,11 @@
 
 #pragma once
 
+#include <cmath>
+#include <limits>
 #include <numbers>
+#include <optional>
+#include <type_traits>
 
 #include <Eigen/Dense>
 
@@ -130,6 +136,13 @@ namespace Aetherion::ODE::RKMK::Lie::SO3 {
     // -------------------------------------------------------------------------
     // Log_R(R)
     //
+    // Domain (ADR-0003): R must be a rotation matrix. Log_R is the unchecked path: it has no validity branch so
+    // that its AD tape and generated code stay unchanged, and it does NOT detect invalid input. Observed on
+    // invalid input: Log_R(2 I) = 0 (the trace is clamped), Log_R(0) = pi about the x axis, a NaN entry
+    // propagates. The clamp is there for roundoff of a true rotation only. Callers that cannot guarantee a
+    // rotation (external data, replayed files, long products without re-orthonormalisation) use IsRotation() or
+    // Log_R_checked() below, which are value-based and available for arithmetic scalars.
+    //
     // Rotation vector of R: theta = acos((tr R - 1)/2), axis from the
     // antisymmetric part, w = theta/(2 sin theta) · vee(R - Rᵀ). The series
     // 1 + sin²theta/6 replaces theta/sin(theta) below theta = 1e-4. Within
@@ -214,6 +227,49 @@ namespace Aetherion::ODE::RKMK::Lie::SO3 {
         for (int i = 0; i < 3; ++i)
             w(i) = Core::condexp_lt(s2, eps2, Core::condexp_lt(c, S(0), w_pi(i), w_sin(i)), w_sin(i));
         return w;
+    }
+
+    // -------------------------------------------------------------------------
+    // IsRotation(R, tol), Log_R_checked(R, tol)
+    //
+    // Validity test and checked logarithm for arithmetic scalars (double, float). R is accepted when every entry
+    // is finite, max|R^T R - I| <= tol and |det R - 1| <= tol. Nothing is projected: an input that fails is
+    // reported, not repaired, and Log_R_checked returns std::nullopt for it. The default tolerance (DefaultRotationTolerance) is far above the
+    // orthogonality drift of a few thousand rotation products in the scalar's own precision and far below any input that is
+    // not meant to be a rotation. Not available for AD scalars: validity there would be a branch on a recorded
+    // value; check the value before recording.
+    // -------------------------------------------------------------------------
+    /// Default validity tolerance: 1e-6 for double, and 1000 machine epsilons where that is larger (about 1.2e-4 for
+    /// float), so ordinary roundoff drift of a float filter is not reported as an invalid rotation.
+    template <class S>
+        requires std::is_arithmetic_v<S>
+    [[nodiscard]] constexpr S DefaultRotationTolerance()
+    {
+        const S fromEpsilon = S(1000) * std::numeric_limits<S>::epsilon();
+        return fromEpsilon > S(1e-6) ? fromEpsilon : S(1e-6);
+    }
+
+    template <class S>
+        requires std::is_arithmetic_v<S>
+    [[nodiscard]] inline bool IsRotation(const Eigen::Matrix<S, 3, 3>& R, S tol = DefaultRotationTolerance<S>())
+    {
+        if (!R.allFinite()) {
+            return false;
+        }
+        const S orthogonality = (R.transpose() * R - Eigen::Matrix<S, 3, 3>::Identity()).cwiseAbs().maxCoeff();
+        const S handedness = std::abs(R.determinant() - S(1));
+        return orthogonality <= tol && handedness <= tol;
+    }
+
+    template <class S>
+        requires std::is_arithmetic_v<S>
+    [[nodiscard]] inline std::optional<Eigen::Matrix<S, 3, 1>> Log_R_checked(const Eigen::Matrix<S, 3, 3>& R,
+        S tol = DefaultRotationTolerance<S>())
+    {
+        if (!IsRotation<S>(R, tol)) {
+            return std::nullopt;
+        }
+        return Log_R<S>(R);
     }
 
 } // namespace Aetherion::ODE::RKMK::Lie::SO3

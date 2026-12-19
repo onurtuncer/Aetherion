@@ -20,8 +20,13 @@
 
 #include <array>
 #include <cmath>
+#include <algorithm>
 #include <functional>
+#include <limits>
 #include <numbers>
+#include <vector>
+
+#include <cppad/cppad.hpp>
 
 #include <Eigen/Dense>
 
@@ -176,6 +181,9 @@ namespace {
 
     MatrixXd Identity(int n) { return MatrixXd::Identity(n, n); }
 
+    /// Row-major index of a 6x6 entry, widened before the arithmetic.
+    std::size_t flat(int r, int c) { return (static_cast<std::size_t>(r) * 6U) + static_cast<std::size_t>(c); }
+
     /// A fixed nonidentity base point of the matrix group: rotation about a skew axis plus translations.
     MatrixXd BasePoint(const Kind& k)
     {
@@ -320,6 +328,45 @@ TEST_CASE("SO3: Log_R inverts Exp_R as a group element near the cut at pi, and a
     }
 }
 
+TEST_CASE("SO3: IsRotation and Log_R_checked report invalid input instead of projecting it",
+    "[math][adr0003][so3][log][domain]")
+{
+    using Mat3 = Eigen::Matrix3d;
+    const Mat3 R = Lie::SO3::Exp_R<double>(Vector3d(0.3, -0.5, 0.8));
+
+    // valid input: identical to the unchecked path
+    REQUIRE(Lie::SO3::IsRotation<double>(R));
+    const auto ok = Lie::SO3::Log_R_checked<double>(R);
+    REQUIRE(ok.has_value());
+    CHECK((ok.value_or(Vector3d::Constant(std::nan(""))) - Lie::SO3::Log_R<double>(R)).norm() == 0.0);
+    // drift well inside the tolerance is still accepted
+    CHECK(Lie::SO3::IsRotation<double>(Mat3(R * (1.0 + 1e-9))));
+
+    // the cases the unchecked Log_R handles silently
+    CHECK_FALSE(Lie::SO3::IsRotation<double>(Mat3(2.0 * Mat3::Identity())));
+    CHECK_FALSE(Lie::SO3::IsRotation<double>(Mat3(Mat3::Zero())));
+    CHECK_FALSE(Lie::SO3::IsRotation<double>(Mat3(R * 1.001))); // scaled
+    CHECK_FALSE(Lie::SO3::IsRotation<double>(Mat3(-R)));        // det = -1
+    Mat3 reflection = Mat3::Identity();
+    reflection(2, 2) = -1.0;
+    CHECK_FALSE(Lie::SO3::IsRotation<double>(reflection));
+    Mat3 notNumber = R;
+    notNumber(1, 1) = std::nan("");
+    CHECK_FALSE(Lie::SO3::IsRotation<double>(notNumber));
+    notNumber(1, 1) = std::numeric_limits<double>::infinity();
+    CHECK_FALSE(Lie::SO3::IsRotation<double>(notNumber));
+    CHECK_FALSE(Lie::SO3::Log_R_checked<double>(Mat3(2.0 * Mat3::Identity())).has_value());
+    CHECK_FALSE(Lie::SO3::Log_R_checked<double>(Mat3(Mat3::Zero())).has_value());
+    CHECK_FALSE(Lie::SO3::Log_R_checked<double>(notNumber).has_value());
+
+    // a rotation product that has drifted off the group by roundoff accumulation is still a rotation
+    Mat3 P = Mat3::Identity();
+    const Mat3 step = Lie::SO3::Exp_R<double>(Vector3d(0.01, 0.02, -0.015));
+    for (int i = 0; i < 5000; ++i) P = P * step;
+    CHECK(Lie::SO3::IsRotation<double>(P));
+    CHECK(Lie::SO3::Log_R_checked<double>(P).has_value());
+}
+
 // ------------------------------------------------------------------------------------------------------------
 // SE(3): dexp_inv and dexp_inv_left against the two-sided oracle
 // ------------------------------------------------------------------------------------------------------------
@@ -336,24 +383,41 @@ TEST_CASE("SE3: Exp equals the oracle exponential of the hat matrix", "[math][ad
     }
 }
 
-TEST_CASE("SE3: dexp_inv(x) is J_l(x)^-1 and dexp_inv_left(x) is J_r(x)^-1, translational block included",
+TEST_CASE("SE3: dexp_inv(x) is exactly J_l(x)^-1 and dexp_inv_left(x) is J_r(x)^-1 at every angle",
     "[math][adr0003][se3][dexp]")
 {
     using SE3d = Lie::SE3<double>;
     const MatrixXd G = BasePoint(se3Kind);
-    // The routine is a truncated Bernoulli series (terms up to ad^4), so it is only valid for small arguments; the
-    // tolerance below is the contract the code can meet and the next test records where it stops.
-    for (double th : { 0.0, 1e-9, 1e-3, 0.05, 0.1, 0.2 }) {
-        VectorXd xs = Direction(se3Kind, th);
-        xs.tail<3>() *= 0.1; // keep the translational part comparable to the rotation so the truncation is the same size
-        const MatrixXd Jl = NumericJacobian(se3Kind, xs, true, G);
-        const MatrixXd Jr = NumericJacobian(se3Kind, xs, false, G);
+    // Angles on both sides of the so3_ABC switch (1e-4), of the SE(3) coupling-coefficient switch (0.1), and out to
+    // 3.1 rad, where the former truncated series had a residual of 7e-2. Translation of order one throughout.
+    for (double th : { 0.0, 1e-9, 5e-5, 9.9e-5, 1.01e-4, 1e-2, 0.0999, 0.1001, 0.5, 1.6, 3.0, 3.1 }) {
+        const VectorXd xs = Direction(se3Kind, th);
         const SE3d::Tangent xt(xs);
+        const MatrixXd Jl = SeriesJl(se3Kind, xs);
+        const MatrixXd Jr = SeriesJl(se3Kind, -xs);
         INFO("theta = " << th);
-        CHECK((SE3d::dexp_inv(xt) * Jl - Identity(6)).norm() < 1e-6);
-        CHECK((SE3d::dexp_inv_left(xt) * Jr - Identity(6)).norm() < 1e-6);
+        CHECK((SE3d::dexp_inv(xt) * Jl - Identity(6)).norm() < 1e-10);
+        CHECK((SE3d::dexp_inv_left(xt) * Jr - Identity(6)).norm() < 1e-10);
+        // and against the finite-difference oracle, which does not use the series
+        if (th <= 1.6) {
+            CHECK((SE3d::dexp_inv(xt) * NumericJacobian(se3Kind, xs, true, G) - Identity(6)).norm() < 1e-7);
+            CHECK((SE3d::dexp_inv_left(xt) * NumericJacobian(se3Kind, xs, false, G) - Identity(6)).norm() < 1e-7);
+        }
         // dexp_inv_left is dexp_inv at the negated argument
         CHECK((SE3d::dexp_inv_left(xt) - SE3d::dexp_inv(SE3d::Tangent(-xt))).norm() < 1e-15);
+    }
+}
+
+TEST_CASE("SE3: dexp_inv is continuous across the coupling-coefficient switch at |w| = 0.1",
+    "[math][adr0003][se3][dexp][branch]")
+{
+    using SE3d = Lie::SE3<double>;
+    for (double scale : { 1.0, 10.0, 100.0 }) { // large |v| amplifies a jump in q2, q3
+        VectorXd lo = Direction(se3Kind, 0.1 * (1.0 - 1e-9));
+        VectorXd hi = Direction(se3Kind, 0.1 * (1.0 + 1e-9));
+        lo.tail<3>() *= scale;
+        hi.tail<3>() *= scale;
+        CHECK((SE3d::dexp_inv(SE3d::Tangent(lo)) - SE3d::dexp_inv(SE3d::Tangent(hi))).norm() < 1e-8 * scale);
     }
 }
 
@@ -369,21 +433,56 @@ TEST_CASE("SE3: the wrong side is detected (negative control for the sign of the
     CHECK((SE3d::dexp_inv_left(xt) * Jl - Identity(6)).norm() > 1e-2);
 }
 
-TEST_CASE("SE3: truncation error of dexp_inv grows with |x| (documented domain)", "[math][adr0003][se3][dexp][domain]")
+TEST_CASE("SE3: dexp_inv on AD scalars records and differentiates through both switches",
+    "[math][adr0003][se3][dexp][ad]")
 {
+    using AD = CppAD::AD<double>;
     using SE3d = Lie::SE3<double>;
-    // Residual |dexp_inv(x) J_l(x) - I| against the ad series J_l (40 terms, converged) at growing rotation angle.
-    double previous = 0.0;
-    for (double th : { 0.1, 0.4, 0.8, 1.6, 3.0 }) {
-        const VectorXd x = Direction(se3Kind, th);
-        const double err = (SE3d::dexp_inv(SE3d::Tangent(x)) * SeriesJl(se3Kind, x) - Identity(6)).norm();
-        INFO("theta = " << th << " residual = " << err);
-        CHECK(err >= previous); // monotone in the tested range
-        previous = err;
-        if (th <= 0.1) CHECK(err < 1e-5);
+    using SE3ad = Lie::SE3<AD>;
+
+    std::vector<AD> ax(6, AD(0.0));
+    CppAD::Independent(ax);
+    SE3ad::Tangent xt;
+    for (int i = 0; i < 6; ++i) xt(i) = ax[static_cast<std::size_t>(i)];
+    const SE3ad::Mat6 M = SE3ad::dexp_inv(xt);
+    std::vector<AD> ay(36);
+    for (int r = 0; r < 6; ++r)
+        for (int c = 0; c < 6; ++c) ay[flat(r, c)] = M(r, c);
+    CppAD::ADFun<double> f(ax, ay);
+
+    // theta = 0 (the identity), inside each series branch, at both switches, and large
+    for (double th : { 0.0, 5e-5, 0.03, 0.0999, 0.1001, 0.7, 2.0 }) {
+        const VectorXd x0 = Direction(se3Kind, th);
+        std::vector<double> xv(6);
+        for (int i = 0; i < 6; ++i) xv[static_cast<std::size_t>(i)] = x0(i);
+
+        // value equals the double evaluation
+        const std::vector<double> yv = f.Forward(0, xv);
+        const MatrixXd Md = SE3d::dexp_inv(SE3d::Tangent(x0));
+        double valueErr = 0.0;
+        for (int r = 0; r < 6; ++r)
+            for (int c = 0; c < 6; ++c) valueErr = std::max(valueErr, std::abs(yv[flat(r, c)] - Md(r, c)));
+        INFO("theta = " << th);
+        CHECK(valueErr < 1e-14);
+
+        // Jacobian entries are finite and match a central difference of the double routine
+        const std::vector<double> J = f.Jacobian(xv); // row-major: 36 outputs x 6 inputs
+        double jacErr = 0.0;
+        bool finite = true;
+        for (int k = 0; k < 6; ++k) {
+            VectorXd e = VectorXd::Zero(6);
+            e(k) = 1e-6;
+            const MatrixXd dM = (SE3d::dexp_inv(SE3d::Tangent(x0 + e)) - SE3d::dexp_inv(SE3d::Tangent(x0 - e))) / 2e-6;
+            for (int r = 0; r < 6; ++r)
+                for (int c = 0; c < 6; ++c) {
+                    const double ad = J[flat(r, c) * 6 + static_cast<std::size_t>(k)];
+                    finite = finite && std::isfinite(ad);
+                    jacErr = std::max(jacErr, std::abs(ad - dM(r, c)));
+                }
+        }
+        CHECK(finite);
+        CHECK(jacErr < 1e-6);
     }
-    // At the large end the truncation is not small: the routine must not be used there without a larger-order series.
-    CHECK(previous > 1e-2);
 }
 
 // ------------------------------------------------------------------------------------------------------------
@@ -437,4 +536,37 @@ TEST_CASE("SE23: J_l of the group, including the translational blocks, equals th
         // The lower-left blocks are nonzero for nonzero v, p: a rotation-only Jacobian would fail here.
         CHECK(Jl.block<6, 3>(3, 0).norm() > 1e-3);
     }
+}
+
+TEST_CASE("SE23: Log of a valid element is unchanged and of an invalid one is NaN, never a projection",
+    "[math][adr0003][se23][log][domain]")
+{
+    using SE23d = Lie::SE23<double>;
+    const VectorXd a = Direction(se23Kind, 0.8);
+    const SE23d X = SE23d::Exp(SE23d::Tangent(a));
+    CHECK((SE23d::Log(X) - SE23d::Tangent(a)).norm() < 1e-9);
+
+    // rotation block scaled, zero, reflected and non-finite: every coordinate is NaN
+    for (const Eigen::Matrix3d& bad : { Eigen::Matrix3d(2.0 * Eigen::Matrix3d::Identity()), Eigen::Matrix3d(Eigen::Matrix3d::Zero()),
+             Eigen::Matrix3d(Eigen::Vector3d(1, 1, -1).asDiagonal()),
+             Eigen::Matrix3d(Eigen::Matrix3d::Constant(std::nan(""))) }) {
+        const SE23d::Tangent xi = SE23d::Log(SE23d(bad, Vector3d(1, 2, 3), Vector3d(4, 5, 6)));
+        CHECK(xi.array().isNaN().all());
+    }
+}
+
+TEST_CASE("SO3: the default validity tolerance follows the scalar, so float roundoff drift is not rejected",
+    "[math][adr0003][so3][log][domain]")
+{
+    using Mat3f = Eigen::Matrix3f;
+    const Mat3f step = Lie::SO3::Exp_R<float>(Eigen::Vector3f(0.01F, 0.02F, -0.015F));
+    Mat3f P = Mat3f::Identity();
+    for (int i = 0; i < 5000; ++i) P = P * step; // float products drift off the group by roundoff
+    CHECK(Lie::SO3::IsRotation<float>(P));
+    CHECK(Lie::SO3::Log_R_checked<float>(P).has_value());
+    // the same tolerance still rejects what is not a rotation
+    CHECK_FALSE(Lie::SO3::IsRotation<float>(Mat3f(2.0F * Mat3f::Identity())));
+    CHECK_FALSE(Lie::SO3::IsRotation<float>(Mat3f(1.01F * P)));
+    CHECK(Lie::SO3::DefaultRotationTolerance<double>() == 1e-6);
+    CHECK(Lie::SO3::DefaultRotationTolerance<float>() > 1e-4);
 }

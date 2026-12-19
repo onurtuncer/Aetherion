@@ -50,7 +50,9 @@ Group operations
    * - ``SO3::Log_R(R)``
      - Principal logarithm, ``|w| <= pi``; axis from the symmetric part within
        1e-4 of the cut, so ``Exp(Log(R)) = R`` there. The sign of ``w`` at
-       exactly ``pi`` is not specified
+       exactly ``pi`` is not specified. Domain: ``R`` must be a rotation; this
+       is the unchecked, AD-taped path and it does not detect invalid input
+       (finding 2)
      - ``test_LieJacobians`` (group equivalence for four axes and angles up to
        and including ``pi``), ``tests/ODE/test_SO3.cpp``
    * - ``SO3::LeftJacobian(w)``
@@ -61,6 +63,15 @@ Group operations
    * - ``SO3::LeftJacobianInverse(w)``
      - ``J_l(w)^-1`` in closed form; ``D`` series below ``|w| = 1e-4``
      - ``test_LieJacobians`` (product with ``J_l``, continuity at the switch)
+   * - ``SO3::IsRotation(R, tol)``, ``SO3::Log_R_checked(R, tol)``
+     - Value-based validity (finite, ``max|R^T R - I| <= tol``,
+       ``|det R - 1| <= tol``, default ``tol = max(1e-6, 1000 eps)``: 1e-6 for
+       double, about 1.2e-4 for float, so float roundoff drift is accepted) and the logarithm as
+       ``std::optional``, ``nullopt`` for an invalid ``R``. Arithmetic scalars
+       only; nothing is projected
+     - ``test_LieJacobians`` (scaled, zero, reflection, ``-R``, NaN, infinity
+       rejected; 5000-product drift accepted; valid input identical to
+       ``Log_R``)
    * - ``SE3::Exp(xi)``
      - ``(Exp_R(w), J_l(w) v)``; ``xi = (angular, linear)``
      - ``test_LieJacobians`` (oracle), ``tests/ODE/test_SE3.cpp``
@@ -72,15 +83,21 @@ Group operations
      - ``[[W, 0], [V, W]]`` on ``(angular, linear)``
      - ``test_LieJacobians`` (equals the vee of the matrix commutator)
    * - ``SE3::dexp_inv(x)``
-     - ``I - ad/2 + ad^2/12 - ad^4/720`` (**truncated** Bernoulli series) which
-       is ``J_l(x)^-1``
-     - ``test_LieJacobians`` (product with the oracle ``J_l`` is the identity
-       up to the truncation; wrong side detected)
+     - ``J_l(x)^-1``, exact: ``[[J^-1, 0], [-J^-1 Q J^-1, J^-1]]`` with the
+       closed-form ``Q(w, v)`` (``Core::so3_Qcoeffs``), series below
+       ``|w| = 0.1``; AD-safe through ``CondExp``. Replaced the Bernoulli
+       series truncated at ``ad^4``
+     - ``test_LieJacobians`` (product with the ad-series and finite-difference
+       ``J_l`` is the identity to 1e-10 up to 3.1 rad, continuity at the
+       ``0.1`` switch, CppAD tape value and Jacobian, wrong side detected)
    * - ``SE3::dexp_inv_left(x)``
      - ``dexp_inv(-x)`` which is ``J_r(x)^-1``
      - ``test_LieJacobians`` (same, against the oracle ``J_r``)
    * - ``SE23::Exp``, ``Log`` (Math/SE23.h)
-     - ``(Exp_R(phi), J_l(phi) nu, J_l(phi) rho)`` and its inverse
+     - ``(Exp_R(phi), J_l(phi) nu, J_l(phi) rho)`` and its inverse. ``Log`` is
+       checked for arithmetic scalars (invalid ``R`` gives a NaN tangent, never a
+       projection); AD scalars keep the unchecked ``Log_R`` so tape and generated
+       code are unchanged
      - ``test_LieJacobians`` (oracle Exp, Log round trip),
        ``tests/Estimation/test_ProcessModel.cpp``
    * - ``SE23::Adjoint``
@@ -117,26 +134,27 @@ each name means. Every row is now pinned by a two-sided test.
      - ``J_l(w)^-1``
      -
    * - ``SE3::dexp_inv(x)``
-     - ``J_l(x)^-1``, truncated
+     - ``J_l(x)^-1``, exact
      - Body/right-trivialised stage rate needs ``J_r^-1``, i.e. the next row
    * - ``SE3::dexp_inv_left(x)``
-     - ``J_r(x)^-1``, truncated
+     - ``J_r(x)^-1``, exact
      - The RKMK stage correction for ``g = g0 Exp(a)``, body velocity
        ``g^-1 gdot = J_r(a) adot``
-   * - ``dexpInv``, ``left_jacobian_inv``, ``LeftJacobianInv`` probed by
-       ``detail::se3_dexp_inv`` in the Radau residual
+   * - ``dexpInv``, ``left_jacobian_inv``, ``LeftJacobianInv`` (formerly probed
+       by ``detail::se3_dexp_inv`` in the Radau residual)
      - none
-     - Not defined anywhere in the tree (see findings)
+     - Not defined anywhere; the probe is removed and the residual calls
+       ``SE3::dexp_inv`` / ``dexp_inv_left`` directly
 
 Findings
 --------
 
-Behaviour found while writing the tests. Items 1 to 3 are open; none was
-changed by the PR that adds this inventory.
+Behaviour found while writing the tests. Findings 1 to 3 have been addressed
+(below); 4 and 5 are open.
 
-1. ``SE3::dexp_inv`` truncates the Bernoulli series after ``ad^4``. The
-   residual ``|dexp_inv(x) J_l(x) - I|_F``, measured against the converged ad
-   series for a rotation angle ``theta`` with a fixed translation of order one:
+1. **Resolved.** ``SE3::dexp_inv`` truncated the Bernoulli series after
+   ``ad^4``. Residual ``|dexp_inv(x) J_l(x) - I|_F`` before the change, for a
+   rotation angle ``theta`` and a translation of order one:
 
    .. list-table::
       :header-rows: 1
@@ -147,26 +165,40 @@ changed by the PR that adds this inventory.
         - 0.8
         - 1.6
         - 3.0
-      * - residual
+      * - residual before
         - 2.8e-9
         - 2.9e-6
         - 9.4e-5
         - 3.0e-3
         - 7.1e-2
 
-   Callers pass stage increments, which are small for the step sizes in the
-   tests, so the order tests are not affected; a large step would silently lose
-   accuracy. A closed form (the SO(3) blocks exist; the SE(3) translational block
-   needs ``Q(w, v)``) or more terms is the remedy and is a behaviour change.
-2. ``SO3::Log_R`` does not detect invalid input. ``Log_R(2 I)`` returns the zero
-   vector (the trace is clamped), ``Log_R(0)`` returns a rotation by ``pi`` about
-   the x axis and ``NaN`` propagates. ADR-0003 asks for documented
-   failure/domain behaviour and no silent projection; this is the observed
-   behaviour, not a decision. Detection needs a policy for AD scalars, where a
-   branch on validity must go through ``CondExp``.
-3. The Radau residual probes four spellings of the inverse differential; three
-   of them exist nowhere. They are dead lookups today and a trap if one is ever
-   added with a different meaning.
+   It is now the exact blockwise inverse of ``J_l`` with the closed-form
+   ``Q(w, v)``. The coupling coefficients ``q2 = (1 - 2B)/(2 theta^2)`` and
+   ``q3 = (3C - B)/(2 theta^2)`` cancel badly for small ``theta`` (``q3``
+   loses every digit near 1e-4), so Taylor series are used below
+   ``theta = 0.1``. Residual after: below 1e-10 from 0 to 3.1 rad, on both
+   sides of both switches (1e-4 and 0.1); the CppAD tape records and
+   differentiates through both. The change alters results of the RKMK
+   integrators only at the size of the old truncation error.
+2. **Resolved at the callers.** ``SO3::Log_R`` accepted invalid input
+   silently: ``Log_R(2 I)`` returned the zero vector, ``Log_R(0)`` returned a
+   rotation by ``pi`` about the x axis, NaN propagated. ``Log_R`` is also what
+   the AD tape and the generated estimator code are built from, and the
+   generated C that Hemerion verifies byte for byte must not change, so it
+   keeps its signature and its tape and documents its domain.
+   ``SO3::IsRotation`` and ``SO3::Log_R_checked`` are the failure path, and
+   ``SE23::Log``, the only caller of ``Log_R`` outside the tests, uses them for
+   arithmetic scalars: an invalid rotation block gives a NaN tangent, which is
+   loud, never projected and needs no exception. AD scalars keep the unchecked
+   call, because validity there would be a branch on a recorded value. The
+   tolerance scales with the scalar (``DefaultRotationTolerance``): a fixed
+   1e-6 rejected the rotations of the float32 filter, whose roundoff drift is
+   larger.
+3. **Resolved.** The Radau residual probed four spellings of the inverse
+   differential and three existed nowhere. The probe is removed; the residual
+   calls ``SE3::dexp_inv`` and ``dexp_inv_left`` directly. No other copy of the
+   truncated series exists in the tree: the explicit RK4, the Radau residual
+   and the stage residual all call the one routine.
 4. The namespace of the Math groups is still ``Aetherion::ODE::RKMK::Lie``
    although the code is owned by ``Math``. Renaming it is a source-breaking
    change and belongs to the extraction step the ADR lists as pending.
