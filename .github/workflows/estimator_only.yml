@@ -70,3 +70,66 @@ jobs:
 
       - name: Check component isolation of the moved installation
         run: python3 tests/InstallConsumer/check_component_isolation.py "${{ runner.temp }}/aetherion-moved" --no-dynamics
+
+  # ADR-0001 acceptance: the estimator-only tree must also configure, build, test, install, relocate and be consumed on
+  # MSVC/Windows. Same checks as the Linux job; no submodules, no CppADCodeGen, no Dynamics.
+  estimator-only-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Cache vcpkg dependencies
+        uses: ./.github/actions/vcpkg-cache
+
+      - name: Set up MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Set up Ninja
+        uses: seanmiddleditch/gha-setup-ninja@v6
+
+      - name: Configure (AETHERION_BUILD_DYNAMICS=OFF)
+        shell: pwsh
+        run: >
+          cmake --preset release -B build/estimator-only
+          -DAETHERION_BUILD_DYNAMICS=OFF
+          -DAETHERION_WITH_CPPADCG=OFF
+          -DAETHERION_BUILD_SIMULATION=OFF
+          -DAETHERION_BUILD_EXAMPLES=OFF
+          -DAETHERION_INSTALL=ON
+          "-DCMAKE_INSTALL_PREFIX=$env:RUNNER_TEMP/aetherion-install"
+
+      - name: Check that no Dynamics, ecos, FMU model or simulation target exists
+        shell: bash
+        run: |
+          cmake --build build/estimator-only --target help | grep -E '^[A-Za-z0-9_.+-]+: phony' > targets.txt
+          if grep -Ei -e '^(lib)?Aetherion(Dynamics|Simulation|Serialization)|^ecos|^F16Plant|^TwoStageRocket|^EkfReplay|_fmi[23]: phony' targets.txt | grep -v fmu4cpp; then
+            echo "::error::estimator-only configuration contains Dynamics-side targets"
+            exit 1
+          fi
+          grep -q '^AetherionEnvironment: phony' targets.txt
+          grep -q '^test_estimation: phony' targets.txt
+
+      - name: Build
+        run: cmake --build build/estimator-only
+
+      - name: Run tests
+        shell: pwsh
+        run: ctest --test-dir build/estimator-only --output-on-failure --no-tests=error -j $env:NUMBER_OF_PROCESSORS
+
+      - name: Install and relocate
+        shell: pwsh
+        run: |
+          cmake --install build/estimator-only
+          Move-Item "$env:RUNNER_TEMP/aetherion-install" "$env:RUNNER_TEMP/aetherion-moved"
+
+      - name: Build and run the estimator-only consumer against the moved installation
+        shell: pwsh
+        run: |
+          cmake -S tests/InstallConsumer/EstimationOnly -B "$env:RUNNER_TEMP/consumer" -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$env:RUNNER_TEMP/aetherion-moved"
+          cmake --build "$env:RUNNER_TEMP/consumer"
+          & "$env:RUNNER_TEMP/consumer/aetherion_estimation_consumer.exe"
+          if ($LASTEXITCODE -ne 0) { throw "consumer failed with exit code $LASTEXITCODE" }
+
+      - name: Check component isolation of the moved installation
+        shell: pwsh
+        run: python tests/InstallConsumer/check_component_isolation.py "$env:RUNNER_TEMP/aetherion-moved" --no-dynamics
