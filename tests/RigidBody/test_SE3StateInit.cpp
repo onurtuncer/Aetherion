@@ -8,263 +8,141 @@
 //
 // test_SE3StateInit.cpp
 //
-// Regression tests for the buildInitialState q/R bug:
+// SE3 carries its rotation as the matrix R only (ADR-0003 finding 5).
 //
-//   The RadauIIA RKMK integrator extracts the initial rotation from g.q
-//   (via extract_q_double) and passes that quaternion to the Newton residual.
-//   Every buildInitialState() was setting state.g.R but leaving state.g.q at
-//   the default Eigen::Quaternion::Identity(), so all implicit stage evaluations
-//   used the identity rotation regardless of the actual attitude.  For an F-16
-//   trimmed at 2.65° pitch and 45° heading this caused ~75° roll in 0.1 s.
-//
-//   Fix: also set state.g.q = q.normalized() so both members are consistent.
-//
-// Test groups:
-//   [state][init]              pure StateD / SE3 construction invariants
-//   [state][init][regression]  direct detection of the old bug pattern
-//   [stepper][regression]      integrator reads g.q, not g.R
-// ------------------------------------------------------------------------------
+// History: SE3 used to store a quaternion q next to R and rebuild and normalise q on
+// every product and inverse. Initialisers that set R but not q then produced a state in
+// which the two disagreed, and the RKMK integrator, which read q, silently integrated
+// from the wrong attitude. With q gone the disagreement cannot be written. These tests
+// pin the replacement contract:
+//   - R is stored exactly as given and exactly as multiplied, with no projection;
+//   - rotation() is derived from R on demand and always agrees with it;
+//   - the group law is branch-free, so a recorded AD tape stays valid at other points.
 
-#include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
-
-#include <Aetherion/RigidBody/State.h>
-#include <Aetherion/RigidBody/SixDofStepper.h>
-#include <Aetherion/RigidBody/VectorField.h>
-#include <Aetherion/RigidBody/InertialParameters.h>
-#include <Aetherion/FlightDynamics/Policies/GravityPolicies.h>
-#include <Aetherion/Math/Lie/SE3.h>
+#include <catch2/catch_test_macros.hpp>
 
 #include <Eigen/Geometry>
-#include <cmath>
-#include <algorithm>
-#include <numbers>
+#include <cppad/cppad.hpp>
 
-using namespace Aetherion;
-using namespace Aetherion::RigidBody;
+#include <Aetherion/Math/Lie/SE3.h>
 
 namespace {
 
-    constexpr double kDeg = std::numbers::pi / 180.0;
+    using SE3d = Aetherion::Math::Lie::SE3<double>;
+    using Quat = Eigen::Quaterniond;
 
-    // F-16 Scenario-11-like attitude: heading 45°, pitch 2.65°, roll -0.172°
-    Eigen::Quaterniond f16_trim_quaternion()
+    Eigen::Matrix3d rot(double deg, const Eigen::Vector3d& axis)
     {
-        return (Eigen::AngleAxisd(45.0 * kDeg, Eigen::Vector3d::UnitZ()) * Eigen::AngleAxisd(2.65 * kDeg, Eigen::Vector3d::UnitY()) * Eigen::AngleAxisd(-0.172 * kDeg, Eigen::Vector3d::UnitX()))
-            .normalized();
-    }
-
-    // Generic non-trivial attitude: 30° pitch, 45° yaw (easier to reason about)
-    Eigen::Quaterniond pitched_quaternion()
-    {
-        return (Eigen::AngleAxisd(45.0 * kDeg, Eigen::Vector3d::UnitZ()) * Eigen::AngleAxisd(30.0 * kDeg, Eigen::Vector3d::UnitY()))
-            .normalized();
-    }
-
-    // Isotropic inertia (sphere-like) so torque-free dynamics are trivial
-    InertialParameters isotropic_ip(double mass_kg = 100.0, double moi = 40.0)
-    {
-        InertialParameters ip;
-        ip.mass_kg = mass_kg;
-        ip.Ixx = ip.Iyy = ip.Izz = moi;
-        ip.Ixy = ip.Iyz = ip.Ixz = 0.0;
-        ip.xbar_m = ip.ybar_m = ip.zbar_m = 0.0;
-        return ip;
-    }
-
-    // GEO position so J2 gravity is non-zero but small (~0.224 m/s²)
-    Eigen::Vector3d geo_pos() { return { 42164.0e3, 0.0, 0.0 }; }
-
-    // Build a correct StateD (both g.q and g.R set from the same quaternion)
-    StateD make_state_correct(const Eigen::Quaterniond& q)
-    {
-        StateD s;
-        s.g.q = q.normalized();
-        s.g.R = s.g.q.toRotationMatrix();
-        s.g.p = geo_pos();
-        s.nu_B.setZero();
-        s.m = 100.0;
-        return s;
-    }
-
-    // Build a buggy StateD (only g.R set; g.q stays at identity)
-    StateD make_state_buggy(const Eigen::Quaterniond& q)
-    {
-        StateD s = make_state_correct(q);
-        s.g.q = Eigen::Quaterniond::Identity(); // old bug: q never set
-                                                // s.g.R still holds the correct rotation matrix
-        return s;
+        return Eigen::AngleAxisd(deg * M_PI / 180.0, axis.normalized()).toRotationMatrix();
     }
 
 } // namespace
 
-// ── [state][init] ──────────────────────────────────────────────────────────────
-
-TEST_CASE("StateD default g.q is identity", "[state][init]")
+TEST_CASE("SE3: default rotation() is the identity quaternion", "[se3][quaternion]")
 {
-    StateD s;
-    const Eigen::Quaterniond id = Eigen::Quaterniond::Identity();
-    REQUIRE(s.g.q.angularDistance(id) == Catch::Approx(0.0).margin(1e-14));
-    REQUIRE((s.g.R - Eigen::Matrix3d::Identity()).norm() == Catch::Approx(0.0).margin(1e-14));
+    const SE3d g;
+    CHECK(g.R.isApprox(Eigen::Matrix3d::Identity(), 0.0));
+    CHECK(g.rotation().angularDistance(Quat::Identity()) == Catch::Approx(0.0).margin(1e-15));
 }
 
-TEST_CASE("StateD: setting g.q then deriving g.R gives consistent members", "[state][init]")
+TEST_CASE("SE3: rotation() is derived from R and agrees with it", "[se3][quaternion]")
 {
-    const Eigen::Quaterniond q = f16_trim_quaternion();
+    const Eigen::Matrix3d R = rot(70.0, { 1.0, 2.0, -0.5 });
+    const SE3d g(R, { 1.0, 2.0, 3.0 });
 
-    StateD s;
-    s.g.q = q;
-    s.g.R = s.g.q.toRotationMatrix(); // the correct pattern
-
-    const Eigen::Matrix3d R_from_q = s.g.q.toRotationMatrix();
-    REQUIRE((s.g.R - R_from_q).norm() == Catch::Approx(0.0).margin(1e-14));
+    CHECK(g.rotation().norm() == Catch::Approx(1.0).margin(1e-15));
+    CHECK(g.rotation().toRotationMatrix().isApprox(R, 1e-14));
 }
 
-TEST_CASE("StateD: setting g.q then deriving g.R preserves the input rotation",
-    "[state][init]")
+TEST_CASE("SE3(R, p) stores R exactly, with no projection through a quaternion", "[se3][quaternion]")
 {
-    const Eigen::Quaterniond q = pitched_quaternion();
-
-    StateD s;
-    s.g.q = q;
-    s.g.R = s.g.q.toRotationMatrix();
-
-    // Body x-axis in ECI: first column of R
-    const Eigen::Vector3d x_body = s.g.R.col(0);
-    // At 30° pitch and 45° yaw the body-x D-component (ECI Z, roughly NED-down)
-    // is -sin(30°) ≈ -0.5 — verify the attitude is preserved
-    const double expected_z = -std::sin(30.0 * kDeg);
-    REQUIRE(x_body.z() == Catch::Approx(expected_z).margin(0.01));
+    Eigen::Matrix3d R = rot(33.0, { 0.0, 1.0, 1.0 });
+    R(0, 0) += 1e-7; // deliberately slightly non-orthogonal
+    const SE3d g(R, Eigen::Vector3d::Zero());
+    CHECK(g.R == R);
 }
 
-// ── [state][init][regression] ─────────────────────────────────────────────────
-
-TEST_CASE("REGRESSION: old pattern sets only g.R, leaving g.q as identity",
-    "[state][init][regression]")
+TEST_CASE("SE3 quaternion constructor builds R from the normalised quaternion", "[se3][quaternion]")
 {
-    // This test documents the bug that was present before the fix.
-    // Setting state.g.R = q.toRotationMatrix() without also setting state.g.q
-    // leaves g.q = Identity — g.q and g.R then disagree.
-    const Eigen::Quaterniond q = f16_trim_quaternion();
-
-    StateD buggy;
-    buggy.g.R = q.toRotationMatrix(); // only R set — old bug
-
-    const Eigen::Matrix3d R_from_q = buggy.g.q.toRotationMatrix(); // identity
-    const double mismatch = (buggy.g.R - R_from_q).norm();
-
-    // The mismatch must be substantial (identity vs actual 2.65° pitch / 45° heading)
-    REQUIRE(mismatch > 0.1);
+    const Quat q(0.3, -0.4, 0.5, 0.7); // not unit
+    const SE3d g(q, Eigen::Vector3d::Zero());
+    CHECK(g.R.isApprox(q.normalized().toRotationMatrix(), 1e-15));
 }
 
-TEST_CASE("REGRESSION: correct pattern eliminates q/R mismatch", "[state][init][regression]")
+TEST_CASE("SE3 product and inverse touch only R and p", "[se3][group-law]")
 {
-    const Eigen::Quaterniond q = f16_trim_quaternion();
+    const SE3d a(rot(25.0, { 1, 0, 0 }), { 1.0, 0.0, 2.0 });
+    const SE3d b(rot(-40.0, { 0, 1, 1 }), { -3.0, 4.0, 0.5 });
 
-    StateD fixed;
-    fixed.g.q = q.normalized(); // also set q — the fix
-    fixed.g.R = fixed.g.q.toRotationMatrix();
+    const SE3d ab = a * b;
+    CHECK(ab.R == a.R * b.R);
+    CHECK(ab.p == a.p + a.R * b.p);
 
-    const Eigen::Matrix3d R_from_q = fixed.g.q.toRotationMatrix();
-    const double mismatch = (fixed.g.R - R_from_q).norm();
-
-    REQUIRE(mismatch == Catch::Approx(0.0).margin(1e-14));
+    const SE3d inv = a.inverse();
+    CHECK(inv.R == a.R.transpose());
+    CHECK(inv.p == -(a.R.transpose() * a.p));
 }
 
-// ── [stepper][regression] ─────────────────────────────────────────────────────
-
-// The integrator passes q0 = g.q (not g.R) to the Newton residual.
-// Two states with identical g.R but different g.q must produce different
-// step results — proving that g.q is what the integrator actually reads.
-TEST_CASE("REGRESSION: stepper reads g.q, so mismatched g.q gives wrong dynamics",
-    "[stepper][regression]")
+TEST_CASE("SE3 group law: a long product stays a rotation to roundoff without renormalisation", "[se3][group-law]")
 {
-    using VF = RigidBody::VectorField<FlightDynamics::J2GravityPolicy>;
-    using Stepper = SixDoFStepper<VF>;
+    const SE3d step(rot(0.37, { 1.0, 0.3, -0.2 }), { 0.01, 0.0, 0.0 });
+    SE3d g;
+    for (int i = 0; i < 100000; ++i)
+        g = g * step;
 
-    const Eigen::Quaterniond q = pitched_quaternion(); // 30° pitch, 45° yaw
-    const auto ip = isotropic_ip();
-
-    Stepper stepper{ ip };
-
-    // Correct initialisation: both g.q and g.R reflect the actual attitude
-    const StateD s_correct = make_state_correct(q);
-
-    // Buggy initialisation: g.R is correct but g.q is identity
-    const StateD s_buggy = make_state_buggy(q);
-
-    const auto res_c = stepper.step(0.0, s_correct, 0.1);
-    const auto res_b = stepper.step(0.0, s_buggy, 0.1);
-
-    REQUIRE(res_c.converged);
-    REQUIRE(res_b.converged);
-
-    const auto s1_c = Stepper::unpack(res_c);
-    const auto s1_b = Stepper::unpack(res_b);
-
-    // The residual uses q0 to rotate the gravity vector into body frame.
-    // With correct q (30° pitch):  body-Z gravity ≠ body-Z gravity with q=identity.
-    // After 0.1 s the body-Z velocity must differ meaningfully.
-    const double dv_z = std::abs(s1_c.nu_B(5) - s1_b.nu_B(5));
-    REQUIRE(dv_z > 1e-4); // at least 0.1 mm/s difference — conservative threshold
+    const double orth = (g.R.transpose() * g.R - Eigen::Matrix3d::Identity()).norm();
+    // Roundoff random-walks; this bounds it far below any level that would call for an ad hoc projection.
+    CHECK(orth < 1e-10);
+    CHECK(g.R.determinant() == Catch::Approx(1.0).margin(1e-10));
 }
 
-// With the fix in place: a step from a non-trivially pitched state
-// must converge and produce a negligibly small attitude change
-// (no external torques, short timestep).
-TEST_CASE("Stepper: non-trivial initial attitude step is stable with correct q/R",
-    "[stepper][regression]")
+TEST_CASE("SE3 product is branch-free under CppAD: a tape recorded at one point is valid at another", "[se3][ad]")
 {
-    using VF = RigidBody::VectorField<FlightDynamics::J2GravityPolicy>;
-    using Stepper = SixDoFStepper<VF>;
+    using AD = CppAD::AD<double>;
+    using SE3ad = Aetherion::Math::Lie::SE3<AD>;
 
-    const auto q = f16_trim_quaternion();
-    const auto ip = isotropic_ip();
+    const Eigen::Matrix3d Ra = rot(20.0, { 1, 0, 0 });
+    const Eigen::Matrix3d Rb = rot(30.0, { 0, 1, 0 });
 
-    const StateD s0 = make_state_correct(q);
+    // Independent variables: the nine entries of Rb (column-major) and the translation of b.
+    std::vector<AD> x(12);
+    for (int i = 0; i < 9; ++i)
+        x[static_cast<std::size_t>(i)] = Rb.data()[i];
+    for (int i = 0; i < 3; ++i)
+        x[(9U + static_cast<std::size_t>(i))] = 0.1 * (i + 1);
+    CppAD::Independent(x);
 
-    Stepper stepper{ ip };
-    const auto res = stepper.step(0.0, s0, 0.1);
+    SE3ad a;
+    for (int i = 0; i < 9; ++i)
+        a.R.data()[i] = Ra.data()[i];
+    a.p = Eigen::Matrix<AD, 3, 1>(1.0, 2.0, 3.0);
+    SE3ad b;
+    for (int i = 0; i < 9; ++i)
+        b.R.data()[i] = x[static_cast<std::size_t>(i)];
+    b.p = Eigen::Matrix<AD, 3, 1>(x[9], x[10], x[11]);
 
-    REQUIRE(res.converged);
+    const SE3ad c = a * b;
+    std::vector<AD> y(12);
+    for (int i = 0; i < 9; ++i)
+        y[static_cast<std::size_t>(i)] = c.R.data()[i];
+    for (int i = 0; i < 3; ++i)
+        y[(9U + static_cast<std::size_t>(i))] = c.p[i];
+    CppAD::ADFun<double> f(x, y);
 
-    const StateD s1 = Stepper::unpack(res);
+    // Evaluate at a very different rotation (different trace sign) and compare with the plain-double product.
+    const Eigen::Matrix3d Rb2 = rot(170.0, { 1, 1, 0 });
+    std::vector<double> x2(12);
+    for (int i = 0; i < 9; ++i)
+        x2[static_cast<std::size_t>(i)] = Rb2.data()[i];
+    x2[9] = -1.0;
+    x2[10] = 0.5;
+    x2[11] = 2.0;
+    const std::vector<double> y2 = f.Forward(0, x2);
 
-    // Angular distance between start and end quaternion must be tiny.
-    // At GEO there is no external torque → rotation barely changes in 0.1 s.
-    const double angle_rad = s0.g.q.angularDistance(s1.g.q);
-    REQUIRE(angle_rad < 1e-4); // < 0.006 degrees
-}
-
-// Sanity: stepping from a state where g.q ≠ g.R (buggy) deviates more
-// from the correct trajectory than the machine-epsilon mismatch.
-TEST_CASE("Stepper: buggy initialisation diverges from correct trajectory",
-    "[stepper][regression]")
-{
-    using VF = RigidBody::VectorField<FlightDynamics::J2GravityPolicy>;
-    using Stepper = SixDoFStepper<VF>;
-
-    const auto q = pitched_quaternion();
-    const auto ip = isotropic_ip();
-
-    Stepper stepper{ ip };
-
-    const StateD s_correct = make_state_correct(q);
-    const StateD s_buggy = make_state_buggy(q);
-
-    // Integrate a few steps to amplify the divergence
-    StateD sc = s_correct;
-    StateD sb = s_buggy;
-    for (int i = 0; i < 5; ++i) {
-        auto rc = stepper.step(i * 0.1, sc, 0.1);
-        auto rb = stepper.step(i * 0.1, sb, 0.1);
-        REQUIRE(rc.converged);
-        REQUIRE(rb.converged);
-        sc = Stepper::unpack(rc);
-        sb = Stepper::unpack(rb);
-    }
-
-    // After 0.5 s the body velocities must differ measurably
-    const double vel_diff = (sc.nu_B - sb.nu_B).norm();
-    REQUIRE(vel_diff > 1e-5);
+    const SE3d ref = SE3d(Ra, { 1.0, 2.0, 3.0 }) * SE3d(Rb2, { -1.0, 0.5, 2.0 });
+    for (int i = 0; i < 9; ++i)
+        CHECK(y2[static_cast<std::size_t>(i)] == Catch::Approx(ref.R.data()[i]).margin(1e-14));
+    for (int i = 0; i < 3; ++i)
+        CHECK(y2[(9U + static_cast<std::size_t>(i))] == Catch::Approx(ref.p[i]).margin(1e-14));
 }

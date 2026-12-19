@@ -134,8 +134,7 @@ TEST_CASE("F16 plant: the kept tape and the single-sweep Jacobian reproduce the 
     using L = RigidBody::StateLayout;
     RigidBody::StateD s{};
     s.g.p = Eigen::Vector3d(x0[L::IDX_P], x0[L::IDX_P + 1], x0[L::IDX_P + 2]);
-    s.g.q = Eigen::Quaterniond(x0[L::IDX_Q], x0[L::IDX_Q + 1], x0[L::IDX_Q + 2], x0[L::IDX_Q + 3]).normalized();
-    s.g.R = s.g.q.toRotationMatrix();
+    s.g.R = (Eigen::Quaterniond(x0[L::IDX_Q], x0[L::IDX_Q + 1], x0[L::IDX_Q + 2], x0[L::IDX_Q + 3]).normalized()).toRotationMatrix();
     s.nu_B << x0[L::IDX_W], x0[L::IDX_W + 1], x0[L::IDX_W + 2], x0[L::IDX_V], x0[L::IDX_V + 1], x0[L::IDX_V + 2];
     s.m = x0[L::IDX_M];
 

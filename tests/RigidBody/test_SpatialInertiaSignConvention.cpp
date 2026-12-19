@@ -112,7 +112,6 @@ namespace {
         // Pitch 55° about body-y (nose up from equatorial horizontal)
         Eigen::AngleAxisd rot(pitch, Eigen::Vector3d::UnitY());
         g.R = rot.toRotationMatrix();
-        g.q = Eigen::Quaterniond(g.R).normalized();
         return g;
     }
 

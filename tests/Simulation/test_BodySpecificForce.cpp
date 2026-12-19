@@ -41,7 +41,6 @@ namespace {
     {
         RigidBody::StateD s;
         s.g.R = Eigen::Matrix3d::Identity();
-        s.g.q = Eigen::Quaterniond::Identity();
         s.g.p = Eigen::Vector3d(Environment::WGS84::kSemiMajorAxis_m + 10000.0, 0.0, 0.0);
         s.nu_B.setZero();
         s.nu_B(3) = u_m_s; // body-x velocity
@@ -105,8 +104,7 @@ TEST_CASE("BodySpecificForce: dragless sphere reads exactly zero", "[BodySpecifi
     for (const double alt_m : { 0.0, 10000.0, 100000.0, 400000.0 }) {
         RigidBody::StateD s = makeAtmosphericState();
         s.g.p = Eigen::Vector3d(Environment::WGS84::kSemiMajorAxis_m + alt_m, 0.0, 0.0);
-        s.g.q = Eigen::Quaterniond(Eigen::AngleAxisd(0.7, Eigen::Vector3d(1, 2, 3).normalized()));
-        s.g.R = s.g.q.toRotationMatrix();
+        s.g.R = (Eigen::Quaterniond(Eigen::AngleAxisd(0.7, Eigen::Vector3d(1, 2, 3).normalized()))).toRotationMatrix();
         s.nu_B << 0.1, -0.2, 0.3, 250.0, -30.0, 15.0;
 
         const Eigen::Vector3d f_B =
@@ -220,8 +218,7 @@ TEST_CASE("BodySpecificForce: independent of vehicle position and attitude for a
 
     RigidBody::StateD a = makeAtmosphericState(500.0);
     RigidBody::StateD b = makeExoatmosphericState(500.0);
-    b.g.q = Eigen::Quaterniond(Eigen::AngleAxisd(2.1, Eigen::Vector3d(0, 1, 0)));
-    b.g.R = b.g.q.toRotationMatrix();
+    b.g.R = (Eigen::Quaterniond(Eigen::AngleAxisd(2.1, Eigen::Vector3d(0, 1, 0)))).toRotationMatrix();
 
     const Eigen::Vector3d f_a = Simulation::BodySpecificForce_m_s2(0.0, a, aero, thrust);
     const Eigen::Vector3d f_b = Simulation::BodySpecificForce_m_s2(9.0, b, aero, thrust);
@@ -292,7 +289,6 @@ TEST_CASE("BodySpecificForce: trimmed level flight reads |g| with negative body-
     s.g.R.col(0) = Eigen::Vector3d(0.0, 1.0, 0.0);
     s.g.R.col(1) = Eigen::Vector3d(0.0, 0.0, -1.0);
     s.g.R.col(2) = Eigen::Vector3d(-1.0, 0.0, 0.0);
-    s.g.q = Eigen::Quaterniond(s.g.R).normalized();
 
     const FlightDynamics::J2GravityPolicy gravity{};
     const Eigen::Vector3d F_grav_B = gravity(s.g, s.m).f.tail<3>();

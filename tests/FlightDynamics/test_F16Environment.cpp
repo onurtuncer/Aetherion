@@ -128,8 +128,7 @@ namespace {
         RigidBody::StateD st{};
         st.g.p = Eigen::Vector3d(x0[L::IDX_P], x0[L::IDX_P + 1], x0[L::IDX_P + 2]);
         const Eigen::Quaterniond q(x0[L::IDX_Q], x0[L::IDX_Q + 1], x0[L::IDX_Q + 2], x0[L::IDX_Q + 3]);
-        st.g.q = q.normalized();
-        st.g.R = st.g.q.toRotationMatrix();
+        st.g.R = q.normalized().toRotationMatrix();
         st.nu_B << x0[L::IDX_W], x0[L::IDX_W + 1], x0[L::IDX_W + 2],
             x0[L::IDX_V], x0[L::IDX_V + 1], x0[L::IDX_V + 2];
         st.m = kMass_kg;

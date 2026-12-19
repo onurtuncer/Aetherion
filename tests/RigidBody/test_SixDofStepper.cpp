@@ -220,7 +220,7 @@ TEST_CASE("SixDoFStepper -- resting body stays nearly at rest over short window"
 // --------------------------------------------------------------------------
 // [stepper][manifold]
 // --------------------------------------------------------------------------
-TEST_CASE("SixDoFStepper -- g1 stays on SE(3): quaternion norm = 1",
+TEST_CASE("SixDoFStepper -- g1 stays on SE(3): R is orthonormal",
     "[stepper][manifold]")
 {
     TestStepper stepper{ unit_sphere() };
@@ -230,8 +230,9 @@ TEST_CASE("SixDoFStepper -- g1 stays on SE(3): quaternion norm = 1",
         auto res = stepper.step(i * 0.05, s, 0.05);
         REQUIRE(res.converged);
 
-        const double qnorm = res.g1.q.norm();
-        REQUIRE(qnorm == Catch::Approx(1.0).epsilon(1e-12));
+        const double orth = (res.g1.R.transpose() * res.g1.R - Eigen::Matrix3d::Identity()).norm();
+        REQUIRE(orth < 1e-12);
+        REQUIRE(res.g1.rotation().norm() == Catch::Approx(1.0).epsilon(1e-12));
 
         s = TestStepper::unpack(res);
     }

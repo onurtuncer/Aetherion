@@ -277,8 +277,7 @@ public:
         x0.g.p = Eigen::Vector3d(x0vec[L::IDX_P], x0vec[L::IDX_P + 1], x0vec[L::IDX_P + 2]);
         const Eigen::Quaterniond q0(x0vec[L::IDX_Q], x0vec[L::IDX_Q + 1],
             x0vec[L::IDX_Q + 2], x0vec[L::IDX_Q + 3]);
-        x0.g.q = q0.normalized();
-        x0.g.R = x0.g.q.toRotationMatrix();
+        x0.g.R = (q0.normalized()).toRotationMatrix();
         x0.nu_B << x0vec[L::IDX_W], x0vec[L::IDX_W + 1], x0vec[L::IDX_W + 2],
             x0vec[L::IDX_V], x0vec[L::IDX_V + 1], x0vec[L::IDX_V + 2];
         x0.m = x0vec[L::IDX_M];
@@ -762,7 +761,6 @@ private:
         for (int i = 0; i < 3; ++i)
             for (int j = 0; j < 3; ++j)
                 x.g.R(i, j) = state_.R[(i * 3) + j];
-        x.g.q = Eigen::Quaterniond(x.g.R).normalized();
         x.g.p = Eigen::Vector3d(state_.r_I[0], state_.r_I[1], state_.r_I[2]);
         for (int i = 0; i < 6; ++i)
             x.nu_B(i) = state_.nu_B[i];

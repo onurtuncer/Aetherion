@@ -16,16 +16,14 @@ namespace Aetherion::Math::Lie {
 
     template <class Scalar>
     SE3<Scalar>::SE3(const Mat3& R_in, Vec3 p_in)
-        : q(Eigen::Quaternion<Scalar>(R_in).normalized())
-        , R(q.toRotationMatrix())
+        : R(R_in)
         , p(std::move(p_in))
     {
     }
 
     template <class Scalar>
     SE3<Scalar>::SE3(const Eigen::Quaternion<Scalar>& q_in, Vec3 p_in)
-        : q(q_in.normalized())
-        , R(q.toRotationMatrix())
+        : R(q_in.normalized().toRotationMatrix())
         , p(std::move(p_in))
     {
     }
@@ -35,8 +33,6 @@ namespace Aetherion::Math::Lie {
     {
         SE3 out;
         out.R = R.transpose();
-        out.q = Eigen::Quaternion<Scalar>(out.R);
-        out.q.normalize();
         out.p = -(out.R * p);
         return out;
     }

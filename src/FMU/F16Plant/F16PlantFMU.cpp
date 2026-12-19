@@ -405,8 +405,7 @@ public:
         m_state.g.p = Eigen::Vector3d(x0vec[L::IDX_P], x0vec[L::IDX_P + 1], x0vec[L::IDX_P + 2]);
         const Eigen::Quaterniond q0(x0vec[L::IDX_Q], x0vec[L::IDX_Q + 1],
             x0vec[L::IDX_Q + 2], x0vec[L::IDX_Q + 3]);
-        m_state.g.q = q0.normalized();
-        m_state.g.R = m_state.g.q.toRotationMatrix();
+        m_state.g.R = (q0.normalized()).toRotationMatrix();
         m_state.nu_B << x0vec[L::IDX_W], x0vec[L::IDX_W + 1], x0vec[L::IDX_W + 2],
             x0vec[L::IDX_V], x0vec[L::IDX_V + 1], x0vec[L::IDX_V + 2];
         m_state.m = x0vec[L::IDX_M];
@@ -1061,7 +1060,6 @@ private:
             for (int j = 0; j < 3; ++j)
                 m_state.g.R(i, j) = state_.R[(i * 3) + j];
         // Re-derive quaternion from rotation matrix (SE3 keeps both in sync)
-        m_state.g.q = Eigen::Quaterniond(m_state.g.R).normalized();
         m_state.g.p = Eigen::Vector3d(state_.r_I[0], state_.r_I[1], state_.r_I[2]);
         for (int i = 0; i < 6; ++i)
             m_state.nu_B(i) = state_.nu_B[i];

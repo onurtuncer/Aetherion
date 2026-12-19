@@ -82,7 +82,6 @@ namespace {
         SE3d g = SE3d::Identity();
         g.p = Vec3(Environment::WGS84::kSemiMajorAxis_m + h_m, 0.0, 0.0);
         g.R = Eigen::AngleAxisd(pitch_rad, Vec3::UnitY()).toRotationMatrix();
-        g.q = Eigen::Quaterniond(g.R).normalized();
         return g;
     }
 

@@ -17,8 +17,10 @@ namespace Aetherion::Math::Lie {
     ///
     /// Represents an element of the Special Euclidean group
     /// @f$ SE(3) = \{ (R, \mathbf{p}) \mid R \in SO(3),\; \mathbf{p} \in \mathbb{R}^3 \} @f$.
-    /// The rotation is stored as both a unit quaternion @f$ q @f$ (for efficient composition)
-    /// and an explicit 3×3 rotation matrix @f$ R @f$ (for direct matrix arithmetic).
+    /// The rotation is stored as the 3×3 matrix @f$ R @f$ only. A unit quaternion is
+    /// available on demand through rotation(); it is derived, never stored, so it cannot drift from R and
+    /// the group law carries no renormalisation (ADR-0003: no ad hoc renormalisation without a
+    /// verified error effect).
     /// The translational part is stored as a 3-vector @f$ \mathbf{p} @f$.
     ///
     /// The tangent space (Lie algebra @f$ \mathfrak{se}(3) @f$) is represented as a 6-vector
@@ -33,9 +35,8 @@ namespace Aetherion::Math::Lie {
         using Tangent = Eigen::Matrix<Scalar, 6, 1>; ///< Lie algebra element: [omega; v].
         using Mat6 = Eigen::Matrix<Scalar, 6, 6>;    ///< 6×6 matrix type (adjoint, dexp).
 
-        Eigen::Quaternion<Scalar> q = Eigen::Quaternion<Scalar>::Identity(); ///< Unit quaternion representing the rotation part.
-        Mat3 R = Mat3::Identity();                                           ///< Rotation matrix (kept in sync with q).
-        Vec3 p = Vec3::Zero();                                               ///< Translation vector [m] (or dimensionless, context-dependent).
+        Mat3 R = Mat3::Identity(); ///< Rotation matrix; the single canonical representation of the rotation.
+        Vec3 p = Vec3::Zero();     ///< Translation vector [m] (or dimensionless, context-dependent).
 
         SE3() = default;
 
@@ -55,7 +56,12 @@ namespace Aetherion::Math::Lie {
 
         /// @brief Returns the rotation component as a unit quaternion.
         /// @return Unit quaternion @f$ q \in SO(3) @f$.
-        [[nodiscard]] Eigen::Quaternion<Scalar> rotation() const { return q; }
+        [[nodiscard]] Eigen::Quaternion<Scalar> rotation() const
+        {
+            Eigen::Quaternion<Scalar> out(R);
+            out.normalize();
+            return out;
+        }
 
         /// @brief Returns the translation component.
         /// @return Translation vector @f$ \mathbf{p} \in \mathbb{R}^3 @f$.
@@ -69,8 +75,6 @@ namespace Aetherion::Math::Lie {
         {
             SE3 out;
             out.R = a.R * b.R;
-            out.q = Eigen::Quaternion<Scalar>(out.R);
-            out.q.normalize();
             out.p = a.p + a.R * b.p;
             return out;
         }

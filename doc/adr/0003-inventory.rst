@@ -11,9 +11,11 @@ the operation, where it lives, the convention it implements and which test
 pins it. Findings are listed separately so that follow-up work can be sized.
 
 All three groups live in ``Aetherion/Math/`` (component ``Aetherion::Math``,
-ADR-0001) and still use the namespace ``Aetherion::ODE::RKMK::Lie``. The
-headers under ``Aetherion/ODE/RKMK/Lie/`` are one-line forwarding headers kept
-for existing consumers. ``Math`` depends on Eigen and CppAD only.
+ADR-0001) in the namespace ``Aetherion::Math::Lie``. The headers under
+``Aetherion/ODE/RKMK/Lie/`` are forwarding headers kept for existing
+consumers; they also keep the old spelling ``Aetherion::ODE::RKMK::Lie``
+alive as an alias (``LegacyNamespace.h``). ``Math`` depends on Eigen and CppAD
+only, apart from the scalar helpers noted under finding 4.
 
 Definitions the inventory is measured against
 ---------------------------------------------
@@ -76,8 +78,8 @@ Group operations
      - ``(Exp_R(w), J_l(w) v)``; ``xi = (angular, linear)``
      - ``test_LieJacobians`` (oracle), ``tests/ODE/test_SE3.cpp``
    * - ``SE3::operator*``, ``inverse``
-     - ``(R1 R2, p1 + R1 p2)``; ``(R^T, -R^T p)``. The quaternion is rebuilt
-       from ``R`` and normalised on every product
+     - ``(R1 R2, p1 + R1 p2)``; ``(R^T, -R^T p)``. Only ``R`` and ``p`` are
+       touched; there is no stored quaternion
      - ``tests/ODE/test_SE3.cpp``
    * - ``SE3::ad_matrix(xi)``
      - ``[[W, 0], [V, W]]`` on ``(angular, linear)``
@@ -199,13 +201,29 @@ Behaviour found while writing the tests. Findings 1 to 3 have been addressed
    calls ``SE3::dexp_inv`` and ``dexp_inv_left`` directly. No other copy of the
    truncated series exists in the tree: the explicit RK4, the Radau residual
    and the stage residual all call the one routine.
-4. The namespace of the Math groups is still ``Aetherion::ODE::RKMK::Lie``
-   although the code is owned by ``Math``. Renaming it is a source-breaking
-   change and belongs to the extraction step the ADR lists as pending.
-5. ``SE3::operator*`` and ``inverse`` rebuild the quaternion from ``R`` every
-   time. The quaternion is not used by the group law, so the normalisation has
-   no documented purpose or measured effect (ADR-0003: no ad hoc
-   renormalisation without a verified error effect). Not changed here.
+4. **Resolved, with one remainder.** The groups moved to
+   ``Aetherion::Math::Lie`` and every in-tree user was migrated. The old
+   spelling still compiles through an alias in the ODE-side forwarding
+   headers, so Math does not name ODE for it. The remainder: the scalar
+   helpers the groups use (``is_cppad_ad``, ``so3_ABC``, ``so3_Qcoeffs``,
+   ``condexp_lt``, ``sin_s`` ...) are in ``Math/Scalar.h`` but still in the
+   namespace ``Aetherion::ODE::RKMK::Core``, which the Math group headers
+   therefore spell out. ODE and FlightDynamics code uses that namespace as
+   well, so moving it is a second, larger rename that is left for a
+   separate change.
+5. **Resolved by removing the member.** ``SE3`` stored a quaternion next to
+   ``R`` and rebuilt and normalised it on every product and inverse. The
+   group law only reads ``R``, so the rebuild had no effect on state
+   evolution; it changed only the telemetry quaternion and gave the AD tape
+   a branch (Eigen builds a quaternion from a matrix by branching on the
+   trace). The member is gone: ``R`` is the single representation and
+   ``rotation()`` derives the unit quaternion on demand. ``SE3(R, p)`` now
+   stores ``R`` as given, where it used to project it through a quaternion.
+   This removes a class of bug as well: initialisers that set ``R`` but not
+   ``q`` used to leave the two inconsistent and the integrator integrated
+   from ``q``. ``test_SE3StateInit`` pins the new contract, including that a
+   tape recorded at one rotation is valid at another, and that 10^5 products
+   stay orthonormal to 1e-10 with no renormalisation.
 
 Not covered by this inventory or its tests
 ------------------------------------------
