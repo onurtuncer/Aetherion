@@ -24,6 +24,7 @@
 
 #include <Eigen/Geometry>
 #include <cppad/cppad.hpp>
+#include <numbers>
 
 #include <Aetherion/Math/Lie/SE3.h>
 
@@ -34,7 +35,7 @@ namespace {
 
     Eigen::Matrix3d rot(double deg, const Eigen::Vector3d& axis)
     {
-        return Eigen::AngleAxisd(deg * M_PI / 180.0, axis.normalized()).toRotationMatrix();
+        return Eigen::AngleAxisd(deg * std::numbers::pi / 180.0, axis.normalized()).toRotationMatrix();
     }
 
 } // namespace
