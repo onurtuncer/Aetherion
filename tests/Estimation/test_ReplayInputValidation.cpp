@@ -226,6 +226,30 @@ TEST_CASE("EKF: an update whose R is not a covariance is refused and changes not
     nan(1, 1) = kNaN;
     CHECK(refused(nan));
 
+    // Asymmetry is judged at the scale of the covariance, not against an absolute 1e-9 (ADR-0005 inventory,
+    // finding 3). A 1e-5 rad sensor has variance 1e-10; an asymmetry of five times that is not rounding. The
+    // lower triangle is a valid covariance, so the LDLT test (which reads only that triangle) cannot catch it:
+    // the former bound 1e-9 max(1, max|R|) let this through and the update was applied.
+    Eigen::Matrix3d smallAsymmetric = 1e-10 * Eigen::Matrix3d::Identity();
+    smallAsymmetric(0, 1) = 5e-10;
+    CHECK(refused(smallAsymmetric));
+
+    // ... while an R that is symmetric up to rounding is accepted, at a small scale and across a spread of
+    // variances: C diag(1e4, 1e-2, 1e-6) C^T, computed and not symmetrised, carries off-diagonal rounding.
+    {
+        const Eigen::Matrix3d C = Aetherion::Math::Lie::SO3::Exp_R(Eigen::Vector3d(0.3, -0.2, 0.5));
+        const Eigen::Matrix3d D = Eigen::Vector3d(1e4, 1e-2, 1e-6).asDiagonal();
+        const Eigen::Matrix3d spread = C * D * C.transpose(); // not symmetrised on purpose
+        for (const Eigen::Matrix3d& ok : { Eigen::Matrix3d(1e-10 * Eigen::Matrix3d::Identity()), spread })
+        {
+            InvariantEKF<double, ErrorConvention::LeftInvariant> k2(cfg, LciFrame<double>::FromGeodetic(0, 0, 0, 0), {});
+            k2.initialise({}, Eigen::MatrixXd::Identity(9, 9));
+            const auto u2 = k2.updateGnssPosition(Eigen::Vector3d::Zero(), ok);
+            CHECK(u2.applied);
+            CHECK_FALSE(u2.rejected);
+        }
+    }
+
     // A valid covariance -- including a singular one, a perfect measurement on
     // one axis -- is applied, and P stays positive semi-definite.
     Eigen::Matrix3d singular = Eigen::Matrix3d::Identity();
