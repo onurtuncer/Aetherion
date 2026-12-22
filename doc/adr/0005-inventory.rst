@@ -343,14 +343,16 @@ Observations, not changes. None has been fixed in this record.
    example a 1e-5 rad attitude sensor), an asymmetry of up to ten times its
    variance passes. A relative bound such as ``1e-9 max|R|`` with an explicit floor
    would remove this.
-4. **Geodetic conversion is wrong at an exact pole.** ``ECEFToGeodeticWGS84``
-   computes ``h = p / cos(lat) - N``. For ``x = y = 0`` exactly, ``p = 0``,
-   ``lat`` comes out as the double nearest pi/2 (``cos`` is about 6e-17, not
-   0), so ``h = -N``, about -6.4e6 m, instead of ``|z| - b``. The pole test in
-   ``test_FrameConventions`` passes only because ``GeodeticToECEF(pi/2, ...)``
-   returns ``x`` of about 4e-10 m, not zero. The standard remedy is to use
-   ``h = |z| / sin(lat) - N (1 - e^2)`` when ``|cos lat|`` is small. The
-   header also says three iterations where the code runs five.
+4. **Geodetic conversion fails at an exact pole.** ``ECEFToGeodeticWGS84``
+   computes ``h = p / cos(lat) - N``. For ``x = y = 0`` exactly, ``p = 0``
+   and ``lat`` comes out as the double nearest pi/2 (``cos`` is about 6e-17,
+   not 0), so the first pass gives ``h = -N``; then ``N + h = 0`` in the
+   latitude update and both latitude and height become NaN (observed in a
+   test written for this finding). The pole test in ``test_FrameConventions``
+   passes only because ``GeodeticToECEF(pi/2, ...)`` returns ``x`` of about
+   4e-10 m, not zero. The header also says three iterations where the code
+   runs five. Fixed separately in PR #175, which uses the division-free
+   ``h = p cos(lat) + z sin(lat) - a sqrt(1 - e^2 sin^2(lat))``.
 5. **A guard that disappears in float.** ``S(1e-300)`` underflows to zero
    for ``S = float``, so the ``sqrt`` guards in ``SO3::Log_R`` give no
    protection in a float tape. Float AD is not a declared capability today
