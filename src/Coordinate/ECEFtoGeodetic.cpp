@@ -46,8 +46,12 @@ namespace Aetherion::Coordinate {
         for (int i = 0; i < 5; ++i) {
             const double sLat = std::sin(lat);
             const double cLat = std::cos(lat);
-            const double N = a / std::sqrt(1.0 - e2 * sLat * sLat);
-            h = p / cLat - N;
+            const double W = std::sqrt(1.0 - e2 * sLat * sLat);
+            const double N = a / W;
+            // h = p cos(lat) + z sin(lat) - a W is exact at every latitude, including the poles. The former
+            // h = p / cos(lat) - N divides by cos(lat): on the polar axis (p = 0, cos(lat) ~ 6e-17) it gave h = -N,
+            // then N + h = 0 below and a NaN latitude. Both forms agree at the converged latitude.
+            h = p * cLat + z * sLat - a * W;
             lat = std::atan2(z, p * (1.0 - e2 * N / (N + h)));
         }
 
