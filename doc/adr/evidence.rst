@@ -434,6 +434,19 @@ Progress since the audited commit
   The Linux estimator-only job and the unchanged workflows are green on main
   (see above).
 
+* MSVC/Windows regression run (local, 2026-12-22): branch ``chore/adr-conformance``
+  (main ``162e32b`` plus the scalar-namespace move, the removal of the stale
+  conversion copy and the gravity frame-contract comments), preset ``release``
+  (Ninja, Release, MSVC 19.51.36246, vcpkg ``x64-windows-static-md``), clean
+  build, ``ctest --preset release -j 8``: 836 of 836 tests pass, including the
+  Math, Lie-Jacobian, frame-convention, chart, estimation and RKMK convergence
+  tests named as MSVC-pending in ADR-0002 and ADR-0003 and in the inventories.
+  This is the full Dynamics-on tree, not the estimator-only configuration, so
+  it does not close the ``estimator-only-windows`` CI item. No unmodified-main
+  MSVC run was made alongside it to compare against (that build ran out of
+  disk), so it shows the tree passes on MSVC, not that the counts are
+  unchanged.
+
 Updating this record
 --------------------
 
