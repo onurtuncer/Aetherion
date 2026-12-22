@@ -342,7 +342,8 @@ Observations, not changes. None has been fixed in this record.
    tested against an absolute 1e-9. For a sensor with variance 1e-10 (for
    example a 1e-5 rad attitude sensor), an asymmetry of up to ten times its
    variance passes. A relative bound such as ``1e-9 max|R|`` with an explicit floor
-   would remove this.
+   would remove this. Fixed separately in PR #176: each pair is tested
+   against ``1e-9 sqrt(R_ii R_jj) + 16 eps max|R|``.
 4. **Geodetic conversion fails at an exact pole.** ``ECEFToGeodeticWGS84``
    computes ``h = p / cos(lat) - N``. For ``x = y = 0`` exactly, ``p = 0``
    and ``lat`` comes out as the double nearest pi/2 (``cos`` is about 6e-17,
@@ -367,7 +368,9 @@ Observations, not changes. None has been fixed in this record.
    non-positive pivot to zero with no bound and no diagnostic. ADR-0005: a
    repair "must be explicitly diagnosed, bounded and tested." A bound relative
    to the diagonal (as in ``EKF.h``) and an assertion or counter for pivots
-   beyond it would satisfy it.
+   beyond it would satisfy it. Fixed separately in PR #176: pivots down to
+   ``-1000 eps max(diag Q)`` are zeroed as rounding; a more negative or NaN
+   pivot throws ``std::domain_error``.
 8. **Trim convergence norm mixes lbf and ft·lbf.** The stage-1 residual is
    ``(r_FZ [lbf], r_MY [ft lbf])`` and ``kTol`` is documented as lbf. For the
    F-16 (mean chord about 11.3 ft) a moment residual of ``1e-5`` ft·lbf is a
