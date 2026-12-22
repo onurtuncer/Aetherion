@@ -71,7 +71,7 @@ namespace Aetherion::ODE::RKMK::Core {
 
     template <class S>
     concept ADCompatibleScalar =
-        ScalarLike<S> && (std::is_arithmetic_v<std::decay_t<S>> || is_cppad_ad_v<S>);
+        ScalarLike<S> && (std::is_arithmetic_v<std::decay_t<S>> || ::Aetherion::Math::is_cppad_ad_v<S>);
 
     // We typically store Euclidean parts as Eigen column vectors.
     // Keep this intentionally lightweight: only require "vector-ish" Eigen API.

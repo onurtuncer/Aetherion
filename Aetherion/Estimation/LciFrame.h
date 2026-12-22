@@ -32,7 +32,7 @@
 #include <Aetherion/Coordinate/LocalToInertial.h>
 #include <Aetherion/Environment/Gravity.h>
 #include <Aetherion/Environment/WGS84.h>
-#include <Aetherion/Math/Scalar.h> // Core::sqrt_s
+#include <Aetherion/Math/Scalar.h> // Math::sqrt_s
 
 namespace Aetherion::Estimation {
 
@@ -93,7 +93,7 @@ namespace Aetherion::Estimation {
         {
             const Vec3 r_W = toEci(p);
             const S r2 = r_W.dot(r_W);
-            const S inv_r = S(1) / ODE::RKMK::Core::sqrt_s(r2);
+            const S inv_r = S(1) / Math::sqrt_s(r2);
             const Vec3 u = r_W * inv_r;
             const S k = -S(Environment::WGS84::kGM_m3_s2) * inv_r * inv_r * inv_r;
             const Mat3 G_W = k * (Mat3::Identity() - S(3) * u * u.transpose());

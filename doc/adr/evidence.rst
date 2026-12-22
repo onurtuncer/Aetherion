@@ -166,9 +166,18 @@ ADR-0003: Lie groups and manifolds
   are unchanged. The Radau residual calls dexp_inv directly. Details and
   measurements: :doc:`0003-inventory`.
 
-Open: the ``Core`` scalar-helper namespace noted under finding 4 of
-:doc:`0003-inventory`, MSVC evidence; extract Math without behavior changes is
-done under ADR-0001.
+* The scalar helpers in ``Math/Scalar.h`` moved from the namespace
+  ``Aetherion::ODE::RKMK::Core`` to ``Aetherion::Math`` (finding 4 of
+  :doc:`0003-inventory`); the Math headers no longer name any ODE namespace.
+  The old spellings compile through using-declarations in the ODE-side
+  forwarding header. ``tools/architecture/check_namespaces.py`` (Architecture
+  workflow, with negative controls in ``test_check_namespaces.py``) now fails
+  if code in ``Aetherion/Math``, ``src/Math`` or ``Aetherion/Spatial`` names an
+  ODE, Dynamics, Environment, Estimation, Replay, FMU or Application namespace;
+  run on the tree before the move it reports 19 references, after it 0.
+
+Open: MSVC evidence; extract Math without behavior changes is done under
+ADR-0001.
 
 ADR-0004: Scalar genericity and AD
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

@@ -34,8 +34,7 @@
 namespace {
     using Catch::Approx;
 
-    // Correct namespace alias (note the double ::)
-    namespace Core = Aetherion::ODE::RKMK::Core;
+    namespace Math = Aetherion::Math;
 
     template <class S>
     S series_A(S t2)
@@ -75,7 +74,7 @@ namespace {
     {
         const double theta2 = w.squaredNorm();
         double A{}, B{}, C{};
-        Core::so3_ABC(theta2, A, B, C);
+        Math::so3_ABC(theta2, A, B, C);
         (void)C;
 
         const Eigen::Matrix3d W = skew(w);
@@ -87,7 +86,7 @@ namespace {
     {
         const double theta2 = w.squaredNorm();
         double A{}, B{}, C{};
-        Core::so3_ABC(theta2, A, B, C);
+        Math::so3_ABC(theta2, A, B, C);
         (void)A;
 
         const Eigen::Matrix3d W = skew(w);
@@ -102,7 +101,7 @@ TEST_CASE("Scalar.so3_ABC: near-zero uses the series expansion", "[scalar][so3_A
     const double theta2 = 1e-16; // well below eps^2=1e-12 => series branch
 
     double A{}, B{}, C{};
-    Core::so3_ABC(theta2, A, B, C);
+    Math::so3_ABC(theta2, A, B, C);
 
     REQUIRE(A == Approx(series_A(theta2)).margin(1e-15));
     REQUIRE(B == Approx(series_B(theta2)).margin(1e-15));
@@ -119,7 +118,7 @@ TEST_CASE("Scalar.so3_ABC: away from zero matches trig definitions", "[scalar][s
     const double C_true = (theta - std::sin(theta)) / (theta2 * theta);
 
     double A{}, B{}, C{};
-    Core::so3_ABC(theta2, A, B, C);
+    Math::so3_ABC(theta2, A, B, C);
 
     REQUIRE(A == Approx(A_true).margin(1e-15));
     REQUIRE(B == Approx(B_true).margin(1e-15));
@@ -135,8 +134,8 @@ TEST_CASE("Scalar.so3_ABC: continuity around eps^2 threshold", "[scalar][so3_ABC
     double A_lo{}, B_lo{}, C_lo{};
     double A_hi{}, B_hi{}, C_hi{};
 
-    Core::so3_ABC(theta2_lo, A_lo, B_lo, C_lo);
-    Core::so3_ABC(theta2_hi, A_hi, B_hi, C_hi);
+    Math::so3_ABC(theta2_lo, A_lo, B_lo, C_lo);
+    Math::so3_ABC(theta2_hi, A_hi, B_hi, C_hi);
 
     REQUIRE(A_lo == Approx(A_hi).margin(1e-12));
     REQUIRE(B_lo == Approx(B_hi).margin(1e-12));
@@ -218,7 +217,7 @@ TEST_CASE("Scalar.so3_ABC: AD smoke test (CppAD::AD<double>)", "[scalar][so3_ABC
     CppAD::Independent(X);
 
     AD A{}, B{}, C{};
-    Core::so3_ABC(X[0], A, B, C);
+    Math::so3_ABC(X[0], A, B, C);
 
     CppAD::vector<AD> Y(1);
     Y[0] = A + AD(2.0) * B + AD(3.0) * C;
@@ -232,7 +231,7 @@ TEST_CASE("Scalar.so3_ABC: AD smoke test (CppAD::AD<double>)", "[scalar][so3_ABC
     CppAD::vector<double> y0 = fun.Forward(0, x0);
 
     double A_d{}, B_d{}, C_d{};
-    Core::so3_ABC(x0[0], A_d, B_d, C_d);
+    Math::so3_ABC(x0[0], A_d, B_d, C_d);
     const double y_true = A_d + 2.0 * B_d + 3.0 * C_d;
 
     REQUIRE(y0.size() == 1);
@@ -246,15 +245,15 @@ TEST_CASE("Scalar.so3_ABC: AD smoke test (CppAD::AD<double>)", "[scalar][so3_ABC
 TEST_CASE("Scalar.elementary wrappers: sin_s/cos_s/sqrt_s behave like std for double", "[scalar][wrappers]")
 {
     const double x = 0.123;
-    REQUIRE(Core::sin_s(x) == Approx(std::sin(x)).margin(0.0));
-    REQUIRE(Core::cos_s(x) == Approx(std::cos(x)).margin(0.0));
-    REQUIRE(Core::sqrt_s(x) == Approx(std::sqrt(x)).margin(0.0));
+    REQUIRE(Math::sin_s(x) == Approx(std::sin(x)).margin(0.0));
+    REQUIRE(Math::cos_s(x) == Approx(std::cos(x)).margin(0.0));
+    REQUIRE(Math::sqrt_s(x) == Approx(std::sqrt(x)).margin(0.0));
 }
 
 TEST_CASE("Scalar.condexp_lt: behaves like a normal branch for double", "[scalar][condexp]")
 {
-    REQUIRE(Core::condexp_lt(1.0, 2.0, 10.0, 20.0) == Approx(10.0));
-    REQUIRE(Core::condexp_lt(2.0, 1.0, 10.0, 20.0) == Approx(20.0));
+    REQUIRE(Math::condexp_lt(1.0, 2.0, 10.0, 20.0) == Approx(10.0));
+    REQUIRE(Math::condexp_lt(2.0, 1.0, 10.0, 20.0) == Approx(20.0));
 }
 
 TEST_CASE("Scalar.so3_ABC used in SO(3) exp: matches Eigen::AngleAxis", "[scalar][so3][se3][eigen]")
