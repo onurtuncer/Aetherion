@@ -336,7 +336,13 @@ Progress since the audited commit
   main at the merge of PR #161 (b1c876e, run 49893120284, 2026-12-16), together
   with the GCC Release, Sanitizers, IWYU, Clang-Tidy and CMake workflows. A
   second job, ``estimator-only-windows``, repeats the same steps with MSVC
-  (preset ``release``, Ninja); it was added after that run and has not yet run.
+  (preset ``release``, Ninja). It has since run and passed on main at
+  ``162e32b`` (run 50611178550, 2026-12-20, MSVC 19.52.37032): every step
+  succeeded, including the check that no Dynamics, ecos, FMU-model or
+  simulation target exists, 234 of 234 tests, install and relocation, the
+  Estimation-only consumer built and run against the moved prefix, and the
+  component-isolation check of the moved installation.
+  https://github.com/onurtuncer/Aetherion/actions/runs/50611178550
 * ADR-0001 step 4 and link-direction enforcement: the estimator generators
   (``generate_ekf_c``, ``generate_estimation_cg``) and the models they tape moved
   from ``tests/Estimation/codegen`` to ``tools/estimator_codegen`` with unchanged
@@ -428,11 +434,11 @@ Progress since the audited commit
   (v0.18.2), so it is unaffected until that pin moves; its integration gate
   (plant FMU, Hemerion sensor FMUs, EKFReplay) was not run against current
   Aetherion.
-* Still open for ADR-0001: a green run of ``estimator-only-windows`` (MSVC) on
-  GitHub, which closes the MSVC/Windows acceptance item; and, before the
-  Hemerion pin is bumped, Hemerion's integration gate against the new Aetherion.
-  The Linux estimator-only job and the unchanged workflows are green on main
-  (see above).
+* The MSVC/Windows estimator-only acceptance item of ADR-0001 is closed by the
+  green ``estimator-only-windows`` run above (main ``162e32b``, run 50611178550).
+* Still open for ADR-0001: before the Hemerion pin is bumped, Hemerion's
+  integration gate against the new Aetherion. The Linux and Windows
+  estimator-only jobs and the unchanged workflows are green on main (see above).
 
 * MSVC/Windows regression run (local, 2026-12-22): branch ``chore/adr-conformance``
   (main ``162e32b`` plus the scalar-namespace move, the removal of the stale
