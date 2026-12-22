@@ -21,5 +21,6 @@ the record with a reference to their replacement.
    0004-scalar-genericity-ad
    0005-numerical-precision-tolerances
    0006-mathematical-verification-validation
+   0007-optional-automatic-differentiation
    evidence
    inventory
