@@ -79,6 +79,29 @@ namespace Aetherion::Math {
             return std::abs(x);
     }
 
+    // -------------------- Positive guard for sqrt(x + tiny) --------------------
+    // A strictly positive value added under a square root so that d/dx sqrt stays finite on the dead branch of
+    // a CondExp at an exact zero, without changing any live value. 1e-300 is below double resolution for every
+    // live value, and it is kept exactly for double and for the CppAD scalars (AD<double>, AD<CG<double>>), so
+    // nothing taped or generated from them changes. For float, 1e-300 underflows to 0
+    // and the guard would vanish, so the smallest normal float is used instead (ADR-0005 inventory, finding 5).
+    // An AD scalar takes the guard of its base type (AD<float> gets the float value, not a 1e-300 that its
+    // float base rounds to 0); AD<double> and AD<CG<double>> get exactly the 1e-300 they were taped with before.
+    template <class S>
+    [[nodiscard]] inline S tiny_s()
+    {
+        if constexpr (is_cppad_ad_v<S>)
+            return S(tiny_s<typename S::value_type>());
+        else if constexpr (std::is_floating_point_v<S>)
+        {
+            if constexpr (static_cast<double>(std::numeric_limits<S>::min()) > 1e-300)
+                return std::numeric_limits<S>::min(); // float: 1e-300 would underflow to 0
+            else
+                return S(1e-300);
+        } else
+            return S(1e-300); // e.g. CppAD::cg::CG<double>
+    }
+
     // -------------------- AD-friendly conditional expression --------------------
     // For AD, use CondExp (keeps graph differentiable piecewise).
     // For double, normal branch is fine.
