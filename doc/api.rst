@@ -72,6 +72,48 @@ Sub-modules:
 * ``Aetherion::ODE::RKMK::Integrators`` — concrete Radau IIA integrators on
   :math:`SE(3)` and the product manifold :math:`SE(3) \times \mathbb{R}^n`.
 
+**Newton convergence and its norms** — the implicit stage equations are solved
+by a damped Newton iteration configured by ``NewtonOptions``. An iterate is
+accepted when
+
+.. math::
+
+   \|r\| \le \texttt{abs\_tol} + \texttt{rel\_tol}\,\|r_0\|,
+
+or, once the step has stagnated (:math:`\|\Delta x\| \le
+\texttt{step\_tol}\,(1 + \|x\|)`), when the residual is within
+``stagnation_residual_factor`` (default 10) of that threshold. The Radau IIA
+integrators then re-check the accepted stage vector on the un-taped residual
+with the same factor.
+
+By default these are unweighted Euclidean norms. The stage vector stacks
+quantities in different units — per stage, a rotation increment [rad], a
+translation increment [m] and, on :math:`SE(3) \times \mathbb{R}^n`, the
+Euclidean state in its own units — so an unweighted norm is a tolerance in no
+single unit (ADR-0005). Setting ``residual_scale`` and ``unknown_scale`` to the
+characteristic magnitude of each component makes every norm the solver judges
+by the scaled norm :math:`\|v\|_s = \sqrt{\sum_i (v_i / s_i)^2}`, which is
+dimensionless, so ``abs_tol`` becomes relative to those magnitudes. In the stage
+systems each residual is in the unit of its unknown, so the two vectors are
+normally equal and are built from one stage's block:
+
+.. code-block:: cpp
+
+   namespace Core = Aetherion::ODE::RKMK::Core;
+   Core::NewtonOptions opt;
+   // One stage of RadauIIA_RKMK_SE3: 0.1 rad of rotation, 1000 m of translation.
+   opt.residual_scale = Core::repeat_block_scale({ 0.1, 0.1, 0.1, 1000.0, 1000.0, 1000.0 }, 3);
+   opt.unknown_scale  = opt.residual_scale;
+   // For RadauIIA_RKMK_ProductSE3 the block is those 6 entries followed by one
+   // magnitude per Euclidean component (EuclidDim of them).
+
+Choose magnitudes of the size of one step's increment (``h`` times a typical
+rate), not of the state itself. Scales of the wrong length, or with a zero,
+negative or non-finite entry, are refused with ``std::invalid_argument``. With
+scaling set, ``NewtonResult::r0_norm``, ``r_norm``, ``dx_norm`` and the
+integrators' ``residual_norm`` are reported in the scaled norm. Leaving both
+vectors empty keeps the behaviour of earlier versions exactly.
+
 **Integrator concept hierarchy** — four C++20 concepts constrain every
 component of the integration stack:
 

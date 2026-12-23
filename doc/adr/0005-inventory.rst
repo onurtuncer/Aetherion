@@ -324,7 +324,8 @@ margin (about 100 times the observed difference).
 Findings
 --------
 
-Observations, not changes. None has been fixed in this record.
+Recorded as observed on ``6f38568``. The fixes landed in separate changes,
+noted under each finding; this record itself changes no code.
 
 1. **Newton termination uses an unscaled mixed-unit norm.** The residual and
    step norms in ``NewtonSolve`` are Euclidean over the stacked stage vector,
@@ -334,9 +335,19 @@ Observations, not changes. None has been fixed in this record.
    mixed-unit Euclidean norms as acceptance criteria without a declared
    scaling." Sizing: a per-block weight in ``NewtonOptions`` with the current
    behaviour as the default; it changes no result unless a caller opts in.
+   Fixed in v0.22.0: ``NewtonOptions::residual_scale`` and ``unknown_scale``
+   (empty by default, which keeps the unweighted norms) make every norm the
+   solver and the Radau IIA re-check judge by the scaled, dimensionless
+   ``||v ./ s||``; ``repeat_block_scale`` builds the stage layout. A test
+   shows the defect under the default (a start one whole unit from the root
+   of an equation with residual 1e-14 per unit is accepted at iteration 0)
+   and its removal with scaling (:doc:`../api`, "Newton convergence and its
+   norms").
 2. **Unexplained factor 10.** The Radau acceptance re-check and the Newton
    stagnation test both allow ten times the residual threshold. Neither
-   factor has a stated rationale.
+   factor has a stated rationale. Fixed in PR #177 (v0.22.0): they are one
+   allowance (the re-check must admit what the stagnation stop accepts), now
+   ``NewtonOptions::stagnation_residual_factor`` (default 10), documented.
 3. **The ``R`` symmetry bound is absolute for small ``R``.** With
    ``max(1, max|R|)`` as the scale, an ``R`` whose entries are all below 1 is
    tested against an absolute 1e-9. For a sensor with variance 1e-10 (for
@@ -358,12 +369,16 @@ Observations, not changes. None has been fixed in this record.
    for ``S = float``, so the ``sqrt`` guards in ``SO3::Log_R`` give no
    protection in a float tape. Float AD is not a declared capability today
    (:ref:`adr-0004`), so this is latent; a scalar-derived value such as
-   ``std::numeric_limits<S>::min()`` would hold for every scalar.
+   ``std::numeric_limits<S>::min()`` would hold for every scalar. Fixed in
+   PR #177 (v0.22.0): ``Math::tiny_s<S>()`` keeps exactly 1e-300 for double
+   and the double-based AD scalars (generated C byte-identical) and uses the
+   smallest normal float for float and ``AD<float>``.
 6. **One smoothing default, four units.** The aerodynamics ``eps = 1e-12``
    is used for speed, temperature, density and sound speed. It is
    numerically harmless at physical magnitudes, but ADR-0005 requires
    each tolerance to carry units; the documentation should state them per
-   function.
+   function. Fixed in PR #177 (v0.22.0): every ``@param eps`` now names its
+   unit and the size of its effect at physical values.
 7. **Unreported covariance repair.** Dryden ``SafeCholesky`` sets a
    non-positive pivot to zero with no bound and no diagnostic. ADR-0005: a
    repair "must be explicitly diagnosed, bounded and tested." A bound relative
