@@ -160,7 +160,7 @@ namespace Aetherion::ODE::RKMK::Integrators {
                 Residual residual_chk(q0, p0, x0d, t0, h, tableau_, xi_field_, f_field_);
                 out.residual_norm = residual_chk(sol).norm();
                 const double thresh = opt.abs_tol + opt.rel_tol * newton_res.r0_norm;
-                if (out.converged && !(out.residual_norm <= 10.0 * thresh))
+                if (out.converged && !(out.residual_norm <= opt.stagnation_residual_factor * thresh))
                     out.converged = false;
             }
 
