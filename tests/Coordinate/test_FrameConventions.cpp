@@ -298,6 +298,34 @@ TEST_CASE("Frames - geodetic round trip, including near the date line and the po
             REQUIRE(std::abs(lo) <= kPi + 1e-12);
         }
 
+    // A point exactly on the polar axis (x = y = 0, not the ~4e-10 m that GeodeticToECEF(pi/2) returns). The
+    // height formula h = p / cos(lat) - N gave h = -N (about -6.4e6 m) there: p = 0 and cos(lat) is ~6e-17, not 0.
+    // The oracle is the polar radius b = a (1 - f): a point at z = +-(b + h) is at height h above the pole.
+    {
+        namespace W = Aetherion::Environment::WGS84;
+        const double b = W::kSemiMajorAxis_m * (1.0 - W::kFlattening);
+        for (double sign : { -1.0, 1.0 })
+            for (double h : heights)
+            {
+                double la = 0, lo = 0, hh = 0;
+                C::ECEFToGeodeticWGS84<double>(V{ 0.0, 0.0, sign * (b + h) }, la, lo, hh);
+                INFO("sign " << sign << ", h " << h << " m, returned " << hh << " m");
+                REQUIRE(la == Approx(sign * kPi / 2.0).margin(1e-12));
+                REQUIRE(hh == Approx(h).margin(1e-6));
+                REQUIRE(std::isfinite(lo));
+            }
+
+        // Continuity off the axis: from 1 m down to 1e-12 m from it the height must not jump.
+        for (double p : { 1.0, 1e-3, 1e-6, 1e-9, 1e-12 })
+        {
+            double la = 0, lo = 0, hh = 0;
+            C::ECEFToGeodeticWGS84<double>(V{ p, 0.0, b + 1500.0 }, la, lo, hh);
+            INFO("distance from the axis " << p << " m");
+            // 1 m off the axis lowers the point by p^2 / (2 R_polar), below 1e-6 m.
+            REQUIRE(hh == Approx(1500.0).margin(1e-6));
+        }
+    }
+
     // The NED basis stays a right-handed orthonormal frame at the poles.
     for (double lat : { -kPi / 2.0, kPi / 2.0 })
     {
