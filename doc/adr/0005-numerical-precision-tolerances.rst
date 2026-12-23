@@ -108,6 +108,7 @@ Acceptance and enforcement
 
 Evidence: covariance studies in :doc:`../sensor_fusion` and existing
 tests/Estimation/test_CovarianceForm.cpp provide a starting point.
-Threshold inventory, complete scalar qualification and policy checks
-are pending. This ADR does not resolve issue
+The threshold inventory of the shared kernels and public solvers, with
+its findings, is :doc:`0005-inventory`. Complete scalar qualification and
+policy checks are pending. This ADR does not resolve issue
 `#139 <https://github.com/onurtuncer/Aetherion/issues/139>`_.
