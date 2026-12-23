@@ -158,7 +158,7 @@ namespace Aetherion::ODE::RKMK::Core {
                 x_trial = x + lambda * dx;
                 const bool trial_has_J = newton_residual<VecT, MatT>(eval, x_trial, r_trial, J_trial);
 
-                if (r_trial.norm() <= opt.sufficient_decrease * r_norm) {
+                if (scaled_norm(r_trial, opt.residual_scale) <= opt.sufficient_decrease * r_norm) {
                     x = x_trial;
                     r = r_trial;
                     if (trial_has_J) J = J_trial;
@@ -186,6 +186,10 @@ namespace Aetherion::ODE::RKMK::Core {
         {
             NewtonResult res{};
             const int n = static_cast<int>(x.size());
+            validate_scales(opt, static_cast<std::size_t>(n));
+            // Every norm below is the one the options ask for: unweighted, or scaled per component (ADR-0005).
+            const auto rnorm = [&opt](const VecT& v) { return scaled_norm(v, opt.residual_scale); };
+            const auto xnorm = [&opt](const VecT& v) { return scaled_norm(v, opt.unknown_scale); };
 
             VecT r = make_vec(n);
             MatT J(n, n);
@@ -200,10 +204,10 @@ namespace Aetherion::ODE::RKMK::Core {
             // evaluates again, bit for bit; only the number of calls differs.
             bool have_J = newton_residual<VecT, MatT>(eval, x, r, J);
             bool have_r = true;
-            res.r0_norm = r.norm();
+            res.r0_norm = rnorm(r);
             res.r_norm = res.r0_norm;
 
-            if (newton_converged(res.r_norm, res.r0_norm, 0.0, x.norm(), opt)) {
+            if (newton_converged(res.r_norm, res.r0_norm, 0.0, xnorm(x), opt)) {
                 res.converged = true;
                 return res;
             }
@@ -215,8 +219,8 @@ namespace Aetherion::ODE::RKMK::Core {
             for (int k = 0; k < opt.max_iters; ++k) {
                 if (!have_r) have_J = newton_residual<VecT, MatT>(eval, x, r, J);
                 have_r = false;
-                const double r_norm = r.norm();
-                const double x_norm = x.norm();
+                const double r_norm = rnorm(r);
+                const double x_norm = xnorm(x);
 
                 // The residual criterion alone settles convergence here, and
                 // the Newton step would be computed only to report its norm.
@@ -232,7 +236,7 @@ namespace Aetherion::ODE::RKMK::Core {
                 if (!have_J) newton_jacobian<VecT, MatT>(eval, x, r, J);
                 have_J = false;
                 const VecT dx = J.colPivHouseholderQr().solve(-r);
-                const double dx_norm = dx.norm();
+                const double dx_norm = xnorm(dx);
 
                 res.iters = k + 1;
                 res.r_norm = r_norm;
@@ -269,9 +273,9 @@ namespace Aetherion::ODE::RKMK::Core {
             // predecessor.
             if (!have_r) have_J = newton_residual<VecT, MatT>(eval, x, r, J);
             if (!have_J) newton_jacobian<VecT, MatT>(eval, x, r, J);
-            res.r_norm = r.norm();
-            res.dx_norm = J.colPivHouseholderQr().solve(-r).norm();
-            if (newton_converged(res.r_norm, res.r0_norm, res.dx_norm, x.norm(), opt)) {
+            res.r_norm = rnorm(r);
+            res.dx_norm = xnorm(VecT(J.colPivHouseholderQr().solve(-r)));
+            if (newton_converged(res.r_norm, res.r0_norm, res.dx_norm, xnorm(x), opt)) {
                 res.converged = true;
                 return res;
             }

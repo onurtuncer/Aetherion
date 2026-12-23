@@ -12,6 +12,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
 
+#include <stdexcept>
+
 #include <Eigen/Dense>
 #include <Eigen/Geometry>
 
@@ -50,7 +52,7 @@ namespace {
     template <class G>
     [[nodiscard]] G compose(const G& a, const G& b)
     {
-        if constexpr (requires { a* b; }) return a * b;
+        if constexpr (requires { a * b; }) return a * b;
         if constexpr (requires { a.compose(b); }) return a.compose(b);
         if constexpr (requires { G::compose(a, b); }) return G::compose(a, b);
         static_assert(always_false_v<G>, "SE3 must support composition.");
@@ -227,6 +229,38 @@ TEST_CASE("RadauIIA_RKMK_SE3 constant twist matches g0*Exp(h*xi)", "[rkmk][radau
         const auto xi_i = pack.xi(res.stage_xi, i);
         REQUIRE((xi_i - hxi).norm() == Approx(0.0).margin(1e-10));
     }
+}
+
+TEST_CASE("RadauIIA_RKMK_SE3: per-component scaled convergence norms (ADR-0005)", "[rkmk][radau][se3][scaling]")
+{
+    using SE3d = Lie::SE3<double>;
+    const SE3d g0 = Lie::SE3<double>(Eigen::Quaterniond(Eigen::AngleAxisd(0.4, Eigen::Vector3d(0.3, -0.2, 0.9).normalized())),
+        Eigen::Vector3d(6.4e6, -2.0e5, 1.2e5)); // an Earth-centred position, metres
+    ConstantTwistField f;
+    f.xi << 0.8, -0.1, 0.25, 7.5e3, -0.7, 40.0; // rad/s and m/s at orbital speed
+    const double h = 0.1;
+
+    // Characteristic magnitudes of one stage increment h*xi: 0.1 rad of rotation, 1000 m of translation.
+    Core::NewtonOptions opt = tight_newton();
+    opt.residual_scale = Core::repeat_block_scale({ 0.1, 0.1, 0.1, 1000.0, 1000.0, 1000.0 }, 3);
+    opt.unknown_scale = opt.residual_scale;
+
+    Int::RadauIIA_RKMK_SE3<ConstantTwistField> stepper(f);
+    const auto res = stepper.step(0.0, g0, h, opt);
+    REQUIRE(res.converged);
+    // residual_norm is reported in the scaled (dimensionless) norm Newton judged by.
+    CHECK(res.residual_norm < 1e-8);
+
+    const SE3d g1_ref = g0 * SE3d::Exp(h * f.xi);
+    const auto a = Lie::to_qp(res.g1);
+    const auto b = Lie::to_qp(g1_ref);
+    CHECK((a.p - b.p).norm() < 1e-6); // metres, on a 6.4e6 m position
+    CHECK(so3_angle_error(a.q, b.q) < 1e-12);
+
+    // A scale of the wrong size for the 18 stage unknowns is refused, not silently ignored.
+    Core::NewtonOptions bad = tight_newton();
+    bad.residual_scale = { 0.1, 0.1, 0.1, 1000.0, 1000.0, 1000.0 }; // one block only
+    CHECK_THROWS_AS(stepper.step(0.0, g0, h, bad), std::invalid_argument);
 }
 
 TEST_CASE("RadauIIA_RKMK_SE3: zero twist returns identity step", "[rkmk][radau][se3]")

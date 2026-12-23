@@ -148,8 +148,9 @@ namespace Aetherion::ODE::RKMK::Integrators {
             // step is accepted on it, with the solver's own tolerance.
             {
                 Residual residual_chk(q0, p0, t0, h, tableau_, f_);
+                // In the norm Newton judged by (scaled per component when the options ask for it).
                 out.residual_norm =
-                    residual_chk.template operator()<double>(x).norm();
+                    Core::scaled_norm(residual_chk.template operator()<double>(x), opt.residual_scale);
                 const double thresh = opt.abs_tol + opt.rel_tol * newton_res.r0_norm;
                 if (out.converged && !(out.residual_norm <= opt.stagnation_residual_factor * thresh))
                     out.converged = false;

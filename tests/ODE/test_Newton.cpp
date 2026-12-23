@@ -13,7 +13,10 @@
 #include <catch2/catch_approx.hpp>
 
 #include <cmath>
+#include <cstddef>
+#include <limits>
 #include <stdexcept>
+#include <vector>
 
 #include <Eigen/Dense>
 #include <cppad/cppad.hpp>
@@ -625,4 +628,102 @@ TEST_CASE("newton_converged: the stagnation stop's residual slack is the named o
     CHECK_FALSE(Core::newton_converged(5.0 * thresh, r0, tinyStep, x_norm, opt));
     opt.stagnation_residual_factor = 50.0;
     CHECK(Core::newton_converged(20.0 * thresh, r0, tinyStep, x_norm, opt));
+}
+
+namespace {
+    // Two decoupled equations in very different units (ADR-0005 inventory, finding 1): the first in metres,
+    // the second in a unit in which a whole unit of error in x1 is a residual of only 1e-14 -- think of a
+    // coefficient that is small in SI. Roots: x0 = 1000, x1 = 1.
+    constexpr double kSmallUnit = 1e-14;
+    const auto mixedUnitResidual = [](const Eigen::VectorXd& x, Eigen::VectorXd& r, Eigen::MatrixXd& J) {
+        r.resize(2);
+        r << x(0) - 1000.0, kSmallUnit * (x(1) - 1.0);
+        J = Eigen::Matrix2d{ { 1.0, 0.0 }, { 0.0, kSmallUnit } };
+    };
+} // namespace
+
+TEST_CASE("NewtonSolve: an unweighted norm accepts a small-unit equation far from its root; a scaled norm does not",
+    "[newton][scaling][adr0005]")
+{
+    // Start on the root of the first equation and a whole unit away from the root of the second.
+    Eigen::VectorXd x(2);
+    x << 1000.0, 0.0;
+
+    // Default (unweighted): |r| = 1e-14 <= abs_tol, so the start is accepted with x1 = 0 -- a 100 % error.
+    // This is the documented default behaviour, pinned so that a change to it is deliberate.
+    {
+        Eigen::VectorXd xu = x;
+        const auto res = Core::NewtonSolve(mixedUnitResidual, xu, Core::NewtonOptions{});
+        CHECK(res.converged);
+        CHECK(res.iters == 0);
+        CHECK(xu(1) == 0.0);
+    }
+
+    // Scaled: each residual component divided by its characteristic magnitude, so both are judged in the
+    // same dimensionless measure. The second equation is now seen to be far from its root and is solved.
+    {
+        Core::NewtonOptions opt;
+        opt.residual_scale = { 1.0, kSmallUnit };
+        opt.unknown_scale = { 1000.0, 1.0 };
+        opt.throw_on_fail = true;
+        Eigen::VectorXd xs = x;
+        const auto res = Core::NewtonSolve(mixedUnitResidual, xs, opt);
+        CHECK(res.converged);
+        CHECK(res.iters >= 1);
+        CHECK(xs(0) == Approx(1000.0).margin(1e-9));
+        CHECK(xs(1) == Approx(1.0).margin(1e-9));
+        // r0_norm is reported in the scaled norm: the second component contributed (1e-14 / 1e-14) = 1.
+        CHECK(res.r0_norm == Approx(1.0).epsilon(1e-12));
+    }
+}
+
+TEST_CASE("NewtonSolve: scaling with unit scales is the unweighted solve, iterate for iterate", "[newton][scaling]")
+{
+    Eigen::VectorXd xa(2), xb(2);
+    xa << 1.0, 1.0;
+    xb = xa;
+    Core::NewtonOptions plain;
+    Core::NewtonOptions unit = plain;
+    unit.residual_scale = { 1.0, 1.0 };
+    unit.unknown_scale = { 1.0, 1.0 };
+    auto eval = [](const Eigen::VectorXd& x, Eigen::VectorXd& r, Eigen::MatrixXd& J) {
+        r.resize(2);
+        r << x(0) * x(0) - 2.0, x(1) * x(1) - 3.0;
+        J = Eigen::Matrix2d{ { 2.0 * x(0), 0.0 }, { 0.0, 2.0 * x(1) } };
+    };
+    const auto ra = Core::NewtonSolve(eval, xa, plain);
+    const auto rb = Core::NewtonSolve(eval, xb, unit);
+    CHECK(ra.converged == rb.converged);
+    CHECK(ra.iters == rb.iters);
+    CHECK(ra.line_search_iters == rb.line_search_iters);
+    CHECK(xa == xb); // bit for bit
+    CHECK(ra.r_norm == Approx(rb.r_norm).epsilon(1e-15));
+}
+
+TEST_CASE("NewtonSolve: a scale of the wrong size or with a non-positive entry is refused", "[newton][scaling]")
+{
+    Eigen::VectorXd x(2);
+    x << 1000.0, 0.0;
+    for (const std::vector<double>& bad : { std::vector<double>{ 1.0 }, std::vector<double>{ 1.0, 0.0 },
+             std::vector<double>{ 1.0, -1.0 },
+             std::vector<double>{ 1.0, std::numeric_limits<double>::infinity() } })
+    {
+        Core::NewtonOptions r_opt;
+        r_opt.residual_scale = bad;
+        Eigen::VectorXd x1 = x;
+        CHECK_THROWS_AS(Core::NewtonSolve(mixedUnitResidual, x1, r_opt), std::invalid_argument);
+        Core::NewtonOptions x_opt;
+        x_opt.unknown_scale = bad;
+        Eigen::VectorXd x2 = x;
+        CHECK_THROWS_AS(Core::NewtonSolve(mixedUnitResidual, x2, x_opt), std::invalid_argument);
+    }
+}
+
+TEST_CASE("repeat_block_scale: one stage's block repeated in stage order", "[newton][scaling]")
+{
+    const std::vector<double> block{ 0.01, 0.01, 0.01, 10.0, 10.0, 10.0 };
+    const auto s = Core::repeat_block_scale(block, 3);
+    REQUIRE(s.size() == 18);
+    for (std::size_t i = 0; i < s.size(); ++i) CHECK(s[i] == block[i % 6]);
+    CHECK(Core::repeat_block_scale(block, 0).empty());
 }

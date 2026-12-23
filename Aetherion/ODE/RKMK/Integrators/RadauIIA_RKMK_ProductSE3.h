@@ -158,7 +158,8 @@ namespace Aetherion::ODE::RKMK::Integrators {
                 // The evaluator re-records its tape whenever a branch changes,
                 // so the two agree; this is the check that they did.
                 Residual residual_chk(q0, p0, x0d, t0, h, tableau_, xi_field_, f_field_);
-                out.residual_norm = residual_chk(sol).norm();
+                // In the norm Newton judged by (scaled per component when the options ask for it).
+                out.residual_norm = Core::scaled_norm(residual_chk(sol), opt.residual_scale);
                 const double thresh = opt.abs_tol + opt.rel_tol * newton_res.r0_norm;
                 if (out.converged && !(out.residual_norm <= opt.stagnation_residual_factor * thresh))
                     out.converged = false;
