@@ -22,24 +22,28 @@ namespace Aetherion::Environment {
     template <class Scalar>
     using Vec3 = std::array<Scalar, 3>;
 
-    /// @brief Point-mass (Newtonian) gravitational acceleration in the ECI inertial frame.
+    /// @brief Point-mass (Newtonian) gravitational acceleration.
     ///
     /// Computes @f$ \mathbf{g} = -\frac{\mu}{r^3}\,\mathbf{r} @f$ where
     /// @f$ r = \|\mathbf{r}\| @f$ is the geocentric distance.
+    ///
+    /// Frame contract (ADR-0002): the input is a position from the Earth's centre, in any frame whose origin is
+    /// the Earth's centre (ECI I, ECEF E, or a world frame W only when its origin is the Earth's centre). The
+    /// result is in the same axes. It is not valid for a position from another origin, such as the LCI origin.
     /// @tparam Scalar Numeric scalar type (e.g. double, CppAD::AD\<double\>).
-    /// @param r_W Position vector from Earth's centre expressed in ECI [m].
+    /// @param r_geo Geocentric position [m], in Earth-centred axes as above.
     /// @param mu Geocentric gravitational parameter [m³/s²]; defaults to the WGS-84 value.
-    /// @return Gravitational acceleration vector in ECI [m/s²].
+    /// @return Gravitational acceleration [m/s²], in the axes of @p r_geo.
     template <class Scalar>
     inline Vec3<Scalar> CentralGravity(
-        const Vec3<Scalar>& r_W,
+        const Vec3<Scalar>& r_geo,
         const Scalar& mu = Scalar(WGS84::kGM_m3_s2))
     {
         using detail::SquareRoot;
 
-        const Scalar& x = r_W[0];
-        const Scalar& y = r_W[1];
-        const Scalar& z = r_W[2];
+        const Scalar& x = r_geo[0];
+        const Scalar& y = r_geo[1];
+        const Scalar& z = r_geo[2];
 
         const Scalar r2 = x * x + y * y + z * z;
         const Scalar r = SquareRoot(r2);
@@ -62,15 +66,19 @@ namespace Aetherion::Environment {
     ///   \end{bmatrix}
     /// @f]
     /// where @f$ \mathbf{g}_0 @f$ is the central-gravity term.
+    ///
+    /// Frame contract (ADR-0002): as CentralGravity, and in addition the third axis must be the Earth's polar
+    /// (rotation) axis, because the zonal term is symmetric about it only. ECI and ECEF satisfy this; a frame with
+    /// a tilted third axis (NED, LCI axes, or a W not aligned with I) does not.
     /// @tparam Scalar Numeric scalar type (e.g. double, CppAD::AD\<double\>).
-    /// @param r_W Position vector from Earth's centre expressed in ECI [m].
+    /// @param r_geo Geocentric position [m], third axis along the Earth's polar axis.
     /// @param mu Geocentric gravitational parameter [m³/s²]; defaults to the WGS-84 value.
     /// @param Re Earth equatorial radius [m]; defaults to the WGS-84 semi-major axis.
     /// @param J2_coeff Second zonal harmonic coefficient (dimensionless); defaults to the WGS-84 value.
-    /// @return Total gravitational acceleration (central + J2 perturbation) in ECI [m/s²].
+    /// @return Total gravitational acceleration (central + J2 perturbation) [m/s²], in the axes of @p r_geo.
     template <class Scalar>
     inline Vec3<Scalar> J2(
-        const Vec3<Scalar>& r_W,
+        const Vec3<Scalar>& r_geo,
         const Scalar& mu = Scalar(WGS84::kGM_m3_s2),
         const Scalar& Re = Scalar(WGS84::kSemiMajorAxis_m),
         const Scalar& J2_coeff = Scalar(WGS84::kJ2))
@@ -78,12 +86,12 @@ namespace Aetherion::Environment {
         using detail::SquareRoot;
 
         // Central term -- no code duplication
-        Vec3<Scalar> g = CentralGravity(r_W, mu);
+        Vec3<Scalar> g = CentralGravity(r_geo, mu);
 
         // J2 perturbation delta
-        const Scalar& x = r_W[0];
-        const Scalar& y = r_W[1];
-        const Scalar& z = r_W[2];
+        const Scalar& x = r_geo[0];
+        const Scalar& y = r_geo[1];
+        const Scalar& z = r_geo[2];
 
         const Scalar r2 = x * x + y * y + z * z;
         const Scalar r = SquareRoot(r2);

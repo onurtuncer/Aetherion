@@ -166,9 +166,18 @@ ADR-0003: Lie groups and manifolds
   are unchanged. The Radau residual calls dexp_inv directly. Details and
   measurements: :doc:`0003-inventory`.
 
-Open: the ``Core`` scalar-helper namespace noted under finding 4 of
-:doc:`0003-inventory`, MSVC evidence; extract Math without behavior changes is
-done under ADR-0001.
+* The scalar helpers in ``Math/Scalar.h`` moved from the namespace
+  ``Aetherion::ODE::RKMK::Core`` to ``Aetherion::Math`` (finding 4 of
+  :doc:`0003-inventory`); the Math headers no longer name any ODE namespace.
+  The old spellings compile through using-declarations in the ODE-side
+  forwarding header. ``tools/architecture/check_namespaces.py`` (Architecture
+  workflow, with negative controls in ``test_check_namespaces.py``) now fails
+  if code in ``Aetherion/Math``, ``src/Math`` or ``Aetherion/Spatial`` names an
+  ODE, Dynamics, Environment, Estimation, Replay, FMU or Application namespace;
+  run on the tree before the move it reports 19 references, after it 0.
+
+Open: MSVC evidence; extract Math without behavior changes is done under
+ADR-0001.
 
 ADR-0004: Scalar genericity and AD
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -327,7 +336,13 @@ Progress since the audited commit
   main at the merge of PR #161 (b1c876e, run 49893120284, 2026-12-16), together
   with the GCC Release, Sanitizers, IWYU, Clang-Tidy and CMake workflows. A
   second job, ``estimator-only-windows``, repeats the same steps with MSVC
-  (preset ``release``, Ninja); it was added after that run and has not yet run.
+  (preset ``release``, Ninja). It has since run and passed on main at
+  ``162e32b`` (run 50611178550, 2026-12-20, MSVC 19.52.37032): every step
+  succeeded, including the check that no Dynamics, ecos, FMU-model or
+  simulation target exists, 234 of 234 tests, install and relocation, the
+  Estimation-only consumer built and run against the moved prefix, and the
+  component-isolation check of the moved installation.
+  https://github.com/onurtuncer/Aetherion/actions/runs/50611178550
 * ADR-0001 step 4 and link-direction enforcement: the estimator generators
   (``generate_ekf_c``, ``generate_estimation_cg``) and the models they tape moved
   from ``tests/Estimation/codegen`` to ``tools/estimator_codegen`` with unchanged
@@ -419,11 +434,24 @@ Progress since the audited commit
   (v0.18.2), so it is unaffected until that pin moves; its integration gate
   (plant FMU, Hemerion sensor FMUs, EKFReplay) was not run against current
   Aetherion.
-* Still open for ADR-0001: a green run of ``estimator-only-windows`` (MSVC) on
-  GitHub, which closes the MSVC/Windows acceptance item; and, before the
-  Hemerion pin is bumped, Hemerion's integration gate against the new Aetherion.
-  The Linux estimator-only job and the unchanged workflows are green on main
-  (see above).
+* The MSVC/Windows estimator-only acceptance item of ADR-0001 is closed by the
+  green ``estimator-only-windows`` run above (main ``162e32b``, run 50611178550).
+* Still open for ADR-0001: before the Hemerion pin is bumped, Hemerion's
+  integration gate against the new Aetherion. The Linux and Windows
+  estimator-only jobs and the unchanged workflows are green on main (see above).
+
+* MSVC/Windows regression run (local, 2026-12-22): branch ``chore/adr-conformance``
+  (main ``162e32b`` plus the scalar-namespace move, the removal of the stale
+  conversion copy and the gravity frame-contract comments), preset ``release``
+  (Ninja, Release, MSVC 19.51.36246, vcpkg ``x64-windows-static-md``), clean
+  build, ``ctest --preset release -j 8``: 836 of 836 tests pass, including the
+  Math, Lie-Jacobian, frame-convention, chart, estimation and RKMK convergence
+  tests named as MSVC-pending in ADR-0002 and ADR-0003 and in the inventories.
+  This is the full Dynamics-on tree, not the estimator-only configuration, so
+  it does not close the ``estimator-only-windows`` CI item. No unmodified-main
+  MSVC run was made alongside it to compare against (that build ran out of
+  disk), so it shows the tree passes on MSVC, not that the counts are
+  unchanged.
 
 Updating this record
 --------------------
