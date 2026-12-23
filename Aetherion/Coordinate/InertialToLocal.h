@@ -41,7 +41,11 @@ namespace Aetherion::Coordinate {
 
     /// @brief Convert an ECEF Cartesian position to WGS-84 geodetic coordinates.
     ///
-    /// Iterative Bowring algorithm (converges in ≤ 3 iterations for terrestrial altitudes).
+    /// Iterative Bowring algorithm, five fixed iterations (round trip within 1e-4 m in height and 1e-9 rad in
+    /// latitude for heights from -100 m to 1000 km, tests/Coordinate/test_FrameConventions.cpp). The height is computed as @f$ h = p\cos\phi + z\sin\phi - a\sqrt{1-e^2\sin^2\phi} @f$,
+    /// which has no division by @f$ \cos\phi @f$, so a point on the polar axis (x = y = 0) returns latitude
+    /// @f$ \pm\pi/2 @f$ and its true height. Longitude is undefined there and is returned as @c atan2(0, 0).
+    /// Domain: any point other than the Earth's centre.
     /// Implemented in @c ECEFtoGeodetic.cpp using @c WGS84::kSemiMajorAxis_m and
     /// @c WGS84::kFlattening.
     ///

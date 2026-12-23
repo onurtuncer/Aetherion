@@ -44,8 +44,10 @@ namespace Aetherion::Coordinate {
             const Scalar sLat = Sine(lat);
             const Scalar cLat = Cosine(lat);
 
-            const Scalar N = a / SquareRoot(one - e2 * sLat * sLat);
-            h = p / cLat - N;
+            const Scalar W = SquareRoot(one - e2 * sLat * sLat);
+            const Scalar N = a / W;
+            // Exact at every latitude, including the poles; see ECEFtoGeodetic.cpp.
+            h = p * cLat + z * sLat - a * W;
 
             lat = ArcTangent2(z, p * (one - e2 * N / (N + h)));
         }
