@@ -103,7 +103,7 @@ namespace Aetherion::Math::Lie {
         /// @brief Inverse of the left Jacobian of Exp, @f$ J_l(x)^{-1} @f$ (ADR-0003).
         ///
         /// Exact for every argument: @f$ J_l = \begin{bmatrix} J & 0 \\ Q & J \end{bmatrix} @f$ is inverted blockwise,
-        /// with @f$ J @f$ the SO(3) left Jacobian and @f$ Q(\omega, v) @f$ in closed form (ODE::RKMK::Core::so3_Qcoeffs). The
+        /// with @f$ J @f$ the SO(3) left Jacobian and @f$ Q(\omega, v) @f$ in closed form (Aetherion::Math::so3_Qcoeffs). The
         /// small-angle branches are CondExp-switched, so the map is AD-safe.
         /// @param x Tangent vector at which to evaluate the map, [omega; v].
         /// @return 6×6 matrix @f$ J_l(x)^{-1} = d\exp^{-1}(x) @f$.

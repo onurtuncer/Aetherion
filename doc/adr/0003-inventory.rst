@@ -15,7 +15,7 @@ ADR-0001) in the namespace ``Aetherion::Math::Lie``. The headers under
 ``Aetherion/ODE/RKMK/Lie/`` are forwarding headers kept for existing
 consumers; they also keep the old spelling ``Aetherion::ODE::RKMK::Lie``
 alive as an alias (``LegacyNamespace.h``). ``Math`` depends on Eigen and CppAD
-only, apart from the scalar helpers noted under finding 4.
+only, and names no ODE namespace (finding 4).
 
 Definitions the inventory is measured against
 ---------------------------------------------
@@ -86,7 +86,7 @@ Group operations
      - ``test_LieJacobians`` (equals the vee of the matrix commutator)
    * - ``SE3::dexp_inv(x)``
      - ``J_l(x)^-1``, exact: ``[[J^-1, 0], [-J^-1 Q J^-1, J^-1]]`` with the
-       closed-form ``Q(w, v)`` (``Core::so3_Qcoeffs``), series below
+       closed-form ``Q(w, v)`` (``Math::so3_Qcoeffs``), series below
        ``|w| = 0.1``; AD-safe through ``CondExp``. Replaced the Bernoulli
        series truncated at ``ad^4``
      - ``test_LieJacobians`` (product with the ad-series and finite-difference
@@ -152,7 +152,7 @@ Findings
 --------
 
 Behaviour found while writing the tests. Findings 1 to 3 have been addressed
-(below); 4 and 5 are open.
+(below); 4 and 5 were addressed later.
 
 1. **Resolved.** ``SE3::dexp_inv`` truncated the Bernoulli series after
    ``ad^4``. Residual ``|dexp_inv(x) J_l(x) - I|_F`` before the change, for a
@@ -201,16 +201,24 @@ Behaviour found while writing the tests. Findings 1 to 3 have been addressed
    calls ``SE3::dexp_inv`` and ``dexp_inv_left`` directly. No other copy of the
    truncated series exists in the tree: the explicit RK4, the Radau residual
    and the stage residual all call the one routine.
-4. **Resolved, with one remainder.** The groups moved to
+4. **Resolved.** The groups moved to
    ``Aetherion::Math::Lie`` and every in-tree user was migrated. The old
    spelling still compiles through an alias in the ODE-side forwarding
-   headers, so Math does not name ODE for it. The remainder: the scalar
-   helpers the groups use (``is_cppad_ad``, ``so3_ABC``, ``so3_Qcoeffs``,
-   ``condexp_lt``, ``sin_s`` ...) are in ``Math/Scalar.h`` but still in the
-   namespace ``Aetherion::ODE::RKMK::Core``, which the Math group headers
-   therefore spell out. ODE and FlightDynamics code uses that namespace as
-   well, so moving it is a second, larger rename that is left for a
-   separate change.
+   headers, so Math does not name ODE for it. The scalar helpers the groups
+   use (``is_cppad_ad``, ``is_cppad_ad_v``, ``sin_s``, ``cos_s``, ``sqrt_s``,
+   ``abs_s``, ``condexp_lt/le/gt/ge``, ``so3_ABC``, ``so3_Qcoeffs``) were
+   in ``Math/Scalar.h`` but in the namespace ``Aetherion::ODE::RKMK::Core``;
+   they are now in ``Aetherion::Math``. Their in-tree users (the Math group
+   headers, ``Estimation/LciFrame.h``, ``Estimation/MeasurementModels.h``,
+   ``ODE/RKMK/Core/Concepts.h``, ``ODE/RKMK/Core/Tableau.h`` and
+   ``tests/ODE/test_Scalar.cpp``) were migrated. Only these twelve names
+   moved: the rest of ``Core`` (Newton, tableaux, stage packing) is ODE code
+   and stays. The old qualified spellings still compile through
+   using-declarations in the ODE-side forwarding header
+   ``<Aetherion/ODE/RKMK/Core/Scalar.h>``, not an alias of the whole
+   namespace, and ``tests/Math/test_ForwardingHeaders.cpp`` checks that each
+   old spelling names the same entity as the new one. Behaviour is unchanged:
+   no function body was edited.
 5. **Resolved by removing the member.** ``SE3`` stored a quaternion next to
    ``R`` and rebuilt and normalised it on every product and inverse. The
    group law only reads ``R``, so the rebuild had no effect on state

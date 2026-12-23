@@ -30,3 +30,26 @@ TEST_CASE("Forwarding headers expose the Math entities", "[math][forwarding]")
     const auto R = Aetherion::Math::Lie::SO3::Exp_R(w);
     CHECK((R * R.transpose() - Eigen::Matrix3d::Identity()).norm() < 1e-12);
 }
+
+TEST_CASE("Legacy Core spellings of the scalar helpers name the Math entities", "[math][forwarding]")
+{
+    namespace Core = Aetherion::ODE::RKMK::Core;
+    namespace M = Aetherion::Math;
+
+    // The same trait, not a look-alike: a specialisation seen through one spelling is seen through the other.
+    STATIC_REQUIRE(std::is_same_v<Core::is_cppad_ad<CppAD::AD<double>>, M::is_cppad_ad<CppAD::AD<double>>>);
+    STATIC_REQUIRE(Core::is_cppad_ad_v<CppAD::AD<double>>);
+    STATIC_REQUIRE_FALSE(Core::is_cppad_ad_v<double>);
+
+    // The same function templates: their addresses coincide.
+    CHECK(&Core::sqrt_s<double> == &M::sqrt_s<double>);
+    CHECK(&Core::sin_s<double> == &M::sin_s<double>);
+    CHECK(&Core::cos_s<double> == &M::cos_s<double>);
+    CHECK(&Core::abs_s<double> == &M::abs_s<double>);
+    CHECK(&Core::condexp_lt<double> == &M::condexp_lt<double>);
+    CHECK(&Core::condexp_le<double> == &M::condexp_le<double>);
+    CHECK(&Core::condexp_gt<double> == &M::condexp_gt<double>);
+    CHECK(&Core::condexp_ge<double> == &M::condexp_ge<double>);
+    CHECK(&Core::so3_ABC<double> == &M::so3_ABC<double>);
+    CHECK(&Core::so3_Qcoeffs<double> == &M::so3_Qcoeffs<double>);
+}

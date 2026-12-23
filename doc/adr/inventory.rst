@@ -150,7 +150,11 @@ and FMI boundaries are not yet inventoried.
      - Body-axes reference point not declared
    * - ``CentralGravity``, ``J2`` (Environment/Gravity.h:34,72)
      - Input named ``r_W`` but documented as ECI position [m]; output [m/s^2]
-     - W and I are used interchangeably (ADR-0002 requires W != I unless aligned)
+     - W and I were used interchangeably (ADR-0002 requires W != I unless aligned).
+       Resolved: the parameter is now ``r_geo`` and the contract is stated as
+       any Earth-centred axes, output in the same axes, with ``J2`` also
+       requiring the third axis along the polar axis (true of I and E, not of
+       NED, LCI or an unaligned W). Names and comments only; no code change.
    * - ``GeometricAltitude_m`` (GeometricAltitude.h:66)
      - ECI position [m] to height above the WGS-84 ellipsoid [m]
      - Name says geometric altitude; ellipsoidal vs geopotential not stated in name

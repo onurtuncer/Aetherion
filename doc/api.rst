@@ -61,6 +61,12 @@ Sub-modules:
 
 * ``Aetherion::Math::Lie`` — :math:`\mathrm{SO}(3)` and :math:`\mathrm{SE}(3)`
   exponential/logarithm maps and left Jacobians.
+* ``Aetherion::Math`` (``<Aetherion/Math/Scalar.h>``) — the scalar layer: CppAD
+  scalar detection, AD-friendly elementary functions (``sqrt_s``, ``sin_s`` ...),
+  tape-safe conditional expressions (``condexp_lt`` ...) and the small-angle-safe
+  SO(3)/SE(3) coefficients (``so3_ABC``, ``so3_Qcoeffs``). The former spellings
+  ``Aetherion::ODE::RKMK::Core::sqrt_s`` etc. still compile through
+  ``<Aetherion/ODE/RKMK/Core/Scalar.h>``.
 * ``Aetherion::ODE::RKMK::Core`` — Butcher tableaux, stage packing, Newton solver,
   and C++20 concepts constraining integrator template parameters.
 * ``Aetherion::ODE::RKMK::Integrators`` — concrete Radau IIA integrators on

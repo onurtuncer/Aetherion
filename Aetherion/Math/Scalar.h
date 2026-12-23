@@ -14,7 +14,14 @@
 
 #include <cppad/cppad.hpp>
 
-namespace Aetherion::ODE::RKMK::Core {
+// Scalar layer of the Math component (ADR-0001, ADR-0003, ADR-0004): CppAD scalar detection, AD-friendly
+// elementary functions and conditional expressions, and the small-angle-safe SO(3)/SE(3) coefficients.
+//
+// These helpers used to live in Aetherion::ODE::RKMK::Core, which made the Math group headers spell an ODE
+// namespace. They now live in Aetherion::Math. The old spellings (Aetherion::ODE::RKMK::Core::sqrt_s, ...) still
+// compile through using-declarations in the ODE-side forwarding header <Aetherion/ODE/RKMK/Core/Scalar.h>, so
+// Math never names ODE; new code uses Aetherion::Math.
+namespace Aetherion::Math {
 
     // -------------------- CppAD scalar detection --------------------
 
@@ -197,4 +204,4 @@ namespace Aetherion::ODE::RKMK::Core {
         q2 = condexp_lt(theta2, eps2, q2_ser, q2_trig);
         q3 = condexp_lt(theta2, eps2, q3_ser, q3_trig);
     }
-} // namespace Aetherion::ODE::RKMK::Core
+} // namespace Aetherion::Math
