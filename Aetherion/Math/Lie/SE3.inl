@@ -67,7 +67,7 @@ namespace Aetherion::Math::Lie {
     template <class Scalar>
     typename SE3<Scalar>::Mat6 SE3<Scalar>::dexp_inv(const Tangent& x)
     {
-        // J_l(x) = [[J, 0], [Q, J]] with J = SO3::LeftJacobian(w) and Q(w, v) from ODE::RKMK::Core::so3_Qcoeffs, so
+        // J_l(x) = [[J, 0], [Q, J]] with J = SO3::LeftJacobian(w) and Q(w, v) from ::Aetherion::Math::so3_Qcoeffs, so
         //   J_l(x)^-1 = [[J^-1, 0], [-J^-1 Q J^-1, J^-1]]
         // exactly, for every |w| (ADR-0003). The earlier series I - ad/2 + ad^2/12 - ad^4/720 stopped at ad^4
         // and lost accuracy for large arguments (residual 3e-3 at 1.6 rad).
@@ -79,10 +79,10 @@ namespace Aetherion::Math::Lie {
 
         const Scalar theta2 = w.squaredNorm();
         Scalar A{}, B{}, C{};
-        ODE::RKMK::Core::so3_ABC(theta2, A, B, C);
+        ::Aetherion::Math::so3_ABC(theta2, A, B, C);
         (void)A;
         Scalar q2{}, q3{};
-        ODE::RKMK::Core::so3_Qcoeffs(theta2, B, C, q2, q3);
+        ::Aetherion::Math::so3_Qcoeffs(theta2, B, C, q2, q3);
 
         const Mat3 WV = W * V;
         const Mat3 VW = V * W;

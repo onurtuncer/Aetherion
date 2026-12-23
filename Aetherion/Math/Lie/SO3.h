@@ -15,7 +15,7 @@
 //     (Spatial::skew is AD-compatible and is the canonical skew operator in
 //      Aetherion.  The old local copy had a self-acknowledged TODO.)
 //
-//   - SO3::Coeffs removed; A/B/C are now computed by ODE::RKMK::Core::so3_ABC which is
+//   - SO3::Coeffs removed; A/B/C are now computed by ::Aetherion::Math::so3_ABC which is
 //     the more accurate version (8-term series, CondExp-based AD branching).
 //     The old Coeffs used if-constexpr on std::is_same_v<S,double> which
 //     broke CppAD taping for the AD path.
@@ -30,7 +30,7 @@
 //
 // Log_R and LeftJacobianInverse were added for the SE2(3) estimator
 // (Math/SE23.h); both are AD-safe by the same CondExp switch as
-// ODE::RKMK::Core::so3_ABC.
+// ::Aetherion::Math::so3_ABC.
 // ------------------------------------------------------------------------------
 
 #pragma once
@@ -44,7 +44,7 @@
 #include <Eigen/Dense>
 
 #include <Aetherion/Math/Lie/Math.h>
-#include <Aetherion/Math/Scalar.h>  // ODE::RKMK::Core::so3_ABC  (canonical A/B/C)
+#include <Aetherion/Math/Scalar.h>  // ::Aetherion::Math::so3_ABC  (canonical A/B/C)
 #include <Aetherion/Spatial/Skew.h> // Spatial::skew<S>()
 
 namespace Aetherion::Math::Lie::SO3 {
@@ -56,7 +56,7 @@ namespace Aetherion::Math::Lie::SO3 {
     //   R = I + A·[w]× + B·[w]×²
     //
     // where A, B are the standard SO(3) sinc-like coefficients computed by
-    // ODE::RKMK::Core::so3_ABC — AD-safe via CondExp and numerically stable near zero.
+    // ::Aetherion::Math::so3_ABC — AD-safe via CondExp and numerically stable near zero.
     // -------------------------------------------------------------------------
     template <class S>
     [[nodiscard]] inline Eigen::Matrix<S, 3, 3>
@@ -64,7 +64,7 @@ namespace Aetherion::Math::Lie::SO3 {
     {
         const S theta2 = w.dot(w);
         S A{}, B{}, C{};
-        ODE::RKMK::Core::so3_ABC(theta2, A, B, C);
+        ::Aetherion::Math::so3_ABC(theta2, A, B, C);
         (void)C; // C is only needed for LeftJacobian
 
         const Eigen::Matrix<S, 3, 3> I = Eigen::Matrix<S, 3, 3>::Identity();
@@ -89,7 +89,7 @@ namespace Aetherion::Math::Lie::SO3 {
     {
         const S theta2 = w.dot(w);
         S A{}, B{}, C{};
-        ODE::RKMK::Core::so3_ABC(theta2, A, B, C);
+        ::Aetherion::Math::so3_ABC(theta2, A, B, C);
         (void)A; // A is only needed for Exp_R
 
         const Eigen::Matrix<S, 3, 3> I = Eigen::Matrix<S, 3, 3>::Identity();
@@ -105,7 +105,7 @@ namespace Aetherion::Math::Lie::SO3 {
     //   J_l(w)^-1 = I - 1/2·[w]× + D·[w]×²,
     //   D = (1 - A/(2B)) / theta²  →  1/12 + theta²/720 + ... as theta → 0
     //
-    // with A, B the coefficients of ODE::RKMK::Core::so3_ABC. The series branch is
+    // with A, B the coefficients of ::Aetherion::Math::so3_ABC. The series branch is
     // selected by CondExp below theta = 1e-4, like so3_ABC itself, so the
     // AD tape stays valid through the switch.
     // -------------------------------------------------------------------------
@@ -115,16 +115,16 @@ namespace Aetherion::Math::Lie::SO3 {
     {
         const S theta2 = w.dot(w);
         S A{}, B{}, C{};
-        ODE::RKMK::Core::so3_ABC(theta2, A, B, C);
+        ::Aetherion::Math::so3_ABC(theta2, A, B, C);
         (void)C;
 
         const S eps2 = S(1e-8);
         // Keep the discarded branch free of 0/0: both branches are evaluated
         // under CondExp.
-        const S theta2_safe = ODE::RKMK::Core::condexp_lt(theta2, eps2, S(1), theta2);
+        const S theta2_safe = ::Aetherion::Math::condexp_lt(theta2, eps2, S(1), theta2);
         const S D_series = S(1) / S(12) + theta2 / S(720);
         const S D_closed = (S(1) - A / (S(2) * B)) / theta2_safe;
-        const S D = ODE::RKMK::Core::condexp_lt(theta2, eps2, D_series, D_closed);
+        const S D = ::Aetherion::Math::condexp_lt(theta2, eps2, D_series, D_closed);
 
         const Eigen::Matrix<S, 3, 3> I = Eigen::Matrix<S, 3, 3>::Identity();
         const Eigen::Matrix<S, 3, 3> W = Spatial::skew(w);
@@ -178,8 +178,8 @@ namespace Aetherion::Math::Lie::SO3 {
         // singular derivative at ±1 (see the AD note); CondExp keeps it AD-safe.
         const S c_max = S(1.0 - 1e-12);
         S c = (R.trace() - S(1)) * S(0.5);
-        c = ODE::RKMK::Core::condexp_gt(c, c_max, c_max, c);
-        c = ODE::RKMK::Core::condexp_lt(c, -c_max, -c_max, c);
+        c = ::Aetherion::Math::condexp_gt(c, c_max, c_max, c);
+        c = ::Aetherion::Math::condexp_lt(c, -c_max, -c_max, c);
         const S theta = acos(c);
 
         const S eps2 = S(1e-8);
@@ -190,9 +190,9 @@ namespace Aetherion::Math::Lie::SO3 {
         // only theta carries that error. The 1e-300 keeps the derivative of
         // the square root finite at the identity, in the branch CondExp
         // discards.
-        const S s = ODE::RKMK::Core::sqrt_s(s2 + S(1e-300));
-        const S s_safe = ODE::RKMK::Core::condexp_lt(s2, eps2, S(1), s);
-        const S k = ODE::RKMK::Core::condexp_lt(s2, eps2, S(1) + s2 / S(6), theta / s_safe);
+        const S s = ::Aetherion::Math::sqrt_s(s2 + S(1e-300));
+        const S s_safe = ::Aetherion::Math::condexp_lt(s2, eps2, S(1), s);
+        const S k = ::Aetherion::Math::condexp_lt(s2, eps2, S(1) + s2 / S(6), theta / s_safe);
         const Eigen::Matrix<S, 3, 1> w_sin = k * half_vee; // series near I, theta/sin(theta) elsewhere
 
         // sin²theta is also below eps2 within 1e-4 rad of theta = pi, where
@@ -212,20 +212,20 @@ namespace Aetherion::Math::Lie::SO3 {
         const auto pick = [](const S& lhs, const S& rhs,
                               const Eigen::Matrix<S, 3, 1>& t, const Eigen::Matrix<S, 3, 1>& f) {
             Eigen::Matrix<S, 3, 1> out;
-            for (int i = 0; i < 3; ++i) out(i) = ODE::RKMK::Core::condexp_ge(lhs, rhs, t(i), f(i));
+            for (int i = 0; i < 3; ++i) out(i) = ::Aetherion::Math::condexp_ge(lhs, rhs, t(i), f(i));
             return out;
         };
         const Eigen::Matrix<S, 3, 1> col =
             pick(B(0, 0), B(1, 1), pick(B(0, 0), B(2, 2), B.col(0), B.col(2)),
                 pick(B(1, 1), B(2, 2), B.col(1), B.col(2)));
-        const Eigen::Matrix<S, 3, 1> axis = col / ODE::RKMK::Core::sqrt_s(col.squaredNorm());
-        const S sign = ODE::RKMK::Core::condexp_lt(axis.dot(half_vee), S(0), S(-1), S(1));
-        const S theta_pi = S(std::numbers::pi) - ODE::RKMK::Core::sqrt_s(s2 + S(1e-300));
+        const Eigen::Matrix<S, 3, 1> axis = col / ::Aetherion::Math::sqrt_s(col.squaredNorm());
+        const S sign = ::Aetherion::Math::condexp_lt(axis.dot(half_vee), S(0), S(-1), S(1));
+        const S theta_pi = S(std::numbers::pi) - ::Aetherion::Math::sqrt_s(s2 + S(1e-300));
         const Eigen::Matrix<S, 3, 1> w_pi = (sign * theta_pi) * axis;
 
         Eigen::Matrix<S, 3, 1> w;
         for (int i = 0; i < 3; ++i)
-            w(i) = ODE::RKMK::Core::condexp_lt(s2, eps2, ODE::RKMK::Core::condexp_lt(c, S(0), w_pi(i), w_sin(i)), w_sin(i));
+            w(i) = ::Aetherion::Math::condexp_lt(s2, eps2, ::Aetherion::Math::condexp_lt(c, S(0), w_pi(i), w_sin(i)), w_sin(i));
         return w;
     }
 

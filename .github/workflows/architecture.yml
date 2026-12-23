@@ -40,6 +40,13 @@ jobs:
       - name: Run link-guard negative controls
         run: python3 tools/architecture/test_link_guards.py -v
 
+      # ADR-0001/ADR-0003: Math code names no namespace of a component it may not depend on (an include check
+      # cannot see a qualified name that compiles only because some other header was included first).
+      - name: Check Math names no other component's namespace
+        run: |
+          python3 tools/architecture/check_namespaces.py
+          python3 tools/architecture/test_check_namespaces.py -v
+
       # ADR-0002: a physical constant with one authoritative definition must not be copied as a literal.
       - name: Check constants have one definition
         run: |

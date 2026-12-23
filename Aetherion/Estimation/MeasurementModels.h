@@ -197,15 +197,14 @@ namespace Aetherion::Estimation {
         /// b = a (1 - f),  grad = r_hat + b e^2 s D^-3/2 (e_z - s r_hat) / r  in ECI.
         [[nodiscard]] Vec3 ellipsoidalHeightGradient(const Vec3& p) const
         {
-            namespace Core = ODE::RKMK::Core;
             const Vec3 r_W = frame_.toEci(p);
-            const S r = Core::sqrt_s(r_W.dot(r_W));
+            const S r = Math::sqrt_s(r_W.dot(r_W));
             const Vec3 r_hat = r_W / r;
             const S s = r_W[2] / r;
             const S e2 = S(Environment::WGS84::kEccentricitySq);
             const S b = S(Environment::WGS84::kSemiMajorAxis_m * (1.0 - Environment::WGS84::kFlattening));
             const S D = S(1) - e2 + e2 * s * s;
-            const S D32 = D * Core::sqrt_s(D);
+            const S D32 = D * Math::sqrt_s(D);
             const Vec3 e_z(S(0), S(0), S(1));
             const Vec3 grad_W = r_hat + (b * e2 * s / (D32 * r)) * (e_z - s * r_hat);
             return frame_.rotateToLci(grad_W);
