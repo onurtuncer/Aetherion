@@ -65,7 +65,7 @@ namespace Aetherion::ODE::RKMK::Core {
         {
             static_assert(s == 3, "radau_iia_3stage_order5() requires Stages == 3");
 
-            const Scalar s6 = sqrt_s(Scalar(6));
+            const Scalar s6 = ::Aetherion::Math::sqrt_s(Scalar(6));
 
             Vec c;
             c(0) = (Scalar(4) - s6) / Scalar(10);

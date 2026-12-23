@@ -158,12 +158,12 @@ fixed in this record.
    pins the library constant. ``tools/architecture/check_constants.py`` (run in the
    Architecture workflow, with negative controls) now fails if the literal
    reappears in non-test sources.
-3. **A stale duplicate of the conversion header sits under ``tests/``.**
-   ``tests/Coordinate/test_ECEFtoGeodetic.cpp`` is not a test: it is a
+3. **Stale duplicate of the conversion header (removed).**
+   ``tests/Coordinate/test_ECEFtoGeodetic.cpp`` was not a test: it was a
    ``#pragma once`` copy of conversion code (``ECIToECEF``, geodetic
-   conversion) and is not listed in any CMake target. It duplicates
-   formulas that live in ``Aetherion/Coordinate/``. Removing it is a separate,
-   behaviour-neutral change for the maintainer to decide.
+   conversion), listed in no CMake target and included by no file. It
+   duplicated formulas that live in ``Aetherion/Coordinate/``, which ADR-0002
+   forbids, and has been deleted. No build target changed.
 4. **Frame labels live in comments, not types.** ``Vec3`` is
    ``std::array<Scalar, 3>`` for every frame, so the frame of a velocity or
    rate is documented in the function comment only (for example ``Snapshot1``
