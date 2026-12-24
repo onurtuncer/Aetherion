@@ -1,0 +1,3 @@
+# Read by PX4 on Linux, or checked byte for byte: never CRLF.
+interfaces/* text eol=lf
+tools/px4_bridge/airframes/* text eol=lf

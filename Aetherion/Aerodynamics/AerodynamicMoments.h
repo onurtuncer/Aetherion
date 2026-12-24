@@ -58,7 +58,7 @@ namespace Aetherion::Aerodynamics {
     /// @param Cl Nondimensional roll moment coefficient.
     /// @param Cm Nondimensional pitch moment coefficient.
     /// @param Cn Nondimensional yaw moment coefficient.
-    /// @param eps Smoothing parameter for the speed norm; default 1e-12.
+    /// @param eps Smoothing parameter for the speed norm [m/s]; default 1e-12 m/s (see SpeedFromVelocity).
     /// @return Aerodynamic moment vector [L, M, N] in body axes [N·m].
     template <class Scalar>
     inline Vec3<Scalar> AerodynamicMomentBodyFromClCmCn(
