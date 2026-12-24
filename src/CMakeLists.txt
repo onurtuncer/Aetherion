@@ -27,6 +27,7 @@ add_subdirectory(Math)
 aetherion_add_component(Environment COMPILED)
 target_link_libraries(AetherionEnvironment PUBLIC Aetherion::Math)
 add_subdirectory(Coordinate)
+add_subdirectory(Environment)
 
 # Dynamics is optional (AETHERION_BUILD_DYNAMICS): an estimator-only tree has Math, Environment, Estimation and Replay.
 if(AETHERION_BUILD_DYNAMICS)

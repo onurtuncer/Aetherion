@@ -70,3 +70,17 @@ if(AETHERION_PAPER_TESTS)
     LABELS
     "paper")
 endif()
+
+# --------------------------------------------------------------------------
+# World Magnetic Model against NOAA's reference values
+# --------------------------------------------------------------------------
+
+add_executable(test_world_magnetic_model test_WorldMagneticModel.cpp)
+
+target_compile_definitions(test_world_magnetic_model
+                           PRIVATE AETHERION_WMM_TEST_VALUES="${PROJECT_SOURCE_DIR}/vendor/wmm/WMM2025_TestValues.txt")
+
+target_link_libraries(test_world_magnetic_model PRIVATE Aetherion::Environment Catch2::Catch2WithMain Eigen3::Eigen)
+
+include(Catch)
+catch_discover_tests(test_world_magnetic_model)
