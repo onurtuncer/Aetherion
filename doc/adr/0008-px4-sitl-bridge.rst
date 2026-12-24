@@ -459,7 +459,8 @@ Each step is a separate change. Step 3 decides whether to continue.
    here. Can proceed in parallel once the contract is merged.
 3. All three together: ``F16Plant`` with Hemerion's sensors against stock PX4,
    with an ``ideal`` magnetometer channel from the World Magnetic Model. The
-   probe has shown the same with white noise. Reduce the climb at handover,
+   probe has flown on Hemerion's IMU, barometer and GNSS samples, with a
+   constant field in place of the World Magnetic Model. Reduce the climb at handover,
    and measure the step cost. If this fails, amend this ADR before further
    work.
 4. Closed loop: airframe file and gains; altitude, airspeed and heading hold
@@ -526,7 +527,7 @@ Probe of 2026-12-24
 
 ``tools/px4_bridge/probe/px4_probe.py`` flies the ``F16Plant`` FMU with stock
 PX4 v1.18.0 at 250 Hz. ``F16Autopilot`` flies until PX4 arms. Measurements are
-truth plus small white noise, not Hemerion's sensors, and the gains are PX4's
+truth plus small white noise in these two runs, and the gains are PX4's
 defaults. One seed each, GCC 13 Release build:
 
 .. list-table::
@@ -568,6 +569,43 @@ landed when it armed. It needs an explicit target after take-off is detected.
 
 The land detector's "at rest" state while disarmed, suspected at first, turned
 out not to matter.
+
+The same probe with a decoder FMU
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The probe takes its measurements through the ports of the measurement
+contract, so another source can replace the ideal one. On 2026-12-24 Hemerion's
+sensor FMUs and drivers supplied the IMU, barometer and GNSS samples. The
+magnetometer and the airspeed sensor stayed ideal. Three seeds with 1.8 m/s
+turbulence:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 46 18 18 18
+
+   * - Largest deviation, 75 s after arming to 200 s
+     - Seed 1
+     - Seed 2
+     - Seed 3
+   * - Altitude
+     - 24.3 m
+     - 12.8 m
+     - 16.9 m
+   * - True airspeed
+     - 6.1 m/s
+     - 5.1 m/s
+     - 6.3 m/s
+   * - Bank
+     - 6.1°
+     - 3.3°
+     - 4.7°
+   * - Highest altitude during handover
+     - 3265 m
+     - 3306 m
+     - 3300 m
+
+PX4 armed without force every time. The script and the comparison of the two
+navigation filters are in Hemerion (``examples/f16_px4``).
 
 Related documents
 -----------------

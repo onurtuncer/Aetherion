@@ -14,7 +14,8 @@ How to fly the F-16 with PX4 using the probe
 ``tools/px4_bridge/probe/px4_probe.py`` connects the ``F16Plant`` FMU to stock
 PX4 SITL. ``F16Autopilot`` flies until PX4 arms, then PX4 flies to a point
 ahead. It is a test script that stands in until ``aetherion_px4_bridge``
-exists. It uses white noise and not Hemerion's sensors.
+exists. Its sensors are ideal, with small white noise. To fly on Hemerion's
+sensors, use ``examples/f16_px4/f16_px4.py`` in Hemerion.
 
 Build PX4
 ---------
@@ -49,11 +50,24 @@ Fly
 PX4 arms after about 66 s of simulated time. Expect a climb of up to about
 300 m at the handover. The run ends after 200 s with the largest deviations
 in altitude, airspeed and bank, and ``PASS`` or ``FAIL``. PX4's own output is
-in ``px4_probe.log``.
+in ``px4_probe.log``. Add ``--ulog flight.ulg`` to keep PX4's flight log.
 
 The script installs the airframe file in a temporary directory, so the PX4
 checkout stays unchanged. Ports 4560 (TCP) and 14550 (UDP) must be free, so
 close QGroundControl first.
+
+Use another sensor source
+-------------------------
+
+From a script of your own, call ``fly(options, make_sensors)``.
+``make_sensors(options, truth)`` returns an object with two methods:
+
+* ``measure(k, truth)`` returns a dictionary with the ports of the
+  :ref:`measurement contract <px4_measurement_contract>` after step ``k``;
+* ``close()`` ends the source.
+
+The probe stops if the contract version is not 1 or if the IMU count does not
+rise by exactly one per step.
 
 If it fails
 -----------

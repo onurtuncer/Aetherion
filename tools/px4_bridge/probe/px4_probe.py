@@ -3,8 +3,11 @@
 # License-Filename: LICENSE
 """Fly the F16Plant FMU with stock PX4 SITL: the feasibility probe of ADR-0008.
 
-This is a test script, not the bridge. Sensor data are the plant's truth with
-small white noise, and the magnetic field is a constant for the start position.
+This is a test script, not the bridge. By default the sensor data are the
+plant's truth with small white noise, and the magnetic field is a constant for
+the start position. Another script can pass a sensor source of its own to
+fly(): any object whose measure() returns the ports of the PX4 measurement
+contract (interfaces/px4_measurement_v1.json).
 F16Autopilot flies until PX4 arms; PX4 then flies to a point ahead.
 
     pip install fmpy pymavlink numpy
@@ -78,6 +81,67 @@ def fit(value, scale, bits=16):
     return n
 
 
+class IdealSensors:
+    """Truth with small white noise, as the ports of the measurement contract."""
+
+    def __init__(self, seed):
+        self.random = random.Random(seed)
+        self.values = {"meas_contract_version": 1, "imu_count": 0, "baro_count": 0, "gnss_count": 0, "mag_count": 0,
+                       "diffp_count": 0}
+
+    def new_sample(self, channel, t, **values):
+        self.values[f"{channel}_count"] += 1
+        self.values[f"{channel}_t_s"] = t
+        self.values |= {f"{channel}_{name}": value for name, value in values.items()}
+
+    def magnetic_and_airspeed(self, k, t, o):
+        """Both channels at 50 Hz: a constant field for the start position, and dynamic pressure."""
+        if k % 5 == 0:
+            b = 100.0 * ned_to_body(o["yaw_rad"], o["pitch_rad"], o["roll_rad"]) @ B_NED
+            self.new_sample("mag", t, **{f"{x}_ut": v + self.random.gauss(0.0, 0.2) for x, v in zip("xyz", b)})
+            self.new_sample("diffp", t, pa=o["qbar_Pa"] + self.random.gauss(0.0, 10.0))
+
+    def measure(self, k, o):
+        """The newest samples after step `k` (from 1), which ended with the plant outputs `o`."""
+        t, n = k * DT, self.random.gauss
+        self.new_sample("imu", t, **{f"f_{x}_m_s2": o[f"specificForce_{x}_m_s2"] + n(0.0, 0.05) for x in "xyz"},
+                        **{f"{x}_rad_s": o[f"{x}_rad_s"] + n(0.0, 0.002) for x in "pqr"})
+        self.magnetic_and_airspeed(k, t, o)
+        if k % 5 == 0:
+            self.new_sample("baro", t, p_pa=o["P_Pa"] + n(0.0, 3.0), temp_c=o["T_K"] - 273.15)
+        if k % 25 == 0:
+            self.new_sample("gnss", t, fix_type=3, lat_deg=o["lat_deg"], lon_deg=o["lon_deg"],
+                            alt_m=o["alt_m"] + n(0.0, 0.3), h_acc_m=0.9, v_acc_m=1.5, s_acc_m_s=0.05,
+                            **{f"v_{x}_m_s": o[f"v_{x}_m_s"] + n(0.0, 0.05) for x in ("north", "east", "down")})
+        return self.values
+
+    def close(self):
+        pass
+
+
+def hil_messages(tx, k, m, sent):
+    """HIL_SENSOR, and HIL_GPS when there is a new epoch, for the contract values `m`. Updates the counts in `sent`."""
+    fresh = {c for c in ("imu", "baro", "gnss", "mag", "diffp") if m.get(f"{c}_count", 0) != sent.get(c, 0)}
+    if m["imu_count"] != sent.get("imu", 0) + 1:
+        raise RuntimeError(f"step {k}: IMU count went from {sent.get('imu', 0)} to {m['imu_count']}")
+    sent |= {c: m[f"{c}_count"] for c in fresh}
+    g = m.get
+    fields = 0x3F | ("mag" in fresh and 0x1C0) | ("baro" in fresh and 0x1A00) | ("diffp" in fresh and 0x400)
+    altitude = 44330.77 * (1.0 - (g("baro_p_pa", 101325.0) / 101325.0) ** 0.190263)
+    packet = tx.hil_sensor_encode(
+        k * 4000, *[m[f"imu_f_{x}_m_s2"] for x in "xyz"], *[m[f"imu_{x}_rad_s"] for x in "pqr"],
+        *[g(f"mag_{x}_ut", 0.0) * 0.01 for x in "xyz"], g("baro_p_pa", 0.0) * 0.01, g("diffp_pa", 0.0) * 0.01, altitude,
+        g("baro_temp_c", 0.0), fields, 0).pack(tx)
+    if "gnss" in fresh:
+        v = [m[f"gnss_v_{x}_m_s"] for x in ("north", "east", "down")]
+        packet += tx.hil_gps_encode(
+            round(m["gnss_t_s"] * 1e6), m["gnss_fix_type"], fit(m["gnss_lat_deg"], 1e7, 32),
+            fit(m["gnss_lon_deg"], 1e7, 32), fit(m["gnss_alt_m"], 1000, 32), min(65534, round(100 * m["gnss_h_acc_m"])),
+            min(65534, round(100 * m["gnss_v_acc_m"])), round(100 * math.hypot(v[0], v[1])),
+            *[fit(x, 100) for x in v], 65535, 14).pack(tx)
+    return packet
+
+
 class Pilot(threading.Thread):
     """The ground station: lets PX4 settle, arms it without force, sends a target."""
 
@@ -129,23 +193,33 @@ def start_px4(build, log):
                             stdout=log, stderr=subprocess.STDOUT), run
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+def arguments(description=__doc__):
+    """The options of the probe, for a script that adds its own."""
+    ap = argparse.ArgumentParser(description=description, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--px4", required=True, help="PX4 build directory, e.g. build/px4_sitl_default")
     ap.add_argument("--fmus", required=True, help="directory with F16Plant/F16Plant.fmu and F16Autopilot/")
     ap.add_argument("--turbulence", type=float, default=0.0, help="Dryden RMS gust [m/s]")
     ap.add_argument("--duration", type=float, default=200.0)
     ap.add_argument("--arm-at", type=float, default=65.0)
     ap.add_argument("--seed", type=int, default=1)
-    a = ap.parse_args()
+    ap.add_argument("--ulog", help="copy PX4's flight log to this file")
+    return ap
 
-    random.seed(a.seed)
+
+def fly(a, make_sensors=lambda a, truth: IdealSensors(a.seed), on_step=None):
+    """Flies one run with the options `a` and returns the exit status.
+
+    `make_sensors(a, truth)` gets the plant's outputs at t = 0 and returns the sensor source. `on_step(t, armed,
+    truth, measured)` is called after every step.
+    """
     gusts = {f"turb.sigma_{k}_mps": a.turbulence for k in "uvw"} | {"turb.seed": a.seed} if a.turbulence else None
     plant, pr = load(a.fmus, "F16Plant", gusts)
     pilot0, ar = load(a.fmus, "F16Autopilot")
     feedback = [k for k in ar if k.startswith("fb.") and "out." + k[3:] in pr]
     out_refs = [pr["out." + k] for k in OUT]
     trim = plant.getReal([pr[k] for k in CTRL])
+    sensors = make_sensors(a, dict(zip(OUT, plant.getReal(out_refs))))
+    sent = {}
 
     server = socket.create_server(("127.0.0.1", 4560))
     server.settimeout(60)
@@ -175,20 +249,10 @@ def main():
             plant.setReal([pr[n] for n in CTRL], cmd)
             plant.doStep(t - DT, DT)
             o = dict(zip(OUT, plant.getReal(out_refs)))
-            n = lambda s: random.gauss(0.0, s)  # noqa: E731
-            f = [o[f"specificForce_{x}_m_s2"] + n(0.05) for x in "xyz"]
-            w = [o[f"{x}_rad_s"] + n(0.002) for x in "pqr"]
-            b = ned_to_body(o["yaw_rad"], o["pitch_rad"], o["roll_rad"]) @ B_NED
-            fields = 0x3F | (0x1FC0 if k % 5 == 0 else 0)
-            packet = tx.hil_sensor_encode(k * 4000, *f, *w, *[v + n(0.002) for v in b], (o["P_Pa"] + n(3)) / 100,
-                                          (o["qbar_Pa"] + n(10)) / 100, o["alt_m"], o["T_K"] - 273.15, fields,
-                                          0).pack(tx)
-            if k % 25 == 0:
-                v = [o[f"v_{x}_m_s"] + n(0.05) for x in ("north", "east", "down")]
-                packet += tx.hil_gps_encode(k * 4000, 3, fit(o["lat_deg"], 1e7, 32), fit(o["lon_deg"], 1e7, 32),
-                                            fit(o["alt_m"] + n(0.3), 1000, 32), 90, 150,
-                                            round(100 * math.hypot(v[0], v[1])), *[fit(x, 100) for x in v], 65535,
-                                            14).pack(tx)
+            measured = sensors.measure(k, o)
+            if measured["meas_contract_version"] != 1:
+                raise RuntimeError("the sensor source implements another version of the measurement contract")
+            packet = hil_messages(tx, k, measured, sent)
             conn.setblocking(True)
             conn.sendall(packet)
             conn.setblocking(False)
@@ -212,6 +276,8 @@ def main():
                     raise TimeoutError(f"no controls from PX4 at t = {t:.2f} s")
             gcs.sim_time_s = t
             history.append((t, armed, o["alt_m"], o["vt_m_s"], math.degrees(o["roll_rad"])))
+            if on_step:
+                on_step(t, armed, o, measured)
             if k % 5000 == 0:
                 print(f"t = {t:.0f} s: altitude {o['alt_m']:.0f} m, airspeed {o['vt_m_s']:.1f} m/s, "
                       f"bank {math.degrees(o['roll_rad']):.1f} deg", flush=True)
@@ -223,6 +289,10 @@ def main():
         except subprocess.TimeoutExpired:
             px4.kill()
         log.close()
+        sensors.close()
+        logs = sorted((run_dir / "log").rglob("*.ulg")) + sorted((run_dir / "rootfs" / "log").rglob("*.ulg"))
+        if a.ulog and logs:
+            shutil.copy(logs[-1], a.ulog)
         shutil.rmtree(run_dir, ignore_errors=True)
 
     h = np.array(history, dtype=float)
@@ -243,4 +313,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(fly(arguments().parse_args()))
