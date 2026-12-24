@@ -33,19 +33,13 @@ using Est::ErrorConvention;
 namespace {
     const Est::Configuration& kCfg = Est::kNavBaroGnss16;
 
-    /// A committed configuration: its name and definition.
-    struct Named
-    {
-        const char* name;
-        const Est::Configuration& cfg;
-    };
-    const Named kFirst{ "nav-baro-gnss16", Est::kNavBaroGnss16 };
-    const Named kMag{ "nav-baro-gnss-mag19", Est::kNavBaroGnssMag19 };
+    constexpr const char* kFirst = "nav-baro-gnss16";
+    constexpr const char* kMag = "nav-baro-gnss-mag19";
 
-    Golden::File load(ErrorConvention c, const Named& which = kFirst)
+    Golden::File load(ErrorConvention c, const std::string& name = kFirst)
     {
         const std::string path =
-            std::string(AETHERION_GOLDEN_VECTORS_DIR) + "/" + which.name + "_" + std::string(Est::toString(c)) + ".txt";
+            std::string(AETHERION_GOLDEN_VECTORS_DIR) + "/" + name + "_" + std::string(Est::toString(c)) + ".txt";
         std::ifstream in(path);
         INFO(path);
         REQUIRE(in.good());
