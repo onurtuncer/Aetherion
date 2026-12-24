@@ -256,6 +256,24 @@ TEST_CASE("Scalar.condexp_lt: behaves like a normal branch for double", "[scalar
     REQUIRE(Math::condexp_lt(2.0, 1.0, 10.0, 20.0) == Approx(20.0));
 }
 
+TEST_CASE("Scalar.tiny_s: a positive sqrt guard for every scalar, unchanged for double and AD<double>",
+    "[scalar][tiny][adr0005]")
+{
+    // Exactly the 1e-300 that double and AD<double> code (and the generated C taped from it) has always used.
+    STATIC_REQUIRE(std::is_same_v<decltype(Math::tiny_s<double>()), double>);
+    REQUIRE(Math::tiny_s<double>() == 1e-300);
+    REQUIRE(CppAD::Value(Math::tiny_s<CppAD::AD<double>>()) == 1e-300);
+
+    // float, and AD<float> through its base: 1e-300 underflows to 0 there and the guard would vanish
+    // (ADR-0005 inventory, finding 5). Both now get the smallest normal float, which is positive.
+    REQUIRE(Math::tiny_s<float>() == std::numeric_limits<float>::min());
+    REQUIRE(Math::tiny_s<float>() > 0.0f);
+    REQUIRE(CppAD::Value(Math::tiny_s<CppAD::AD<float>>()) == std::numeric_limits<float>::min());
+
+    // What the guard is for: d/dx sqrt(x + tiny) at x = 0 is finite.
+    REQUIRE(std::isfinite(0.5f / std::sqrt(0.0f + Math::tiny_s<float>())));
+}
+
 TEST_CASE("Scalar.so3_ABC used in SO(3) exp: matches Eigen::AngleAxis", "[scalar][so3][se3][eigen]")
 {
     auto check = [&](const Eigen::Vector3d& w, double tol) {

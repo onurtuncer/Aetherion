@@ -600,3 +600,29 @@ TEST_CASE("FixedCppADResidualJacobian: a NaN of the function itself is still ret
     CHECK(eval.retape_count() == 0);
 }
 #endif
+
+
+TEST_CASE("newton_converged: the stagnation stop's residual slack is the named option, default one decade",
+    "[newton][tolerance][adr0005]")
+{
+    Core::NewtonOptions opt;
+    REQUIRE(opt.stagnation_residual_factor == 10.0); // the literal both sites used before it was named
+
+    const double r0 = 1.0;
+    const double thresh = opt.abs_tol + opt.rel_tol * r0;
+    const double tinyStep = 0.0; // the step has stagnated
+    const double x_norm = 1.0;
+
+    // Within the slack the stalled iterate is accepted; beyond it, not, and the residual criterion alone
+    // still decides when the step has not stagnated.
+    CHECK(Core::newton_converged(5.0 * thresh, r0, tinyStep, x_norm, opt));
+    CHECK_FALSE(Core::newton_converged(20.0 * thresh, r0, tinyStep, x_norm, opt));
+    CHECK_FALSE(Core::newton_converged(5.0 * thresh, r0, 1.0, x_norm, opt));
+    CHECK(Core::newton_converged(0.5 * thresh, r0, 1.0, x_norm, opt));
+
+    // The option is honoured, not a hidden literal.
+    opt.stagnation_residual_factor = 2.0;
+    CHECK_FALSE(Core::newton_converged(5.0 * thresh, r0, tinyStep, x_norm, opt));
+    opt.stagnation_residual_factor = 50.0;
+    CHECK(Core::newton_converged(20.0 * thresh, r0, tinyStep, x_norm, opt));
+}

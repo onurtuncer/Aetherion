@@ -39,7 +39,8 @@ namespace Aetherion::Aerodynamics {
     /// @brief Smooth (differentiable) approximation of |x| via hypot: sqrt(x^2 + eps^2).
     /// @tparam Scalar Numeric scalar type.
     /// @param x Input value.
-    /// @param eps Smoothing parameter; must be > 0.
+    /// @param eps Smoothing parameter, in the units of @p x; must be > 0. The result exceeds |x| by about
+    ///            eps^2 / (2 |x|) for |x| >> eps.
     /// @return Smooth approximation of |x|, always >= eps.
     template <class Scalar>
     inline Scalar SmoothAbs(const Scalar& x, const Scalar& eps)
@@ -50,7 +51,7 @@ namespace Aetherion::Aerodynamics {
     /// @brief Smooth (differentiable) approximation of max(x, 0).
     /// @tparam Scalar Numeric scalar type.
     /// @param x Input value.
-    /// @param eps Smoothing parameter; must be > 0.
+    /// @param eps Smoothing parameter, in the units of @p x; must be > 0.
     /// @return Smooth approximation of max(x, 0), always >= 0.
     template <class Scalar>
     inline Scalar SmoothMax0(const Scalar& x, const Scalar& eps)
@@ -62,7 +63,7 @@ namespace Aetherion::Aerodynamics {
     /// @tparam Scalar Numeric scalar type.
     /// @param num Numerator.
     /// @param den Denominator.
-    /// @param eps Smoothing parameter preventing division by zero; must be > 0.
+    /// @param eps Smoothing parameter preventing division by zero, in the units of @p den; must be > 0.
     /// @return Quotient with smoothed denominator.
     template <class Scalar>
     inline Scalar SafeDivide(const Scalar& num, const Scalar& den, const Scalar& eps)
@@ -73,7 +74,7 @@ namespace Aetherion::Aerodynamics {
     /// @brief Smooth sqrt that clamps x to a non-negative value before taking the square root.
     /// @tparam Scalar Numeric scalar type.
     /// @param x Input value.
-    /// @param eps Smoothing parameter; must be > 0.
+    /// @param eps Smoothing parameter, in the units of @p x; must be > 0.
     /// @return sqrt(max(x, 0)) approximated smoothly.
     template <class Scalar>
     inline Scalar SqrtSafe(const Scalar& x, const Scalar& eps)
@@ -144,7 +145,9 @@ namespace Aetherion::Aerodynamics {
     /// @brief Euclidean speed (2-norm) of a 3D velocity vector, with smooth regularisation.
     /// @tparam Scalar Numeric scalar type.
     /// @param v Velocity vector [m/s].
-    /// @param eps Smoothing parameter to avoid sqrt(0) singularity; default 1e-12.
+    /// @param eps Smoothing parameter to avoid the sqrt(0) singularity, in the units of @p v; default 1e-12 (m/s
+    ///            for a velocity). The result is sqrt(|v|^2 + eps^2): a relative change of about eps^2 / (2 |v|^2),
+    ///            below 1e-24 for |v| above 1 in those units.
     /// @return ||v||_2 regularised by eps.
     template <class Scalar>
     inline Scalar SpeedFromVelocity(const Vec3<Scalar>& v, const Scalar& eps = Scalar(1e-12))

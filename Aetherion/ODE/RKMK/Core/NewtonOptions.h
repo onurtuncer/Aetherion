@@ -40,7 +40,21 @@ namespace Aetherion::ODE::RKMK::Core {
         double abs_tol = 1e-12;  ///< Absolute residual tolerance; accept if @f$ \|r\| \leq \texttt{abs\_tol} + \texttt{rel\_tol}\|r_0\| @f$.
         double rel_tol = 1e-10;  ///< Relative residual tolerance (fraction of the initial residual).
         double step_tol = 1e-12; ///< Step-stagnation tolerance; set to 0 to disable the stagnation check.
-                                 ///@}
+
+        /// Residual slack of the stagnation stop, as a multiple of the residual threshold
+        /// @f$ \texttt{abs\_tol} + \texttt{rel\_tol}\|r_0\| @f$.
+        ///
+        /// When the Newton step is below `step_tol (1 + |x|)` further iterations cannot move x by more than the
+        /// step tolerance, and the residual has reached the floor set by rounding in its own evaluation, which
+        /// can sit just above the residual threshold. The stop accepts such an iterate only if its residual is
+        /// within this factor of the threshold, so a stalled iteration far from a root (a near-singular
+        /// Jacobian, say) is still reported as unconverged. The Radau IIA integrators re-check the accepted
+        /// stage vector on the un-taped residual with the same factor, so every iterate Newton accepts, by either
+        /// criterion, passes that check unless the taped and direct residuals disagree beyond it. The default 10
+        /// (one decade) is the value both sites used as a literal before it was named (ADR-0005 inventory,
+        /// finding 2); it is a rounding allowance, not a physical accuracy bound.
+        double stagnation_residual_factor = 10.0;
+        ///@}
 
         /// @name Damping / line search
         ///@{
@@ -102,7 +116,7 @@ namespace Aetherion::ODE::RKMK::Core {
         // Stagnation stop: only if residual is already "close-ish"
         if (opt.step_tol > 0.0) {
             const double dx_thresh = opt.step_tol * (1.0 + x_norm);
-            if (dx_norm <= dx_thresh && r_norm <= 10.0 * r_thresh) return true;
+            if (dx_norm <= dx_thresh && r_norm <= opt.stagnation_residual_factor * r_thresh) return true;
         }
         return false;
     }
