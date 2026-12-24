@@ -6,14 +6,14 @@ on:
       - main
   pull_request:
     paths:
+      - 'tools/interfaces/**'
+      - 'interfaces/**'
+      - 'doc/px4_measurement_contract.rst'
       - 'Aetherion/**'
       - 'src/**'
       - 'tests/**'
       - 'tools/architecture/**'
       - 'tools/estimator_codegen/**'
-      - 'tools/interfaces/**'
-      - 'interfaces/**'
-      - 'doc/px4_measurement_contract.rst'
       - 'cmake/**'
       - 'CMakeLists.txt'
       - 'doc/adr/**'
@@ -28,6 +28,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+
+      # ADR-0008: a published interface version never changes, and its documentation lists the same ports.
+      - name: Check versioned interfaces
+        run: python3 tools/interfaces/check_interfaces.py
 
       # ADR-0001: reject include edges that are not allowed by the component DAG
       # and are not recorded in tools/architecture/baseline_violations.json.
@@ -55,10 +59,6 @@ jobs:
         run: |
           python3 tools/architecture/check_constants.py
           python3 tools/architecture/test_check_constants.py -v
-
-      # ADR-0008: a published interface version never changes, and its documentation lists the same ports.
-      - name: Check versioned interfaces
-        run: python3 tools/interfaces/check_interfaces.py
 
       - uses: actions/upload-artifact@v7
         with:
