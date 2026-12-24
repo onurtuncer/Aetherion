@@ -95,6 +95,14 @@ Source: [Hemerion sensor-fusion TODO, steps 9–11](https://github.com/onurtunce
     C_ECEF←LCI(t); heading/yaw covariance reported via rotation into the
     current local NED.
 
+## Decided (2026-12-24)
+
+- **One IMU rate: 250 Hz**, in both repositories, to match PX4. GNSS stays at
+  10 Hz and the co-simulation step becomes 4 ms. This supersedes the 100 Hz
+  of 2026-10-19 and the 2026-11-05 baseline settings. Not implemented yet:
+  the baseline and golden vectors stay at 100 Hz until they are recorded
+  again. See ADR-0008 and Hemerion's ADR-0001.
+
 ## Decided (2026-11-13)
 
 - **Generated filter C is never published from this repository.**

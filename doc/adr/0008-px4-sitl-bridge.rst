@@ -123,6 +123,11 @@ Time and lockstep
   default ``IMU_INTEG_RATE`` for this simulator route. Time is an integer
   step count; ``time_usec`` is computed from it and never accumulated in
   floating point.
+* 250 Hz becomes the only IMU and filter-propagation rate in both
+  repositories, replacing the 100 Hz baseline. Hemerion's ADR-0001 records
+  the decision. Here it means a 4 ms co-simulation step for filter runs, and
+  replay baselines and golden vectors recorded again at 250 Hz. The
+  continuous-time noise densities and the filter mathematics do not change.
 * Each step advances the plant to :math:`t_k`, samples it, sends messages
   stamped :math:`t_k`, waits for the controls, then holds them over the next
   step. This gives a fixed, documented one-step delay.
@@ -420,8 +425,9 @@ Each step is a separate change. Step 3 decides whether to continue.
 1. Contract and protocol core, here: the port contract, encoder, lockstep
    state machine, a scripted fake PX4 peer and a test-double decoder FMU.
    Needs neither PX4 nor Hemerion.
-2. Decoded IMU, barometer and GNSS outputs, in Hemerion. Can proceed in
-   parallel once the contract is merged.
+2. In Hemerion, the switch to 250 Hz, then decoded IMU, barometer and GNSS
+   outputs. The matching replay baselines and golden vectors are recorded
+   here. Can proceed in parallel once the contract is merged.
 3. Feasibility, all three together: ``F16Plant`` in HOLD with Hemerion's
    sensors against stock PX4. Show estimator convergence, arming and
    handover, and measure the step cost. If airborne arming fails, amend this
