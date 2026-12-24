@@ -1,0 +1,494 @@
+.. SPDX-License-Identifier: MIT
+.. _adr-0008:
+
+ADR-0008: PX4 SITL bridge with Hemerion sensors
+===============================================
+
+:Status: Proposed
+:Date: 2026-12-24
+:Depends on: :ref:`adr-0001`, :ref:`adr-0002`, :ref:`adr-0006`
+:Companion: Hemerion ADR-0001, "Decoded sensor outputs for the PX4 bridge"
+:Interface baseline: PX4-Autopilot v1.18.0, module ``simulator_mavlink``
+
+Context
+-------
+
+Aetherion has verified truth plants, but no way to fly them with a
+third-party flight stack. PX4 software-in-the-loop (SITL) accepts an
+external simulator over the Simulator MAVLink API, the route its JSBSim
+bridge uses. A bridge lets unmodified PX4 estimation, control and
+navigation code close the loop around an Aetherion plant.
+
+The PX4 side of the interface was read from the v1.18.0 sources. The
+facts that shape this decision are:
+
+* **PX4 is the TCP client.** It connects to the simulator on port
+  4560 + instance. ``PX4_SIM_HOSTNAME`` or ``PX4_SIM_HOST_ADDR`` redirects
+  it to another host.
+* **The simulator owns time.** ``HIL_SENSOR`` with ``id = 0`` sets the PX4
+  clock from ``time_usec`` and advances lockstep. PX4 sends
+  ``HIL_ACTUATOR_CONTROLS`` only once its output module has published, so
+  the first sensor messages get no reply.
+* **Disarmed means zero.** All 16 controls are zero until PX4 is armed.
+  Bit 7 of ``mode`` carries the armed state.
+* **Stale data is rejected.** PX4's sensor validator flags a sensor whose
+  value repeats, to within 1e-6, for more than 100 consecutive counts.
+* **Velocity fields are narrow.** ``HIL_GPS`` and
+  ``HIL_STATE_QUATERNION`` carry NED velocity as ``int16`` in cm/s, so no
+  component can exceed 327.67 m/s. The primary accelerometer has a range
+  of 16 g.
+* **Autostart ID 0 selects PX4's internal simulator.** An external
+  simulator therefore needs an airframe file with a nonzero ID.
+
+On the Aetherion side:
+
+* ``F16Plant`` is the only shipped plant with control inputs.
+  ``TwoStageRocket`` has none, and its speed exceeds the velocity fields.
+* ``F16Plant`` starts trimmed in flight. There is no landing gear or
+  ground contact model.
+* Sensor models belong to Hemerion. Aetherion must not depend on Hemerion
+  or hold stand-ins for its sensor models (ADR-0001 and
+  ``TODO-sensor-fusion.md``). PX4 nevertheless needs a complete sensor
+  message.
+* Hemerion's sensor FMUs imitate the parts at register and protocol level.
+  Measurements leave them as bytes on a simulated SPI or I2C bus or as UBX
+  over UDP, not as FMI outputs. Hemerion has no airspeed sensor.
+* There is no magnetic field model in Aetherion. Hemerion has the World
+  Magnetic Model, under GPL-3.0-only.
+
+Decision
+--------
+
+Add an optional host application, ``aetherion_px4_bridge``, under
+``tools/px4_bridge``. It runs beside stock PX4. No PX4 source is modified,
+vendored or linked.
+
+The primary configuration, built from the start, is Aetherion's plant,
+Hemerion's sensors and PX4 together: realistic measurements, with PX4's
+estimator and Hemerion's invariant EKF running on the same samples. The
+bridge still builds, tests and runs without Hemerion.
+
+.. graphviz::
+
+   digraph px4_bridge {
+       rankdir=LR;
+       node [shape=box];
+       plant [label="Plant FMU\n(F16Plant)"];
+       hold [label="Hold controller FMU\n(F16Autopilot)"];
+       sensors [label="Sensor FMUs + decoder FMU\n(Hemerion, supplied at run time)"];
+       bridge [label="aetherion_px4_bridge\nclock, mapping, MAVLink"];
+       px4 [label="PX4 SITL\n(unmodified)"];
+       plant -> bridge [label="out.*"];
+       bridge -> plant [label="ctrl.*"];
+       bridge -> hold [dir=both];
+       bridge -> sensors [dir=both];
+       bridge -> px4 [label="HIL_SENSOR, HIL_GPS,\nHIL_STATE_QUATERNION"];
+       px4 -> bridge [label="HIL_ACTUATOR_CONTROLS"];
+   }
+
+Build and dependencies
+~~~~~~~~~~~~~~~~~~~~~~
+
+* ``option(AETHERION_BUILD_PX4_BRIDGE ... OFF)``. It requires
+  ``AETHERION_BUILD_FMUS=ON``. The default build and the installed package
+  are unchanged.
+* MAVLink enters as the generated C headers only, pinned to a commit under
+  ``vendor/mavlink``. The generated code is MIT licensed.
+* FMUs are loaded with the ecos version already pinned for the tests. The
+  bridge option also configures ecos when tests are off.
+* The bridge may link Math, Environment, ecos and MAVLink. It must not link
+  Dynamics, Estimation or the aggregate, and no component may link the
+  bridge or see a MAVLink header.
+* It builds on GCC/Linux and MSVC/Windows, with one small socket wrapper as
+  the only platform-specific code.
+
+Plant interface
+~~~~~~~~~~~~~~~
+
+The bridge drives plants as FMUs through the port contract in
+:doc:`../fmus`. It does not instantiate vehicle classes. A vehicle profile
+(JSON) names the FMU, its parameters, the port mapping, the actuator map
+and the PX4 airframe ID. Startup fails if a required port is missing or if
+the FMU ``version`` is below the floor stated in the profile.
+
+``F16Plant`` publishes attitude as Euler angles only, which is acceptable
+for the F-16. A vehicle that flies near ±90° pitch, such as a tail-sitter,
+must publish a quaternion. Adding ``out.q_{w,x,y,z}`` to its port contract
+is a precondition for that profile.
+
+Time and lockstep
+~~~~~~~~~~~~~~~~~
+
+* The bridge is the FMI master. The step is 4 ms (250 Hz), matching PX4's
+  default ``IMU_INTEG_RATE`` for this simulator route. Time is an integer
+  step count; ``time_usec`` is computed from it and never accumulated in
+  floating point.
+* Each step advances the plant to :math:`t_k`, samples it, sends messages
+  stamped :math:`t_k`, waits for the controls, then holds them over the next
+  step. This gives a fixed, documented one-step delay.
+* Until the first ``HIL_ACTUATOR_CONTROLS`` arrives the bridge sends without
+  waiting, paced to wall-clock time. After that it always waits. A
+  configurable wall-clock timeout ends the run with an error; the plant is
+  never stepped on missing controls.
+* Speed is limited to real time by default and can be unlimited. A run that
+  falls behind real time stays in lockstep and reports the achieved factor.
+
+Airborne start and handover
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Because disarmed controls are zero and the plant starts in flight, the
+bridge has two explicit control modes:
+
+HOLD
+  The profile's hold controller flies the plant. For the F-16 this is the
+  existing ``F16Autopilot`` FMU. PX4 receives sensor data and initialises
+  its estimator, but its outputs are ignored.
+
+PX4
+  Entered when the armed bit is set. PX4 controls drive the plant through
+  the actuator map. Disarming returns to HOLD.
+
+The mode and every transition are logged. The plant keeps integrating in
+HOLD; freezing the state would present PX4 with sensor data that
+contradict each other.
+
+Actuator map
+~~~~~~~~~~~~
+
+PX4 sends motors in [0, 1] and other outputs in [-1, 1]. Each profile entry
+gives the channel, target port, scale, offset, sign and limits. The offset
+of a control surface is its trim deflection, so a neutral PX4 output means
+trim. Actuator dynamics, if wanted, belong in the plant.
+
+Sensor data
+~~~~~~~~~~~
+
+The sensor source is selected in the profile:
+
+``fmu`` (primary)
+  One or more sensor FMUs and a decoder FMU, supplied by path at run time.
+  The decoder publishes measurements on the port contract below. Aetherion
+  does not fetch, ship, name in its build or test against any Hemerion FMU,
+  so ADR-0001 is preserved. Required for any performance or robustness
+  claim.
+
+``ideal`` (regression, and channels the decoder does not supply yet)
+  A units-and-frames projection of truth onto the HIL messages, with no
+  bias, lag, misalignment or noise model. A seeded dither, just large
+  enough to pass PX4's stale-data check, is added and recorded in the log.
+  It is not a sensor model and must not be presented as one.
+
+The profile states the source of every channel, and the log records it.
+
+The ideal projection is fixed as follows. All conversions happen once, in
+one encoder (ADR-0002).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 24 34 42
+
+   * - HIL quantity
+     - Source
+     - Convention
+   * - Accelerometer
+     - ``out.specificForce_*``
+     - Specific force at the CG, body forward/right/down, m/s². No gravity
+       term is added.
+   * - Gyro
+     - ``out.{p,q,r}_rad_s``
+     - Body rate relative to ECI, as a strapdown gyro senses it.
+   * - Static pressure
+     - ``out.P_Pa``
+     - Pa to hPa.
+   * - Differential pressure
+     - ``out.qbar_Pa``
+     - Pa to hPa. PX4 inverts it with the incompressible formula, so this
+       yields equivalent airspeed. A real pitot senses impact pressure,
+       about 7 % higher at Mach 0.53; that effect belongs to a sensor model.
+   * - Magnetic field
+     - World Magnetic Model, rotated to body axes
+     - Gauss. New truth model in Environment (see below).
+   * - GNSS position
+     - ``out.{lat,lon}_deg``, ``out.alt_m``
+     - PX4 v1.18.0 copies the single altitude field to both its MSL and
+       ellipsoidal altitudes. The bridge sends WGS-84 height and declares
+       zero geoid separation.
+   * - GNSS velocity
+     - ``out.v_{north,east,down}_m_s``
+     - Earth-relative NED, m/s to cm/s.
+   * - Ground truth
+     - ``HIL_STATE_QUATERNION``
+     - Quaternion order w, x, y, z, body to NED. For logging only.
+
+A value that does not fit its message field stops the run with an error
+naming the field. It is never saturated or wrapped. The Mach 2 F-16 case
+and the rocket are therefore outside the scope of this interface.
+
+The magnetic field is an environment truth, like gravity, and not a sensor.
+The World Magnetic Model goes into ``Aetherion/Environment`` as a separate
+change, checked against the NOAA test values. Hemerion's implementation can
+be reused only if its copyright holder relicenses that code under MIT.
+
+Measurement port contract
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+This contract is the only interface between the two repositories for this
+work. Aetherion owns it; the full definition goes into :doc:`../fmus`.
+Version 1 is:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 16 84
+
+   * - Channel
+     - Outputs
+   * - (all)
+     - ``meas_contract_version`` (integer, 1)
+   * - IMU
+     - ``imu_count``, ``imu_t_s``, ``imu_f_{x,y,z}_m_s2``,
+       ``imu_{p,q,r}_rad_s``
+   * - Barometer
+     - ``baro_count``, ``baro_t_s``, ``baro_p_pa``, ``baro_temp_c``
+   * - GNSS
+     - ``gnss_count``, ``gnss_t_s``, ``gnss_fix_type``,
+       ``gnss_{lat,lon}_deg``, ``gnss_alt_m``,
+       ``gnss_v_{north,east,down}_m_s``, ``gnss_{h,v}_acc_m``,
+       ``gnss_s_acc_m_s``
+   * - Magnetometer
+     - ``mag_count``, ``mag_t_s``, ``mag_{x,y,z}_ut``
+   * - Airspeed
+     - ``diffp_count``, ``diffp_t_s``, ``diffp_pa``
+
+* Frames and units are those of the ideal projection above, before
+  conversion to HIL units. GNSS altitude is WGS-84 height.
+* ``*_count`` increases by one per new sample and ``*_t_s`` is the validity
+  time in simulation time. The bridge sends a channel only when its count
+  changed. The IMU count must increase by exactly one per step; anything
+  else ends the run.
+* A channel is present with all of its ports or absent. The bridge rejects a
+  partial channel or an unknown version at startup.
+
+HIL messages carry no validity time for GNSS: PX4 stamps a fix on arrival.
+The bridge therefore forwards a fix when the decoder delivers it, and the
+airframe file sets PX4's GNSS delay parameter to the modelled latency. PX4
+reads the HIL accuracy fields as centimetres, although MAVLink describes them
+as dilution of precision; the bridge follows PX4.
+
+Within one step the order is fixed and sequential: plant, sensor FMUs,
+decoder FMU, then the HIL messages. Truth at :math:`t_k` must produce a
+sample stamped :math:`t_k`.
+
+Realistic noise and wind
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+Realistic runs are a requirement, not an option added later. Wind acts on
+the plant and noise acts on the measurements; neither is ever applied to the
+other's side. The bridge adds no wind and no noise of its own beyond the
+``ideal`` dither.
+
+*Wind, in Aetherion.* The profile passes the plant's existing parameters
+through: steady wind, Dryden turbulence (linear and rotational gusts) with a
+seed, and temperature and pressure offsets. Aerodynamics, thrust, angle of
+attack and dynamic pressure all see the same moving air, so PX4's airspeed
+and wind estimates are tested consistently. Three additions to the plant
+are needed, each a separate change and off by default:
+
+* mean wind that varies with height, since the plant FMU has uniform wind
+  only;
+* turbulence intensity and scale that follow altitude during the run. The
+  MIL-F-8785C low-altitude rules exist in ``DrydenTurbulence.h``. The
+  intensities above 2000 ft come from Figure 7 of the specification,
+  reprinted as Figure 31 of AFWAL-TR-81-3109 (DTIC ADA119421). They are read
+  from the figure and cross-checked against the table in JSBSim's
+  ``FGWinds.cpp``. That cross-check is still to be done;
+* a discrete 1-cosine gust, for repeatable upset tests.
+
+*Noise, in Hemerion.* The sensor FMUs already model white noise, bias and
+bias random walk, scale factor and misalignment (IMU), correlated error and
+latency (GNSS), pressure and temperature noise and bias (barometer), and
+hard iron, soft iron and noise (magnetometer). Two additions are needed: an
+airspeed sensor and magnetometer decoding. Until they exist those channels
+are ``ideal``, and a run that uses them is not labelled realistic.
+
+Each profile selects a named scenario. Turbulence is named by its exceedance
+probability, such as ``1e-3``, because sources disagree on whether "light"
+means 10\ :sup:`-1` or 10\ :sup:`-2`. A scenario fixes the wind, turbulence
+and sensor error parameters and all seeds, which are written to the log. Noise values
+come from a datasheet or a measurement and cite it. PX4's noise parameters
+are set from the same source and are not tuned to hide a mismatch.
+
+Tie to Hemerion
+~~~~~~~~~~~~~~~
+
+The bridge and its port contract live here; everything that touches a
+sensor or a driver stays in Hemerion. Hemerion's sensor FMUs cannot be bound
+directly, because their outputs are bus traffic. Its ``hemerion_gnc_fmu``
+already masters the IMU, barometer and GNSS links with the real drivers, so
+it is the decoder: Hemerion's ADR-0001 adds the outputs above to it. There is
+one reader per bus, because a second would consume samples from the first.
+
+.. graphviz::
+
+   digraph hemerion_tie {
+       rankdir=LR;
+       node [shape=box];
+       subgraph cluster_a { label="Aetherion (MIT)";
+           plant [label="Plant FMU"]; bridge [label="aetherion_px4_bridge"]; }
+       subgraph cluster_h { label="Hemerion (GPL-3.0-only)";
+           sens [label="Sensor FMUs"]; gnc [label="GNC FMU\ndrivers + invariant EKF"]; }
+       px4 [label="PX4 SITL"];
+       plant -> bridge [label="truth"];
+       bridge -> sens [label="truth"];
+       sens -> gnc [label="SPI, I2C, UBX"];
+       gnc -> bridge [label="decoded samples,\nestimate"];
+       bridge -> px4 [label="HIL messages"];
+       px4 -> bridge [label="controls"];
+       bridge -> plant [label="controls"];
+   }
+
+With this arrangement PX4 flies the plant while Hemerion's filter runs in
+shadow on the same samples, so both estimators can be compared with the same
+truth. PX4 is a test peer for Hemerion, not a component of it.
+
+The comparison must state one asymmetry: Hemerion's filter is handed the true
+initial state, since it has no alignment yet, while PX4 aligns itself. Scores
+are taken after both have converged, and heading is reported separately.
+
+Neither repository publishes a package that combines the bridge with
+Hemerion's GPL-3.0-only FMUs. The user supplies them.
+
+Launch and network
+~~~~~~~~~~~~~~~~~~
+
+* The repository carries a PX4 airframe file per profile. A launch script
+  copies PX4's built ``etc`` tree to a run directory, adds the airframe file
+  there and starts PX4 on it, so the PX4 checkout stays clean.
+* Supported PX4 versions are listed explicitly, starting with v1.18.x.
+* The simulator link has no authentication. The bridge listens on loopback
+  by default; any other address needs an explicit ``--bind``. With PX4 in
+  WSL2 and the bridge on Windows, PX4 dials out through
+  ``PX4_SIM_HOST_ADDR``.
+* Ground stations, RC input and offboard control connect to PX4 directly
+  and are not relayed.
+
+Alternatives and consequences
+-----------------------------
+
+*Link Dynamics and build the plant in process.* Removes the FMI layer and
+eases debugging. However, F-16 trim, turbulence, output frames and state
+handling live in the FMU adapter, so the bridge would need a second copy of
+them. Rejected in favour of one authoritative plant.
+
+*Separate repository, as for the JSBSim bridge.* Keeps MAVLink out of
+Aetherion but adds version coordination with the port contract while both
+are still changing. Revisit if the bridge is proposed for inclusion in PX4.
+
+*Put the bridge in Hemerion.* Hemerion owns the sensor models and a
+co-simulation host. But the bridge would then be GPL-3.0-only, and running
+PX4 against an MIT-licensed plant would require the firmware repository.
+
+*Native PX4 module over uORB.* Removes the socket but requires a PX4 fork
+and ties Aetherion to PX4's build. Rejected.
+
+*Full noisy sensor models in the bridge.* This is what the JSBSim bridge
+does and is the shortest path to realistic data. It would duplicate
+Hemerion's models and break the ownership rule. Rejected.
+
+Consequences:
+
+* Easier: an independent flight stack exercises the plants; PX4 estimates
+  can be compared with Aetherion truth; a new vehicle needs an FMU, a
+  profile and an airframe file rather than new bridge code.
+* Harder: PX4 changes this interface between releases, so each supported
+  version must be retested. The F-16 needs its own PX4 gains. Two
+  repositories must agree on the port contract, so its version is checked at
+  startup.
+* Not covered: take-off, landing, ground contact, hardware-in-the-loop,
+  multiple vehicles and supersonic flight.
+* Risks to settle first: whether PX4 initialises its estimator and arms
+  while already flying (its GNSS drift checks assume a stationary vehicle on
+  the ground), whether handover is acceptably smooth, and run speed. The
+  documented ``F16Plant`` cost is 3.3--4.0 ms for a 10 ms step on one
+  laptop. The cost of a 4 ms step has not been measured; if it is similar,
+  that machine would run at about real time with no margin.
+
+Implementation sequence
+-----------------------
+
+Each step is a separate change. Step 3 decides whether to continue.
+
+1. Contract and protocol core, here: the port contract, encoder, lockstep
+   state machine, a scripted fake PX4 peer and a test-double decoder FMU.
+   Needs neither PX4 nor Hemerion.
+2. Decoded IMU, barometer and GNSS outputs, in Hemerion. Can proceed in
+   parallel once the contract is merged.
+3. Feasibility, all three together: ``F16Plant`` in HOLD with Hemerion's
+   sensors against stock PX4. Show estimator convergence, arming and
+   handover, and measure the step cost. If airborne arming fails, amend this
+   ADR before further work.
+4. Closed loop: airframe file and gains; altitude, airspeed and heading hold
+   with steady wind and Dryden turbulence.
+5. Magnetometer and airspeed channels: World Magnetic Model here, decoding
+   and the airspeed sensor in Hemerion. Until then the profile disables
+   magnetometer fusion.
+6. Wind that varies with height, altitude-scheduled turbulence and discrete
+   gusts, then seeded multi-run campaigns.
+7. Further vehicles, starting with a tail-sitter once its plant FMU exists.
+
+Acceptance and enforcement
+--------------------------
+
+* Encoder tests cover every field: units, sign, frame, quaternion order and
+  limits, with values computed independently of the encoder. A negative
+  test shows that an out-of-range velocity stops the run.
+* Lockstep tests against the fake peer cover startup without replies, late
+  replies, disconnection, arm, disarm and timeout. Time stamps are exact
+  after 10\ :sup:`6` steps.
+* The test-double decoder covers every contract rule: missing port, partial
+  channel, wrong version, repeated and skipped IMU count, late GNSS fix.
+* CI here never needs Hemerion. The three-way run is a scheduled job in
+  Hemerion, which pins the Aetherion commit and the PX4 version.
+* Two runs with the same profile, seed and recorded control sequence give
+  bitwise-identical plant output for the same build.
+* In HOLD, the bridge reproduces a direct ``F16Plant`` + ``F16Autopilot``
+  co-simulation at the same step, bit for bit.
+* A scheduled job here, not a pull-request gate, runs stock PX4 at the pinned
+  version with ``ideal`` channels: the estimator converges, the vehicle arms,
+  and altitude, airspeed and heading stay for 120 s within tolerances fixed
+  in step 4. The log and versions are kept as evidence (ADR-0006).
+* Wind: with steady wind, the mean difference between ground and air velocity
+  equals the set wind. Gust variance and spectra from the plant FMU match
+  the Dryden theory at the 4 ms step.
+* Noise, checked in Hemerion: Allan deviation of the decoded IMU stream, and variance and
+  correlation time of the GNSS and barometer errors, match the configured
+  values.
+* Robustness results use at least 20 seeds per scenario and report every
+  seed, including failures, with estimator error, NIS and tracking error.
+* ``tools/architecture`` classifies ``tools/px4_bridge`` and rejects MAVLink
+  or ecos includes from any component. ``aetherion_check_component_graph``
+  gains the matching link rules, with negative fixtures.
+* The default configuration does not search for, download or build anything
+  for the bridge.
+
+Open for the maintainer
+-----------------------
+
+* Confirm that the ``ideal`` projection and its dither are acceptable under
+  the "no sensor models in Aetherion" rule. It is no longer the primary
+  source, but regression runs and missing channels use it.
+* Confirm the F-16 as first vehicle. It is the only shipped plant with
+  control inputs.
+* Whether Hemerion's World Magnetic Model code is relicensed under MIT and
+  moved here, or written again.
+
+Evidence: none yet; this ADR is proposed. Interface facts come from reading
+the PX4 v1.18.0 sources (``SimulatorMavlink.cpp``, ``PWMSim.cpp``,
+``DataValidator.cpp``, ``airspeed.cpp`` and the ``init.d-posix`` scripts)
+and the MAVLink common message headers. Nothing has been run against PX4.
+
+Related documents
+-----------------
+
+* :doc:`../fmus`
+* :doc:`../sensor_fusion`
+* `PX4 simulation documentation <https://docs.px4.io/v1.18/en/simulation/>`_
