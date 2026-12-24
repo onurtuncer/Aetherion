@@ -54,7 +54,8 @@ namespace Aetherion::Aerodynamics {
     /// differentiable everywhere — required for CppAD tape recording.
     /// @tparam Scalar Numeric scalar type (e.g. double, CppAD::AD\<double\>).
     /// @param v_body_m_s Air-relative velocity vector expressed in body axes [m/s].
-    /// @param eps Smoothing parameter for the speed regularisation; default 1e-12.
+    /// @param eps Smoothing parameter for the speed regularisation [m/s]; default 1e-12 m/s. Regularised norms are
+    ///            sqrt(|v|^2 + eps^2), a relative change of about eps^2 / (2 |v|^2) (below 1e-24 above 1 m/s).
     /// @return AeroAngles struct containing alpha, beta, speed, and the raw u/v/w components.
     template <class Scalar>
     inline AeroAngles<Scalar> AnglesFromVelocityBody(

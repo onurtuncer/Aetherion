@@ -116,7 +116,8 @@ namespace Aetherion::Aerodynamics {
     /// @param CL Lift coefficient (dimensionless).
     /// @param CD Drag coefficient (dimensionless).
     /// @param CY Side-force coefficient (dimensionless).
-    /// @param eps Smoothing parameter for angle and speed computations; default 1e-12.
+    /// @param eps Smoothing parameter for angle and speed computations [m/s]; default 1e-12 m/s (see
+    ///            AnglesFromVelocityBody).
     /// @return Aerodynamic force vector expressed in body axes [N].
     template <class Scalar>
     inline Vec3<Scalar> AerodynamicForceBodyFromCLCDCY(
@@ -145,7 +146,7 @@ namespace Aetherion::Aerodynamics {
     /// @param Cx Body-axis x force coefficient (dimensionless).
     /// @param Cy Body-axis y force coefficient (dimensionless).
     /// @param Cz Body-axis z force coefficient (dimensionless).
-    /// @param eps Smoothing parameter for speed computation; default 1e-12.
+    /// @param eps Smoothing parameter for speed computation [m/s]; default 1e-12 m/s (see SpeedFromVelocity).
     /// @return Aerodynamic force vector expressed in body axes [N].
     template <class Scalar>
     inline Vec3<Scalar> AerodynamicForceBodyFromCxyz(

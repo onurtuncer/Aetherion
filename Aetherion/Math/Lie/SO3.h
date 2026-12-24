@@ -187,10 +187,10 @@ namespace Aetherion::Math::Lie::SO3 {
         // grows like 1 / sin^2(theta) near pi, so the 1e-13 error acos(c)
         // has there was amplified a millionfold at pi - 1e-3 (seen on GCC,
         // hidden by MSVC's rounding). With |half_vee| the axis is exact and
-        // only theta carries that error. The 1e-300 keeps the derivative of
-        // the square root finite at the identity, in the branch CondExp
-        // discards.
-        const S s = ::Aetherion::Math::sqrt_s(s2 + S(1e-300));
+        // only theta carries that error. tiny_s (1e-300 for double and AD,
+        // the smallest normal float for float) keeps the derivative of the
+        // square root finite at the identity, in the branch CondExp discards.
+        const S s = ::Aetherion::Math::sqrt_s(s2 + ::Aetherion::Math::tiny_s<S>());
         const S s_safe = ::Aetherion::Math::condexp_lt(s2, eps2, S(1), s);
         const S k = ::Aetherion::Math::condexp_lt(s2, eps2, S(1) + s2 / S(6), theta / s_safe);
         const Eigen::Matrix<S, 3, 1> w_sin = k * half_vee; // series near I, theta/sin(theta) elsewhere
@@ -205,7 +205,7 @@ namespace Aetherion::Math::Lie::SO3 {
         // from half_vee = sin(theta) a; at theta = pi exactly both signs are
         // the same rotation. The angle is pi - sin(theta) to O(1e-12) in
         // this band (sin x = x - x³/6), and sin(theta) = sqrt(s2) is accurate
-        // to rounding where acos(c) is not; the 1e-300 keeps d/dx sqrt finite
+        // to rounding where acos(c) is not; tiny_s keeps d/dx sqrt finite
         // at s2 = 0 in the dead branch.
         const Eigen::Matrix<S, 3, 3> B =
             R + R.transpose() - (S(2) * c) * Eigen::Matrix<S, 3, 3>::Identity();
@@ -220,7 +220,7 @@ namespace Aetherion::Math::Lie::SO3 {
                 pick(B(1, 1), B(2, 2), B.col(1), B.col(2)));
         const Eigen::Matrix<S, 3, 1> axis = col / ::Aetherion::Math::sqrt_s(col.squaredNorm());
         const S sign = ::Aetherion::Math::condexp_lt(axis.dot(half_vee), S(0), S(-1), S(1));
-        const S theta_pi = S(std::numbers::pi) - ::Aetherion::Math::sqrt_s(s2 + S(1e-300));
+        const S theta_pi = S(std::numbers::pi) - ::Aetherion::Math::sqrt_s(s2 + ::Aetherion::Math::tiny_s<S>());
         const Eigen::Matrix<S, 3, 1> w_pi = (sign * theta_pi) * axis;
 
         Eigen::Matrix<S, 3, 1> w;
