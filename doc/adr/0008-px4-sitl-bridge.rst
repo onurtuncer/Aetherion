@@ -302,10 +302,14 @@ are needed, each a separate change and off by default:
   only;
 * turbulence intensity and scale that follow altitude during the run. The
   MIL-F-8785C low-altitude rules exist in ``DrydenTurbulence.h``. The
-  intensities above 2000 ft come from Figure 7 of the specification,
-  reprinted as Figure 31 of AFWAL-TR-81-3109 (DTIC ADA119421). They are read
-  from the figure and cross-checked against the table in JSBSim's
-  ``FGWinds.cpp``. That cross-check is still to be done;
+  intensities above 2000 ft are the values JSBSim tabulates from Figure 7 of
+  the specification (``FGWinds.cpp``, seven exceedance probabilities by
+  twelve altitudes), interpolated linearly in altitude. The numbers are
+  entered as data with their source named; no JSBSim code is copied. At the
+  F-16 trim altitude of 10 013 ft they give an RMS gust of 1.8, 2.9 and
+  7.0 m/s for exceedance probabilities 1e-2, 1e-3 and 1e-5. Comparing the
+  table with the original figure (reprinted in AFWAL-TR-81-3109, DTIC
+  ADA119421) is a later check and does not block the work;
 * a discrete 1-cosine gust, for repeatable upset tests.
 
 *Noise, in Hemerion.* The sensor FMUs already model white noise, bias and
