@@ -24,7 +24,9 @@
 #include <array>
 #include <cmath>
 #include <complex>
+#include <limits>
 #include <numbers>
+#include <stdexcept>
 #include <vector>
 
 using namespace Aetherion::Environment;
@@ -113,6 +115,64 @@ namespace {
         double omega(std::size_t j) const { return 2.0 * kPi * bins[j] / (N * dt); }
         double phi(std::size_t j) const { return (dt / (kPi * N)) * power[j] / nseg; }
     };
+}
+
+TEST_CASE("SafeCholesky: rounding pivots are zeroed, a non-covariance is reported", "[dryden][cholesky][adr0005]")
+{
+    using M3 = Eigen::Matrix3d;
+
+    // A positive definite Q factorises exactly.
+    M3 Q;
+    Q << 4.0, 2.0, 0.4, 2.0, 5.0, 1.0, 0.4, 1.0, 3.0;
+    M3 L = detail::SafeCholesky<3>(Q);
+    CHECK((L * L.transpose() - Q).cwiseAbs().maxCoeff() < 1e-14);
+
+    // Rank one, as one noise input driving three states gives in the limit dt -> 0: the later pivots are
+    // rounding, possibly slightly negative, and must come out as zeros with the product still reproducing Q.
+    const Eigen::Vector3d v(1.0, 1.0 / 3.0, std::numbers::pi);
+    const M3 R1 = v * v.transpose();
+    L = detail::SafeCholesky<3>(R1);
+    CHECK(L.allFinite());
+    CHECK((L * L.transpose() - R1).cwiseAbs().maxCoeff() < 1e-12);
+
+    // Zero (turbulence off) stays zero.
+    CHECK(detail::SafeCholesky<3>(M3::Zero()).isZero());
+
+    // A pivot of -1e-9, thousands of times beyond the rounding bound (about 2.2e-13 here), is not rounding: Q is not a covariance. Before the
+    // bound it was zeroed silently and the filter ran on a wrong factor.
+    M3 bad = M3::Identity();
+    bad(1, 1) = -1e-9;
+    CHECK_THROWS_AS(detail::SafeCholesky<3>(bad), std::domain_error);
+    M3 indefinite;
+    indefinite << 1.0, 2.0, 0.0, 2.0, 1.0, 0.0, 0.0, 0.0, 1.0; // eigenvalues 3, -1, 1
+    CHECK_THROWS_AS(detail::SafeCholesky<3>(indefinite), std::domain_error);
+    M3 nan = M3::Identity();
+    nan(2, 2) = std::numeric_limits<double>::quiet_NaN();
+    CHECK_THROWS_AS(detail::SafeCholesky<3>(nan), std::domain_error);
+
+    // At the bound: just inside is accepted, just outside is reported.
+    M3 edge = M3::Identity();
+    edge(2, 2) = -0.5 * detail::kSafeCholeskyPivotTolerance;
+    CHECK_NOTHROW(detail::SafeCholesky<3>(edge));
+    edge(2, 2) = -2.0 * detail::kSafeCholeskyPivotTolerance;
+    CHECK_THROWS_AS(detail::SafeCholesky<3>(edge), std::domain_error);
+}
+
+TEST_CASE("DrydenTurbulence: the Van Loan noise covariance passes the pivot bound across the operating range",
+    "[dryden][cholesky][adr0005]")
+{
+    // The bound must not fire on a genuine covariance: sweep the step, airspeed and scale length, including the
+    // nearly singular small-dt end, and step every channel.
+    for (double dt : { 1e-4, 1e-3, 1e-2, 0.05, 0.1 })
+        for (double V : { 5.0, 50.0, 200.0, 600.0 })
+            for (double L : { 10.0, 533.4, 1750.0 })
+            {
+                DrydenParameters p = testParams(1.0, 2.0, 3.0);
+                p.L_u_m = p.L_v_m = p.L_w_m = L;
+                DrydenTurbulence t(p, 11);
+                INFO("dt " << dt << " s, V " << V << " m/s, L " << L << " m");
+                CHECK_NOTHROW(t.step(dt, V));
+            }
 }
 
 TEST_CASE("DrydenTurbulence: zero intensity is calm", "[dryden]")
