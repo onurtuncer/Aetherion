@@ -494,7 +494,7 @@ Open for the maintainer
   control inputs.
 
 Evidence
-~~~~~~~~
+--------
 
 The bridge is not implemented. Interface facts come from reading the PX4
 v1.18.0 sources (``SimulatorMavlink.cpp``, ``PWMSim.cpp``,
