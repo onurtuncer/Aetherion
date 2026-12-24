@@ -347,6 +347,7 @@ TEST_CASE("EkfCodeGen: every generated function reproduces the double reference"
     const std::vector<Est::LciFrame<double>> frames{ CGT::testFrame(), otherFrame() };
     for (const Api* api : { &kRi, &kLi })
         for (const CG::Function f : CG::kFunctions) {
+            if (!CG::carried(kCfg, f)) continue; // the magnetometer: test_EkfCodeGenMag.cpp
             double worst = 0.0;
             for (const CGT::Point& p : points)
                 for (const Est::LciFrame<double>& frame : frames) {

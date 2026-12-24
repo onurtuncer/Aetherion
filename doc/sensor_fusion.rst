@@ -318,10 +318,15 @@ is the same with :math:`b = (0, 1, 0)`. A magnetometer reading
    * - Barometer :math:`h(p) + b_p`
      - :math:`\nabla h^{\mathsf T}[\,-[\hat p]_\times,\; 0,\; I\,]`
      - :math:`\nabla h^{\mathsf T}[\,0,\; 0,\; \hat R\,]`
-   * - Magnetometer (deferred)
+   * - Magnetometer :math:`R^{\mathsf T} m + b_m`
      - :math:`[\,[m]_\times,\; 0,\; 0\,]`, innovation
        :math:`\hat R Y - m`
      - :math:`[\,[\hat R^{\mathsf T} m]_\times,\; 0,\; 0\,]`
+
+For the magnetometer the code keeps the innovation in body axes in both
+conventions, :math:`Y - \hat R^{\mathsf T} m - \hat b_m`, so that the bias enters as
+:math:`I` and the noise stays diagonal. The right-invariant Jacobian is then
+:math:`\hat R^{\mathsf T}[m]_\times`, the constant one of the table rotated.
 
 Each pairing (world-frame measurement with LI, body-frame measurement with
 RI) gives a constant Jacobian; the other pairing gives one that depends on
@@ -346,7 +351,7 @@ on the estimate either way.
    * - GNSS position / velocity :math:`H`
      - Estimate-dependent
      - Constant
-   * - Magnetometer :math:`H` (later)
+   * - Magnetometer :math:`H`
      - Constant
      - Estimate-dependent
    * - Size of the coupling terms in LCI
@@ -857,8 +862,27 @@ state.
 
 The first configuration, ``kNavBaroGnss16``, carries all four blocks
 (16 error states) and the updates GNSS position, GNSS velocity and
-barometer. It has no magnetometer (deferred until Hemerion's replay
-equivalence, step 9, has passed once) and no GNSS antenna lever arm.
+barometer. It has no magnetometer and no GNSS antenna lever arm.
+
+The second, ``kNavBaroGnssMag19``, adds the magnetometer: a bias block
+``mag_bias`` (3, µT, body axes, random walk) after the barometer bias, and the
+update ``magnetometer`` (3). The rest of the layout, and so the first
+configuration's hash, generated code and golden vectors, is unchanged. The
+hash of the second is ``0x2a3fc7a1274420d5`` (right-invariant, square-root).
+
+* The bias is what a calibration leaves of the hard iron, plus the sensor's
+  own offset. Without a state for it, a constant error of 1 µT would enter as
+  white noise and the filter would be sure of a heading that is up to 3° wrong
+  (the horizontal field is some 20 µT).
+* The bias and the heading are told apart only when the vehicle turns. In
+  straight flight the heading is as good as the bias is known, and the
+  covariance says so (``tests/Estimation/test_Magnetometer.cpp``).
+* The reference field is an input, in LCI: the caller evaluates a field model at
+  the estimated position. The dependence of the field on the position error is
+  left out of :math:`H`; it is some 0.03 µT per kilometre.
+* Soft iron is not a state. The caller corrects the reading for it.
+* The replay harness refuses this configuration: the log contract has no
+  magnetometer log yet.
 
 Configuration hash
 ^^^^^^^^^^^^^^^^^^
@@ -1647,8 +1671,8 @@ separated, so :math:`\sigma_{bp}` sets how fast height uncertainty grows.
 
 Heading is not taken from GNSS course, because course differs from yaw by
 the sideslip and wind angle (2.28° in a 10 m/s crosswind,
-:ref:`sensor-fusion-validation`). A magnetometer (deferred) would make yaw
-observable in straight flight. That measurement is a right-invariant
+:ref:`sensor-fusion-validation`). The magnetometer of ``kNavBaroGnssMag19`` makes yaw
+observable in straight flight, to within its bias. That measurement is a right-invariant
 observation, the one place where RI's constant :math:`H` would pay off
 (:ref:`sensor-fusion-filter-form`).
 
@@ -2416,8 +2440,8 @@ generator, the file format and a worked case study are in :doc:`codegen`.
 Deferred
 --------
 
-* Magnetometer block (hard and soft iron) and measurement, after Hemerion
-  step 9. This is where the error convention matters again.
+* Magnetometer: a soft-iron block, and a magnetometer log in the log contract so
+  that the replay harness can run ``kNavBaroGnssMag19``.
 * Wind block; GNSS antenna lever arm.
 * Second vehicle configuration (rocket, then the tail-sitter), after step 9.
   That is the earliest point at which the block scheme is shown to be
