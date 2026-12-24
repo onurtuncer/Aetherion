@@ -33,20 +33,30 @@ using Est::ErrorConvention;
 namespace {
     const Est::Configuration& kCfg = Est::kNavBaroGnss16;
 
-    Golden::File load(ErrorConvention c)
+    /// A committed configuration: its name and definition.
+    struct Named
+    {
+        const char* name;
+        const Est::Configuration& cfg;
+    };
+    const Named kFirst{ "nav-baro-gnss16", Est::kNavBaroGnss16 };
+    const Named kMag{ "nav-baro-gnss-mag19", Est::kNavBaroGnssMag19 };
+
+    Golden::File load(ErrorConvention c, const Named& which = kFirst)
     {
         const std::string path =
-            std::string(AETHERION_GOLDEN_VECTORS_DIR) + "/nav-baro-gnss16_" + std::string(Est::toString(c)) + ".txt";
+            std::string(AETHERION_GOLDEN_VECTORS_DIR) + "/" + which.name + "_" + std::string(Est::toString(c)) + ".txt";
         std::ifstream in(path);
         INFO(path);
         REQUIRE(in.good());
         return Golden::read(in);
     }
 
-    Golden::File reference(ErrorConvention c, const Golden::File& f)
+    Golden::File reference(
+        ErrorConvention c, const Golden::File& f, const Est::Configuration& cfg = Est::kNavBaroGnss16)
     {
-        return c == ErrorConvention::RightInvariant ? Golden::runReference<ErrorConvention::RightInvariant>(kCfg, f)
-                                                    : Golden::runReference<ErrorConvention::LeftInvariant>(kCfg, f);
+        return c == ErrorConvention::RightInvariant ? Golden::runReference<ErrorConvention::RightInvariant>(cfg, f)
+                                                    : Golden::runReference<ErrorConvention::LeftInvariant>(cfg, f);
     }
 
     std::size_t count(const Golden::File& f, std::string_view kind)
@@ -149,4 +159,33 @@ TEST_CASE("GoldenVectors: writing and reading a file is exact", "[estimation][go
     Golden::File bad = golden;
     bad.qcDiag[1] *= 2.0;
     CHECK_THROWS(reference(ErrorConvention::LeftInvariant, bad));
+}
+
+TEST_CASE("GoldenVectors: the magnetometer configuration has its own files", "[estimation][golden][mag]")
+{
+    const Est::Configuration& cfg = Est::kNavBaroGnssMag19;
+    for (const ErrorConvention c : { ErrorConvention::RightInvariant, ErrorConvention::LeftInvariant }) {
+        const Golden::File golden = load(c, kMag);
+        CHECK(golden.configuration == "nav-baro-gnss-mag19");
+        CHECK(golden.hash == cfg.hash(c));
+        CHECK(golden.hash != load(c).hash);
+        CHECK(golden.errorDim == 19);
+        CHECK(golden.stateDim == 25);
+        CHECK(count(golden, "magnetometer") > 0);
+        const Golden::Comparison result = Golden::compare(golden, reference(c, golden, cfg));
+        INFO(Est::toString(c) << ": " << result.summary());
+        CHECK(result.passed());
+        CHECK(result.worst.count(std::string(Golden::kMagBiasQuantity)) == 1);
+
+        // One reading off by 1e-5 uT.
+        Golden::File perturbed = golden;
+        for (Golden::Record& r : perturbed.records)
+            if (r.kind == "magnetometer") {
+                r.input[1] += 1e-5;
+                break;
+            }
+        CHECK_FALSE(Golden::compare(golden, reference(c, perturbed, cfg)).passed());
+    }
+    // The filter without the block refuses the file.
+    CHECK_THROWS(reference(ErrorConvention::RightInvariant, load(ErrorConvention::RightInvariant, kMag)));
 }

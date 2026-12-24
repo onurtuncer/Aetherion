@@ -113,7 +113,7 @@ namespace {
         std::vector<double> in;
         for (const CG::Segment& s : CG::inputSegments(kCfg, f)) {
             if (s.name == "state")
-                CG::appendState(p.x, in);
+                CG::appendState(kCfg, p.x, in);
             else if (s.name == "frame") {
                 const std::vector<double> packed = CG::packFrame(frame);
                 in.insert(in.end(), packed.begin(), packed.end());
@@ -307,7 +307,7 @@ TEST_CASE("EkfCodeGen: the generated header carries dimension, block offsets and
                    Est::kNavBaroGnss16.offset(Est::BlockId::NavCore) + Est::NavCoreLayout::kPosition);
     STATIC_REQUIRE(
         AETH_EKF_RI_NOISE_BARO_BIAS_WALK_OFFSET == Est::noiseOffset(Est::kNavBaroGnss16, Est::BlockId::BaroBias));
-    STATIC_REQUIRE(AETH_EKF_RI_STATE_DIM == CG::StateLayout::kDim);
+    STATIC_REQUIRE(AETH_EKF_RI_STATE_DIM == CG::StateLayout::dim(Est::kNavBaroGnss16));
     STATIC_REQUIRE(AETH_EKF_RI_STATE_BARO_BIAS == CG::StateLayout::kBaroBias);
     STATIC_REQUIRE(AETH_EKF_RI_FRAME_DIM == CG::FrameLayout::kDim);
     STATIC_REQUIRE(AETH_EKF_RI_ERROR_CONVENTION_RIGHT_INVARIANT == 1);
