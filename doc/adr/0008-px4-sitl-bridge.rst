@@ -285,6 +285,27 @@ Within one step the order is fixed and sequential: plant, sensor FMUs,
 decoder FMU, then the HIL messages. Truth at :math:`t_k` must produce a
 sample stamped :math:`t_k`.
 
+Versioning
+~~~~~~~~~~
+
+The two repositories are locked to each other through the contract, not
+through each other's source.
+
+* The contract is a file, ``interfaces/px4_measurement_v1.json``. A published
+  version never changes: its SHA-256 is recorded and CI checks it. A change
+  makes version 2.
+* Hemerion pins the contract version, its SHA-256 and the lowest Aetherion
+  version that provides it. Its build refuses an Aetherion installation that
+  does not match.
+* At run time the bridge reads ``meas_contract_version`` from the decoder FMU
+  and refuses any version it does not implement. The FMU ``version``
+  attribute is logged with the run.
+* Aetherion names no Hemerion version, in keeping with ADR-0001. The table of
+  combinations tested together is kept in Hemerion, which runs the three-way
+  test.
+* Within 0.x, a contract version may be dropped only in a minor release, and
+  the change is announced in the contract page.
+
 Realistic noise and wind
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -417,11 +438,10 @@ Consequences:
   startup.
 * Not covered: take-off, landing, ground contact, hardware-in-the-loop,
   multiple vehicles and supersonic flight.
-* Main risk: PX4 does not arm normally while already flying. A first probe
-  (see Evidence) shows why: until it is armed, its land detector reports
-  "landed" and "at rest", and the estimate degrades. Step 3 must solve this
-  without modifying PX4.
-* Other risks: whether handover is acceptably smooth, and run speed. The
+* Airborne arming was the main risk. A probe has shown that it works without
+  force and without modifying PX4 (see Evidence).
+* Remaining risks: the handover, which now climbs up to about 290 m before it
+  settles, and run speed. The
   documented ``F16Plant`` cost is 3.3--4.0 ms for a 10 ms step on one
   laptop. The cost of a 4 ms step has not been measured; if it is similar,
   that machine would run at about real time with no margin.
@@ -437,11 +457,11 @@ Each step is a separate change. Step 3 decides whether to continue.
 2. In Hemerion, the switch to 250 Hz, then decoded IMU, barometer and GNSS
    outputs. The matching replay baselines and golden vectors are recorded
    here. Can proceed in parallel once the contract is merged.
-3. Feasibility, all three together: ``F16Plant`` in HOLD with Hemerion's
-   sensors against stock PX4, with an ``ideal`` magnetometer channel from the
-   World Magnetic Model. Show estimator convergence, normal arming without
-   force, and handover, and measure the step cost. If this fails, amend this
-   ADR before further work. A runway start would need a ground contact model.
+3. All three together: ``F16Plant`` with Hemerion's sensors against stock PX4,
+   with an ``ideal`` magnetometer channel from the World Magnetic Model. The
+   probe has shown the same with white noise. Reduce the climb at handover,
+   and measure the step cost. If this fails, amend this ADR before further
+   work.
 4. Closed loop: airframe file and gains; altitude, airspeed and heading hold
    with steady wind and Dryden turbulence.
 5. Magnetometer decoding and the airspeed sensor, in Hemerion.
@@ -501,23 +521,53 @@ v1.18.0 sources (``SimulatorMavlink.cpp``, ``PWMSim.cpp``,
 ``DataValidator.cpp``, ``airspeed.cpp`` and the ``init.d-posix`` scripts)
 and the MAVLink common message headers.
 
-A probe on 2026-12-24 ran stock PX4 v1.18.0 with the F-16 airframe file
-against a script that sent synthetic sensor data for straight, level flight
-at 172 m/s with small white noise. The data did not react to PX4's outputs,
-so the probe says nothing about control. It showed:
+Probe of 2026-12-24
+~~~~~~~~~~~~~~~~~~~
 
-* The airframe file loads, and lockstep at 250 Hz works. The first controls
-  arrived after 0.07 s. Channels 1 to 4 carry the outputs in the order of the
-  actuator map.
-* Without a magnetometer PX4 found no heading, reported about zero velocity
-  and refused to arm.
-* With a magnetometer it found the correct velocity and heading and briefly
-  reported ready. The land detector still said "landed" and "at rest", the
-  velocity check then failed, and arming was refused.
-* Force-arming at 25 s worked and the land detector changed to "in flight".
-  The estimate did not settle: heading was about 13 degrees off after 14 s,
-  velocity validity came and went, and failsafes were raised. The cause has
-  not been found, and the open-loop data may contribute.
+``tools/px4_bridge/probe/px4_probe.py`` flies the ``F16Plant`` FMU with stock
+PX4 v1.18.0 at 250 Hz. ``F16Autopilot`` flies until PX4 arms. Measurements are
+truth plus small white noise, not Hemerion's sensors, and the gains are PX4's
+defaults. One seed each, GCC 13 Release build:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 46 27 27
+
+   * - Largest deviation, 75 s after arming to 200 s
+     - Calm
+     - Dryden, 1.8 m/s RMS
+   * - Altitude, from 3052 m
+     - 3.6 m
+     - 25.8 m
+   * - True airspeed, from 172.4 m/s
+     - 0.2 m/s
+     - 6.4 m/s
+   * - Bank
+     - 0.2°
+     - 5.7°
+   * - Highest altitude during handover
+     - 3344 m
+     - 3313 m
+
+PX4 armed without force in both runs. Three findings made this possible:
+
+* **PX4 limits each estimated velocity component to 100 m/s by default**
+  (``EKF2_VEL_LIM``). The trim point has 122 m/s north and east. With the
+  limit, heading drifted by up to 18° and arming was refused. The airframe
+  file raises it to 400 m/s.
+* **A magnetometer is needed.** Without one PX4 finds no heading before it is
+  armed.
+* **PX4's altitude reference starts at 0 m** when the aircraft starts in the
+  air, and then rises no faster than the climb-rate parameters allow. PX4
+  follows it down. The probe sets a high climb rate until just before arming,
+  so that the reference has caught up, and then restores normal values. The
+  launch script of the bridge has to do the same.
+
+PX4 also ignores its default Hold mode here, because it still believed it had
+landed when it armed. It needs an explicit target after take-off is detected.
+
+The land detector's "at rest" state while disarmed, suspected at first, turned
+out not to matter.
 
 Related documents
 -----------------

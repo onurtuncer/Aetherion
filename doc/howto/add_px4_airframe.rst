@@ -18,8 +18,8 @@ to write one for another vehicle.
 
 .. note::
 
-   ``aetherion_px4_bridge`` does not exist yet. You can install the file and
-   check that PX4 loads it, but not fly it. The F-16 file is not tuned.
+   ``aetherion_px4_bridge`` does not exist yet. To fly the F-16 file now, use
+   the probe script: :doc:`fly_f16_with_px4_probe`. The file is not tuned.
    Its installation was tested with PX4 v1.18.0 on Linux.
 
 Where the file goes
@@ -86,7 +86,9 @@ Write a file for another vehicle
 4. Assign the outputs with ``PWM_MAIN_FUNC<n>``: 101 is the first motor, 201
    the first control surface. The order must match the actuator map in the
    vehicle's bridge profile.
-5. Set the airspeeds. PX4 expects calibrated airspeed in m/s.
+5. Set the airspeeds. PX4 expects calibrated airspeed in m/s. If any north or
+   east velocity can exceed 100 m/s, raise ``EKF2_VEL_LIM``: PX4 clamps its
+   estimate there, without a message.
 6. Set the gains last, in flight tests with the plant.
 
 Do not set the GNSS delay in the airframe file. PX4's simulator start-up

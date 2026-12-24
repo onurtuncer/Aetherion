@@ -14,7 +14,8 @@ Flying Aetherion plants with PX4
 .. note::
 
    This page explains a design that is being built. The bridge does not exist
-   yet. :ref:`adr-0008` records the decision and its open risks.
+   yet; a probe script has shown that the approach works. :ref:`adr-0008`
+   records the decision and the evidence.
 
 PX4 is an autopilot, not a simulator. It reads sensors, estimates the
 vehicle's state and commands actuators. Something else must supply the
@@ -63,9 +64,11 @@ on every channel until it is armed, and an F-16 with zero controls does not
 stay in trim. So ``F16Autopilot`` flies the aircraft while PX4 starts its
 estimator, and PX4 takes over when it is armed.
 
-This handover is the least certain part of the design. PX4 assumes that a
-disarmed aircraft is standing on the ground, and in a first probe it refused
-to arm in flight. :ref:`adr-0008` lists what was observed.
+PX4 assumes that a disarmed aircraft is standing on the ground, so this
+start needs care: a higher velocity limit in the airframe file, an altitude
+reference that has caught up, and an explicit target after the handover.
+A probe script flies this way already, see
+:doc:`howto/fly_f16_with_px4_probe`. :ref:`adr-0008` has the results.
 
 Two estimators, one set of samples
 ----------------------------------
@@ -87,6 +90,7 @@ What this cannot show
 See also
 --------
 
+* :doc:`howto/fly_f16_with_px4_probe`
 * :doc:`howto/add_px4_airframe`
 * :doc:`px4_measurement_contract`
 * :ref:`fmu_f16plant`

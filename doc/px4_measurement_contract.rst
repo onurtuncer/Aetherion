@@ -11,7 +11,10 @@
 PX4 Bridge Measurement Contract
 ===============================
 
-Version 1. Status: specified by :ref:`adr-0008`, not implemented.
+Version 1, since Aetherion 0.22.0. Status: specified by :ref:`adr-0008`, not
+implemented. The machine-readable form is
+``interfaces/px4_measurement_v1.json``, and CI checks that this page lists the
+same ports.
 
 FMI output ports that a decoder FMU must provide to ``aetherion_px4_bridge``.
 All ports are FMI 2.0 outputs. Counts, fix type and version are Integer; all
@@ -95,6 +98,24 @@ Rules
 * For other channels, a rise by more than one means that samples were missed.
   The bridge sends the last one and logs the number missed.
 * An unknown version or a partial channel is refused at startup.
+
+Versions
+--------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 25 55
+
+   * - Contract
+     - Aetherion
+     - Change
+   * - 1
+     - 0.22.0
+     - First version.
+
+A published version never changes. Any change to a port's name, type, unit or
+meaning makes a new version. A consumer pins the version and the SHA-256 in
+``interfaces/SHA256SUMS``.
 
 Conversion to PX4
 -----------------

@@ -9,7 +9,8 @@
 # PX4 v1.18 airframe for Aetherion's F16Plant FMU, flown through
 # aetherion_px4_bridge (Aetherion ADR-0008).
 #
-# NOT TUNED. The controller gains are PX4's defaults and have not been flown.
+# NOT TUNED. The controller gains are PX4's defaults. They hold trimmed flight in
+# light turbulence (tools/px4_bridge/probe); manoeuvres have not been tried.
 # Values marked "assumed" are placeholders for the first tests.
 
 . ${R}etc/init.d/rc.fw_defaults
@@ -46,6 +47,9 @@ param set-default NAV_LOITER_RAD 6000
 param set-default NAV_ACC_RAD 200
 
 # --- Estimator ----------------------------------------------------------------
+# PX4 clamps each velocity component to 100 m/s by default. The trim point has
+# 122 m/s north and east; clamped, PX4 loses heading and refuses to arm.
+param set-default EKF2_VEL_LIM 400
 # The aircraft is already flying at start, so the GNSS checks that assume a
 # stationary vehicle (horizontal drift and horizontal speed) are off.
 param set-default EKF2_GPS_CHECK 1887
