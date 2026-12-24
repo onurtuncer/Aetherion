@@ -50,6 +50,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <limits>
 #include <utility>
@@ -297,12 +298,24 @@ namespace Aetherion::Estimation {
             // and then drives P negative: R = -0.5 I on P = I gave a posterior
             // position variance of -1 (second pre-DOI audit). Refuse it too.
             {
-                const S scale = std::max(S(1), R.cwiseAbs().maxCoeff());
-                if ((R - R.transpose()).cwiseAbs().maxCoeff() > S(1e-9) * scale)
-                {
-                    r.rejected = true;
-                    return r;
-                }
+                // Symmetry, entry by entry, at the scale of a covariance entry: |R_ij - R_ji| may not exceed
+                // 1e-9 sqrt(R_ii R_jj) (ADR-0005: per-component scaling, not one mixed-unit bound), plus a
+                // rounding floor of 16 eps max|R| for an R built in floating point across a wide range of
+                // variances. The former bound, 1e-9 max(1, max|R|), was absolute whenever every entry was below
+                // 1: for R = 1e-10 I an asymmetry five times the variance passed (ADR-0005 inventory, finding 3).
+                // A negative diagonal gives a zero scale here and is refused by the LDLT test below anyway.
+                const Eigen::Index m = R.rows();
+                const S roundoff = S(16) * std::numeric_limits<S>::epsilon() * R.cwiseAbs().maxCoeff();
+                for (Eigen::Index i = 0; i < m; ++i)
+                    for (Eigen::Index j = i + 1; j < m; ++j)
+                    {
+                        const S scale = std::sqrt(std::max(R(i, i), S(0)) * std::max(R(j, j), S(0)));
+                        if (std::abs(R(i, j) - R(j, i)) > S(1e-9) * scale + roundoff)
+                        {
+                            r.rejected = true;
+                            return r;
+                        }
+                    }
                 const auto ldltR = R.ldlt();
                 if (ldltR.info() != Eigen::Success || !ldltR.isPositive())
                 {
