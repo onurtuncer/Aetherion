@@ -231,15 +231,15 @@ and the rocket are therefore outside the scope of this interface.
 
 The magnetic field is an environment truth, like gravity, and not a sensor.
 The World Magnetic Model goes into ``Aetherion/Environment`` as a separate
-change, checked against the NOAA test values. Hemerion's implementation can
-be reused only if its copyright holder relicenses that code under MIT.
+change, checked against the NOAA test values. It is ported from Hemerion,
+whose copyright holder agreed on 2026-12-24 to release that code under MIT.
 
 Measurement port contract
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
 This contract is the only interface between the two repositories for this
-work. Aetherion owns it; the full definition goes into :doc:`../fmus`.
-Version 1 is:
+work. Aetherion owns it; the full definition is
+:doc:`../px4_measurement_contract`. Version 1 is:
 
 .. list-table::
    :header-rows: 1
@@ -275,7 +275,9 @@ Version 1 is:
 
 HIL messages carry no validity time for GNSS: PX4 stamps a fix on arrival.
 The bridge therefore forwards a fix when the decoder delivers it, and the
-airframe file sets PX4's GNSS delay parameter to the modelled latency. PX4
+launch script sets PX4's GNSS delay to the modelled latency through the
+environment, because PX4's start-up script overrides the airframe file's
+default. PX4
 reads the HIL accuracy fields as centimetres, although MAVLink describes them
 as dilution of precision; the bridge follows PX4.
 
@@ -369,7 +371,8 @@ Hemerion's GPL-3.0-only FMUs. The user supplies them.
 Launch and network
 ~~~~~~~~~~~~~~~~~~
 
-* The repository carries a PX4 airframe file per profile. A launch script
+* The repository carries a PX4 airframe file per profile, in
+  ``tools/px4_bridge/airframes``. A launch script
   copies PX4's built ``etc`` tree to a run directory, adds the airframe file
   there and starts PX4 on it, so the PX4 checkout stays clean.
 * Supported PX4 versions are listed explicitly, starting with v1.18.x.
@@ -414,9 +417,11 @@ Consequences:
   startup.
 * Not covered: take-off, landing, ground contact, hardware-in-the-loop,
   multiple vehicles and supersonic flight.
-* Risks to settle first: whether PX4 initialises its estimator and arms
-  while already flying (its GNSS drift checks assume a stationary vehicle on
-  the ground), whether handover is acceptably smooth, and run speed. The
+* Main risk: PX4 does not arm normally while already flying. A first probe
+  (see Evidence) shows why: until it is armed, its land detector reports
+  "landed" and "at rest", and the estimate degrades. Step 3 must solve this
+  without modifying PX4.
+* Other risks: whether handover is acceptably smooth, and run speed. The
   documented ``F16Plant`` cost is 3.3--4.0 ms for a 10 ms step on one
   laptop. The cost of a 4 ms step has not been measured; if it is similar,
   that machine would run at about real time with no margin.
@@ -433,14 +438,13 @@ Each step is a separate change. Step 3 decides whether to continue.
    outputs. The matching replay baselines and golden vectors are recorded
    here. Can proceed in parallel once the contract is merged.
 3. Feasibility, all three together: ``F16Plant`` in HOLD with Hemerion's
-   sensors against stock PX4. Show estimator convergence, arming and
-   handover, and measure the step cost. If airborne arming fails, amend this
-   ADR before further work.
+   sensors against stock PX4, with an ``ideal`` magnetometer channel from the
+   World Magnetic Model. Show estimator convergence, normal arming without
+   force, and handover, and measure the step cost. If this fails, amend this
+   ADR before further work. A runway start would need a ground contact model.
 4. Closed loop: airframe file and gains; altitude, airspeed and heading hold
    with steady wind and Dryden turbulence.
-5. Magnetometer and airspeed channels: World Magnetic Model here, decoding
-   and the airspeed sensor in Hemerion. Until then the profile disables
-   magnetometer fusion.
+5. Magnetometer decoding and the airspeed sensor, in Hemerion.
 6. Wind that varies with height, altitude-scheduled turbulence and discrete
    gusts, then seeded multi-run campaigns.
 7. Further vehicles, starting with a tail-sitter once its plant FMU exists.
@@ -488,17 +492,39 @@ Open for the maintainer
   source, but regression runs and missing channels use it.
 * Confirm the F-16 as first vehicle. It is the only shipped plant with
   control inputs.
-* Whether Hemerion's World Magnetic Model code is relicensed under MIT and
-  moved here, or written again.
 
-Evidence: none yet; this ADR is proposed. Interface facts come from reading
-the PX4 v1.18.0 sources (``SimulatorMavlink.cpp``, ``PWMSim.cpp``,
+Evidence
+~~~~~~~~
+
+The bridge is not implemented. Interface facts come from reading the PX4
+v1.18.0 sources (``SimulatorMavlink.cpp``, ``PWMSim.cpp``,
 ``DataValidator.cpp``, ``airspeed.cpp`` and the ``init.d-posix`` scripts)
-and the MAVLink common message headers. Nothing has been run against PX4.
+and the MAVLink common message headers.
+
+A probe on 2026-12-24 ran stock PX4 v1.18.0 with the F-16 airframe file
+against a script that sent synthetic sensor data for straight, level flight
+at 172 m/s with small white noise. The data did not react to PX4's outputs,
+so the probe says nothing about control. It showed:
+
+* The airframe file loads, and lockstep at 250 Hz works. The first controls
+  arrived after 0.07 s. Channels 1 to 4 carry the outputs in the order of the
+  actuator map.
+* Without a magnetometer PX4 found no heading, reported about zero velocity
+  and refused to arm.
+* With a magnetometer it found the correct velocity and heading and briefly
+  reported ready. The land detector still said "landed" and "at rest", the
+  velocity check then failed, and arming was refused.
+* Force-arming at 25 s worked and the land detector changed to "in flight".
+  The estimate did not settle: heading was about 13 degrees off after 14 s,
+  velocity validity came and went, and failsafes were raised. The cause has
+  not been found, and the open-loop data may contribute.
 
 Related documents
 -----------------
 
+* :doc:`../px4_sitl`
+* :doc:`../px4_measurement_contract`
+* :doc:`../howto/add_px4_airframe`
 * :doc:`../fmus`
 * :doc:`../sensor_fusion`
 * `PX4 simulation documentation <https://docs.px4.io/v1.18/en/simulation/>`_

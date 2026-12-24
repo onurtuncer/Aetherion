@@ -50,6 +50,7 @@ Flight Dynamics with Spatial Vector Algebra
    howto/run_tests
    howto/run_fmu
    howto/daveml
+   howto/add_px4_airframe
 
 .. toctree::
    :maxdepth: 2
@@ -57,6 +58,7 @@ Flight Dynamics with Spatial Vector Algebra
 
    api
    fmus
+   px4_measurement_contract
    frames_notation
    unified_notation
    aero_wind_policies
@@ -74,6 +76,7 @@ Flight Dynamics with Spatial Vector Algebra
    group_exp_log
    rkmk
    sensor_fusion
+   px4_sitl
    adr/index
 
 :ref:`genindex`

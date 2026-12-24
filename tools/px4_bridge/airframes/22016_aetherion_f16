@@ -1,0 +1,53 @@
+#!/bin/sh
+#
+# SPDX-License-Identifier: MIT
+#
+# @name Aetherion F-16 (SITL)
+# @type Standard Plane
+# @class Plane
+#
+# PX4 v1.18 airframe for Aetherion's F16Plant FMU, flown through
+# aetherion_px4_bridge (Aetherion ADR-0008).
+#
+# NOT TUNED. The controller gains are PX4's defaults and have not been flown.
+# Values marked "assumed" are placeholders for the first tests.
+
+. ${R}etc/init.d/rc.fw_defaults
+
+# --- Control allocation -------------------------------------------------------
+# Positive output means positive body torque: roll right, nose up, nose right.
+# The bridge converts to the plant's deflection signs.
+param set-default CA_ROTOR_COUNT 1
+param set-default CA_SV_CS_COUNT 3
+param set-default CA_SV_CS0_TYPE 15    # single-channel aileron
+param set-default CA_SV_CS0_TRQ_R 1
+param set-default CA_SV_CS1_TYPE 3     # elevator
+param set-default CA_SV_CS1_TRQ_P 1
+param set-default CA_SV_CS2_TYPE 4     # rudder
+param set-default CA_SV_CS2_TRQ_Y 1
+
+# --- Output channels, in the order the bridge's F-16 profile reads them -------
+param set-default PWM_MAIN_FUNC1 201   # aileron
+param set-default PWM_MAIN_FUNC2 202   # elevator
+param set-default PWM_MAIN_FUNC3 203   # rudder
+param set-default PWM_MAIN_FUNC4 101   # throttle
+
+# --- Airspeed and throttle ----------------------------------------------------
+# Trim is NASA scenario 11: 287.8 KEAS, 13.9 % power.
+param set-default FW_AIRSPD_TRIM 148
+param set-default FW_AIRSPD_MIN 120    # assumed
+param set-default FW_AIRSPD_MAX 180    # assumed
+param set-default FW_AIRSPD_STALL 100  # assumed, not the F-16's stall speed
+param set-default FW_THR_TRIM 0.14
+
+# --- Navigation ---------------------------------------------------------------
+# At 172 m/s true airspeed a 30 deg bank gives a turn radius of about 5.2 km.
+param set-default NAV_LOITER_RAD 6000
+param set-default NAV_ACC_RAD 200
+
+# --- Estimator ----------------------------------------------------------------
+# The aircraft is already flying at start, so the GNSS checks that assume a
+# stationary vehicle (horizontal drift and horizontal speed) are off.
+param set-default EKF2_GPS_CHECK 1887
+# The magnetometer stays on. Without it PX4 finds no heading while airborne and
+# disarmed, and refuses to arm.
