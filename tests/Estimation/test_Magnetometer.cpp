@@ -37,7 +37,7 @@ namespace {
     const Configuration& kCfg = kNavBaroGnssMag19;
     const Vec3 kField(26.0, 2.5, 38.0); // [uT], NED at the origin: the size and dip of a mid-latitude field
 
-    LciFrame<double> testFrame() { return LciFrame<double>::FromGeodetic(41.1 * kDeg, 29.0 * kDeg, 120.0, 0.0); }
+    LCIFrame<double> testFrame() { return LCIFrame<double>::FromGeodetic(41.1 * kDeg, 29.0 * kDeg, 120.0, 0.0); }
 
     template <ErrorConvention C>
     using Tag = std::integral_constant<ErrorConvention, C>;
@@ -47,7 +47,7 @@ namespace {
     template <ErrorConvention C>
     std::pair<double, double> fly(const Vec3& rate, double duration, bool useMag, double* sigmaYaw = nullptr)
     {
-        const LciFrame<double> frame = testFrame();
+        const LCIFrame<double> frame = testFrame();
         InvariantEKF<double, C> ekf(kCfg, frame, { 2e-4, 5e-3, 2e-6, 2e-5, 0.05, 1e-3 });
         EstimationState<double> truth;
         truth.X.v = Vec3(100.0, 0.0, 0.0);

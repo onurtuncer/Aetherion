@@ -40,7 +40,7 @@ namespace {
     const Configuration& cfg = kNavBaroGnss16;
 
     // Kitty Hawk (the F-16 cases), 3 m ellipsoidal height, an arbitrary ERA.
-    LciFrame<double> testFrame() { return LciFrame<double>::FromGeodetic(36.0192 * kDeg, -75.6744 * kDeg, 3.0, 0.3); }
+    LCIFrame<double> testFrame() { return LCIFrame<double>::FromGeodetic(36.0192 * kDeg, -75.6744 * kDeg, 3.0, 0.3); }
 
     // A state well away from the origin, so the right-invariant [p]x couplings
     // are large and a start-of-step F would show its first-order error.
@@ -138,7 +138,7 @@ TEST_CASE("SE2(3): composition, inverse, Exp/Log, adjoint", "[estimation][se23]"
 
 TEST_CASE("LCI frame: mapping, gravity direction, gravity gradient", "[estimation][lci]")
 {
-    const LciFrame<double> f = testFrame();
+    const LCIFrame<double> f = testFrame();
     const Vec3 p(8000.0, -3000.0, -1500.0);
     REQUIRE((f.toLci(f.toEci(p)) - p).norm() < 1e-6);
 
@@ -312,7 +312,7 @@ TEST_CASE("discrete transition matches finite differences; trapezoidal F is requ
 // branches of Exp/Log: the path the code generator (step 8) will take.
 TEST_CASE("CppAD differentiates the process model through Eigen", "[estimation][process][ad]")
 {
-    const LciFrame<double> frame = testFrame();
+    const LCIFrame<double> frame = testFrame();
     const StrapdownProcessModel<double> model(frame);
     const EstimationState<double> x = testState();
     const ImuSample<double> u = testImu();
@@ -322,7 +322,7 @@ TEST_CASE("CppAD differentiates the process model through Eigen", "[estimation][
     auto tape = [&](auto conv) {
         constexpr ErrorConvention C = decltype(conv)::value;
 
-        LciFrame<AD> frameAD;
+        LCIFrame<AD> frameAD;
         frameAD.r_W0 = frame.r_W0.cast<AD>();
         frameAD.R_WL = frame.R_WL.cast<AD>();
         const StrapdownProcessModel<AD> modelAD(frameAD);

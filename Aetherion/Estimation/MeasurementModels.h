@@ -93,7 +93,7 @@
 #include <Aetherion/Estimation/Blocks.h>
 #include <Aetherion/Estimation/Configuration.h>
 #include <Aetherion/Estimation/EstimationState.h>
-#include <Aetherion/Estimation/LciFrame.h>
+#include <Aetherion/Estimation/LCIFrame.h>
 #include <Aetherion/Math/Scalar.h>
 #include <Aetherion/Spatial/Skew.h>
 
@@ -158,11 +158,11 @@ namespace Aetherion::Estimation {
         using MatX = Eigen::Matrix<S, Eigen::Dynamic, Eigen::Dynamic>;
         using State = EstimationState<S>;
 
-        explicit MeasurementModels(LciFrame<S> frame)
+        explicit MeasurementModels(LCIFrame<S> frame)
             : frame_(std::move(frame))
         {}
 
-        [[nodiscard]] const LciFrame<S>& frame() const { return frame_; }
+        [[nodiscard]] const LCIFrame<S>& frame() const { return frame_; }
 
         // ---- raw measurement -> LCI ----------------------------------------------
         // era_rad is the Earth rotation angle at the fix's time,
@@ -311,7 +311,7 @@ namespace Aetherion::Estimation {
         }
 
     private:
-        LciFrame<S> frame_;
+        LCIFrame<S> frame_;
 
         // Y = X b observations (position b = (0,0,1), velocity b = (0,1,0)):
         // residual = y - q with q the predicted vector, `col` its block (nu or rho).

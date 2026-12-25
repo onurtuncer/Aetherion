@@ -81,7 +81,7 @@ TEST_CASE("EKF: a measurement that is not a number is rejected and changes nothi
 {
     constexpr double kDeg = std::numbers::pi / 180.0;
     const Configuration cfg{ { BlockId::NavCore }, { MeasurementId::GnssPosition, MeasurementId::GnssVelocity } };
-    const LciFrame<double> frame = LciFrame<double>::FromGeodetic(kLat0 * kDeg, kLon0 * kDeg, kAlt0, 0.0);
+    const LCIFrame<double> frame = LCIFrame<double>::FromGeodetic(kLat0 * kDeg, kLon0 * kDeg, kAlt0, 0.0);
     InvariantEKF<double, ErrorConvention::RightInvariant> ekf(cfg, frame, ProcessNoise<double>{ 2e-4, 5e-3, 2e-6, 2e-5, 0.05 });
 
     const auto x0 = ekf.state();

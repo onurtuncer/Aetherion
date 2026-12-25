@@ -18,6 +18,7 @@
 
 #include <cmath>
 #include <numbers>
+#include <type_traits>
 #include <vector>
 
 #include <cppad/cppad.hpp>
@@ -38,7 +39,7 @@ namespace {
     constexpr double kDeg = std::numbers::pi / 180.0;
     const Configuration& cfg = kNavBaroGnss16;
 
-    LciFrame<double> testFrame() { return LciFrame<double>::FromGeodetic(36.0192 * kDeg, -75.6744 * kDeg, 3.0, 0.3); }
+    LCIFrame<double> testFrame() { return LCIFrame<double>::FromGeodetic(36.0192 * kDeg, -75.6744 * kDeg, 3.0, 0.3); }
 
     EstimationState<double> testState()
     {
@@ -104,7 +105,7 @@ TEST_CASE("pressure altitude inverts the standard atmosphere", "[estimation][mea
 
 TEST_CASE("GNSS fix maps into LCI and back through the coordinate library", "[estimation][measurement][gnss]")
 {
-    const LciFrame<double> f = testFrame();
+    const LCIFrame<double> f = testFrame();
     const MeasurementModels<double> m(f);
     const GnssFix<double> fix{ 36.03 * kDeg, -75.66 * kDeg, 3000.0 };
     const double t = 100.0;
@@ -150,7 +151,7 @@ TEST_CASE("GNSS fix maps into LCI and back through the coordinate library", "[es
 
 TEST_CASE("GNSS velocity carries the transport term", "[estimation][measurement][gnss]")
 {
-    const LciFrame<double> f = testFrame();
+    const LCIFrame<double> f = testFrame();
     const MeasurementModels<double> m(f);
     const GnssFix<double> fix{ 36.03 * kDeg, -75.66 * kDeg, 3000.0 };
     const double era = f.earthRotationAngle(100.0);
@@ -186,7 +187,7 @@ TEST_CASE("ellipsoidal height gradient matches central differences", "[estimatio
 
 TEST_CASE("innovation Jacobians match finite differences in both conventions", "[estimation][measurement]")
 {
-    const LciFrame<double> f = testFrame();
+    const LCIFrame<double> f = testFrame();
     const MeasurementModels<double> m(f);
     const EstimationState<double> x = testState();
     Mat3 Sigma = Vec3(1.5 * 1.5, 1.5 * 1.5, 3.0 * 3.0).asDiagonal();
@@ -256,14 +257,14 @@ TEST_CASE("innovation Jacobians match finite differences in both conventions", "
 
 TEST_CASE("CppAD differentiates the barometer innovation through Eigen", "[estimation][measurement][ad]")
 {
-    const LciFrame<double> frame = testFrame();
+    const LCIFrame<double> frame = testFrame();
     const MeasurementModels<double> m(frame);
     const EstimationState<double> x = testState();
     const int n = cfg.dimension();
 
     auto tape = [&](auto conv) {
         constexpr ErrorConvention C = decltype(conv)::value;
-        LciFrame<AD> frameAD;
+        LCIFrame<AD> frameAD;
         frameAD.r_W0 = frame.r_W0.cast<AD>();
         frameAD.R_WL = frame.R_WL.cast<AD>();
         frameAD.era0_rad = AD(frame.era0_rad);
@@ -295,3 +296,26 @@ TEST_CASE("CppAD differentiates the barometer innovation through Eigen", "[estim
     tape(std::integral_constant<ErrorConvention, ErrorConvention::RightInvariant>{});
     tape(std::integral_constant<ErrorConvention, ErrorConvention::LeftInvariant>{});
 }
+
+// The former name LciFrame is a deprecated alias of LCIFrame, so existing code still compiles. Using it on purpose
+// here, the deprecation warning is silenced locally: the build may treat warnings as errors.
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4996)
+#elif defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
+TEST_CASE("LCIFrame: the former name LciFrame is the same type", "[estimation][frame][compat]")
+{
+    STATIC_REQUIRE(std::is_same_v<LciFrame<double>, LCIFrame<double>>);
+    STATIC_REQUIRE(std::is_same_v<LciFrame<AD>, LCIFrame<AD>>);
+    const auto f = LciFrame<double>::FromGeodetic(0.6, -1.3, 10.0, 0.25);
+    const auto g = LCIFrame<double>::FromGeodetic(0.6, -1.3, 10.0, 0.25);
+    CHECK(f.r_W0 == g.r_W0);
+}
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#elif defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif

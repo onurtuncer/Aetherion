@@ -123,7 +123,7 @@ TEST_CASE("Time-base fit recovers a skewed, offset host clock", "[estimation][re
 TEST_CASE("Truth -> LCI state and back to NED Euler angles", "[estimation][replay][truth]")
 {
     const double lat0 = 36.0192 * kDeg, lon0 = -75.6744 * kDeg, h0 = 3.0;
-    const LciFrame<double> frame = LciFrame<double>::FromGeodetic(lat0, lon0, h0, 0.0);
+    const LCIFrame<double> frame = LCIFrame<double>::FromGeodetic(lat0, lon0, h0, 0.0);
 
     // At rest at the origin at t = 0, level, heading 45 deg.
     GeodeticTruth g;
@@ -266,7 +266,7 @@ namespace {
     {
         using Aetherion::Estimation::Testing::SyntheticTruth;
         const double lat0 = 36.0192 * kDeg, lon0 = -75.6744 * kDeg, alt0_ft = 10013.0;
-        const LciFrame<double> frame = LciFrame<double>::FromGeodetic(lat0, lon0, alt0_ft * 0.3048, 0.0);
+        const LCIFrame<double> frame = LCIFrame<double>::FromGeodetic(lat0, lon0, alt0_ft * 0.3048, 0.0);
         const MeasurementModels<double> meas(frame);
         SyntheticTruth truth;
         if (drawn)

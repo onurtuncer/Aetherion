@@ -6,7 +6,7 @@
 // License-Filename: LICENSE
 // ------------------------------------------------------------------------------
 //
-// LciFrame.h
+// LCIFrame.h
 //
 // The launch-centred inertial (LCI) navigation frame of the estimator
 // (doc/sensor_fusion.rst, "Navigation frame"): origin at the launch point,
@@ -37,7 +37,7 @@
 namespace Aetherion::Estimation {
 
     template <class S>
-    struct LciFrame
+    struct LCIFrame
     {
         using Mat3 = Eigen::Matrix<S, 3, 3>;
         using Vec3 = Eigen::Matrix<S, 3, 1>;
@@ -56,13 +56,13 @@ namespace Aetherion::Estimation {
         /// Frame from the geodetic origin (WGS-84 latitude, longitude, ellipsoidal
         /// height) and the Earth rotation angle at t0. These are the `lat0_deg`,
         /// `lon0_deg`, `alt0_ft` of the replayed run's sidecar, converted.
-        [[nodiscard]] static LciFrame FromGeodetic(const S& lat0_rad, const S& lon0_rad, const S& h0_m, const S& era0_rad)
+        [[nodiscard]] static LCIFrame FromGeodetic(const S& lat0_rad, const S& lon0_rad, const S& h0_m, const S& era0_rad)
         {
             const auto r_E = Coordinate::GeodeticToECEF(lat0_rad, lon0_rad, h0_m);
             const auto r_W = Coordinate::ECEFToECI(r_E, era0_rad);
             const auto R = Coordinate::NEDToInertialRotationMatrix(lat0_rad, lon0_rad, era0_rad); // row-major
 
-            LciFrame f;
+            LCIFrame f;
             f.era0_rad = era0_rad;
             f.r_W0 = Vec3(r_W[0], r_W[1], r_W[2]);
             for (int r = 0; r < 3; ++r)
@@ -100,5 +100,12 @@ namespace Aetherion::Estimation {
             return R_WL.transpose() * G_W * R_WL;
         }
     };
+
+    /// Former name of LCIFrame, kept so that existing code still compiles (with a deprecation warning). The
+    /// type was renamed to spell the LCI acronym as the rest of the code does. The header moved from
+    /// <Aetherion/Estimation/LciFrame.h> to <Aetherion/Estimation/LCIFrame.h>; no forwarding header can keep the
+    /// old path, because on case-insensitive file systems the two names are the same file.
+    template <class S>
+    using LciFrame [[deprecated("renamed to LCIFrame (header <Aetherion/Estimation/LCIFrame.h>)")]] = LCIFrame<S>;
 
 } // namespace Aetherion::Estimation

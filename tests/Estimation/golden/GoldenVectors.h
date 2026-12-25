@@ -371,7 +371,7 @@ namespace Aetherion::Estimation::Golden {
         q.accelBiasWalk = density(noiseOffset(cfg, BlockId::AccelBias));
         q.baroBiasWalk = density(noiseOffset(cfg, BlockId::BaroBias));
         q.magBiasWalk = density(noiseOffset(cfg, BlockId::MagBias));
-        const Eigen::MatrixXd Qc = StrapdownProcessModel<double>(LciFrame<double>{}).continuousNoiseCovariance(cfg, q);
+        const Eigen::MatrixXd Qc = StrapdownProcessModel<double>(LCIFrame<double>{}).continuousNoiseCovariance(cfg, q);
         for (int i = 0; i < Qc.rows(); ++i)
             if (Qc(i, i) != qcDiag.at(static_cast<std::size_t>(i)))
                 throw std::runtime_error("golden vectors: qc_diag is not a process-noise PSD of the reference filter");
@@ -387,7 +387,7 @@ namespace Aetherion::Estimation::Golden {
         if (cfg.dimension() != inputs.errorDim || noiseDimension(cfg) != inputs.noiseDim ||
             CodeGen::StateLayout::dim(cfg) != inputs.stateDim)
             throw std::runtime_error("golden vectors: the file's dimensions are not the configuration's");
-        const LciFrame<double> frame = CodeGen::readFrame(inputs.frame, 0);
+        const LCIFrame<double> frame = CodeGen::readFrame(inputs.frame, 0);
         InvariantEKF<double, C> ekf(cfg, frame, processNoise(cfg, inputs.qcDiag));
         ekf.initialise(CodeGen::readState(cfg, inputs.state0, 0), unpackUpper(inputs.covariance0, inputs.errorDim));
 

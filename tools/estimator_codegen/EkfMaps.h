@@ -270,9 +270,9 @@ namespace Aetherion::Estimation::CodeGen {
     }
 
     template <class S>
-    [[nodiscard]] LciFrame<S> readFrame(const std::vector<S>& in, int o)
+    [[nodiscard]] LCIFrame<S> readFrame(const std::vector<S>& in, int o)
     {
-        LciFrame<S> f;
+        LCIFrame<S> f;
         f.r_W0 = readVec3(in, o + FrameLayout::kOrigin);
         f.R_WL = readMat3(in, o + FrameLayout::kRotation);
         return f;
@@ -285,7 +285,7 @@ namespace Aetherion::Estimation::CodeGen {
         return out;
     }
 
-    [[nodiscard]] inline std::vector<double> packFrame(const LciFrame<double>& f)
+    [[nodiscard]] inline std::vector<double> packFrame(const LCIFrame<double>& f)
     {
         std::vector<double> out{ f.r_W0[0], f.r_W0[1], f.r_W0[2] };
         appendRowMajor(f.R_WL, out);
@@ -336,13 +336,13 @@ namespace Aetherion::Estimation::CodeGen {
                 const S sigma = in[static_cast<std::size_t>(offsetOf(seg, "meas_sigma"))];
                 models.template barometer<C>(cfg, x, in[static_cast<std::size_t>(y)], sigma, z, H, R);
             } else if (f == Function::Magnetometer) {
-                const MeasurementModels<S> models{ LciFrame<S>{} }; // the field is in LCI already
+                const MeasurementModels<S> models{ LCIFrame<S>{} }; // the field is in LCI already
                 const S sigma = in[static_cast<std::size_t>(offsetOf(seg, "meas_sigma"))];
                 models.template magnetometer<C>(
                     cfg, x, readVec3(in, y), readVec3(in, offsetOf(seg, "ref_field")), sigma, z, H, R);
             } else {
                 // The GNSS models do not use the frame: the fix is in LCI already.
-                const MeasurementModels<S> models{ LciFrame<S>{} };
+                const MeasurementModels<S> models{ LCIFrame<S>{} };
                 const Eigen::Matrix<S, 3, 3> Sigma = readMat3(in, offsetOf(seg, "meas_cov"));
                 if (f == Function::GnssPosition)
                     models.template gnssPosition<C>(cfg, x, readVec3(in, y), Sigma, z, H, R);

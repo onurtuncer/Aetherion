@@ -99,7 +99,7 @@ namespace {
     /// given frame. A measurement is the one predicted at retract(x, delta), so
     /// the innovation is zero at point A (delta = 0) and large at point B.
     std::vector<double> inputsAt(
-        const Api& api, CG::Function f, const CGT::Point& p, const Est::LciFrame<double>& frame)
+        const Api& api, CG::Function f, const CGT::Point& p, const Est::LCIFrame<double>& frame)
     {
         Eigen::VectorXd delta(kCfg.dimension());
         for (int i = 0; i < kCfg.dimension(); ++i) delta[i] = p.delta[static_cast<std::size_t>(i)];
@@ -178,10 +178,10 @@ namespace {
     }
 
     /// A frame that is not the one the code was taped in.
-    Est::LciFrame<double> otherFrame()
+    Est::LCIFrame<double> otherFrame()
     {
         constexpr double deg = std::numbers::pi / 180.0;
-        return Est::LciFrame<double>::FromGeodetic(-33.9 * deg, 151.2 * deg, 40.0, 4.1);
+        return Est::LCIFrame<double>::FromGeodetic(-33.9 * deg, 151.2 * deg, 40.0, 4.1);
     }
 
     std::string slurp(const std::string& path)
@@ -344,13 +344,13 @@ TEST_CASE("EkfCodeGen: the generated header carries dimension, block offsets and
 TEST_CASE("EkfCodeGen: every generated function reproduces the double reference", "[estimation][codegen]")
 {
     const std::vector<CGT::Point> points{ CGT::pointA(), CGT::pointB() };
-    const std::vector<Est::LciFrame<double>> frames{ CGT::testFrame(), otherFrame() };
+    const std::vector<Est::LCIFrame<double>> frames{ CGT::testFrame(), otherFrame() };
     for (const Api* api : { &kRi, &kLi })
         for (const CG::Function f : CG::kFunctions) {
             if (!CG::carried(kCfg, f)) continue; // the magnetometer: test_EkfCodeGenMag.cpp
             double worst = 0.0;
             for (const CGT::Point& p : points)
-                for (const Est::LciFrame<double>& frame : frames) {
+                for (const Est::LCIFrame<double>& frame : frames) {
                     const std::vector<double> in = inputsAt(*api, f, p, frame);
                     const std::vector<double> ref = CG::evaluate<double>(kCfg, api->convention, f, in);
                     const std::vector<double> y = api->call(f, in);

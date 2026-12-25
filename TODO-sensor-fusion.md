@@ -11,7 +11,7 @@ readable from either. Brought in line with Hemerion `main` at `be5a19a`
 - The filter is in the tree (updated 2026-11-20; the "four 15-line
   placeholders" of the 2026-10-08 draft are gone). Steps 2 and 5 are done,
   and step 6 apart from the UKF cross-check: `Blocks.h`, `Configuration.h`,
-  `LogContract.h`, `SE23.h`, `LciFrame.h`, `EstimationState.h`,
+  `LogContract.h`, `SE23.h`, `LCIFrame.h`, `EstimationState.h`,
   `ProcessModel.h`, `MeasurementModels.h`, the reference filter `EKF.h`
   (`InvariantEKF<S, C>`, both conventions) and the replay harness (`Replay/`,
   `EkfReplay`). Step 8 is complete, including the 2026-12-07 re-delivery to Hemerion.
@@ -295,7 +295,7 @@ Hemerion's `AETHERION_ROOT` at that prefix; its
 
 - [x] `EstimationState.h` and `ProcessModel.h` (2026-10-13), plus `SE23.h`
       (group: compose, inverse, Exp, Log, Adjoint; SO(3) `Log_R` and
-      `LeftJacobianInverse` added to `ODE/RKMK/Lie/SO3.h`) and `LciFrame.h`
+      `LeftJacobianInverse` added to `ODE/RKMK/Lie/SO3.h`) and `LCIFrame.h`
       (origin from geodetic + ERA, ECI↔LCI, WGS-84 J2 gravity, central-term
       gradient). Scalar-templated; `tests/Estimation/test_ProcessModel.cpp`
       tapes the full step with `CppAD::AD<double>` through Eigen
@@ -317,7 +317,7 @@ Hemerion's `AETHERION_ROOT` at that prefix; its
 - [x] `MeasurementModels.h` (2026-10-13), against what Hemerion's drivers
       decode: GNSS position from NAV-PVT lat/lon/ellipsoidal height, GNSS
       velocity NED + transport term ω⊕×r, both through the ERA at the fix's
-      time (`LciFrame::earthRotationAngle`); barometer = `pressureAltitude_m`
+      time (`LCIFrame::earthRotationAngle`); barometer = `pressureAltitude_m`
       (exact inverse of `US1976Atmosphere`) against
       `GeometricAltitude_m(p)` + bias. Innovation, H and R per convention;
       H checked by finite differences and (barometer) CppAD. Note for the

@@ -118,7 +118,7 @@ TEST_CASE("Charts - declarations agree with the libraries and with the documente
 
 TEST_CASE("Charts - the declared conversion reproduces the models' own (z, H, R)", "[adr0002][charts][jacobian]")
 {
-    const LciFrame<double> frame = LciFrame<double>::FromGeodetic(36.0192 * kDeg, -75.6744 * kDeg, 3.0, 0.3);
+    const LCIFrame<double> frame = LCIFrame<double>::FromGeodetic(36.0192 * kDeg, -75.6744 * kDeg, 3.0, 0.3);
     const MeasurementModels<double> m(frame);
 
     for (double yaw : { 1.1, -2.4, 0.0 })
@@ -151,7 +151,7 @@ TEST_CASE("Charts - the declared conversion reproduces the models' own (z, H, R)
 
 TEST_CASE("Charts - the normalised innovation squared is chart independent", "[adr0002][charts][covariance]")
 {
-    const LciFrame<double> frame = LciFrame<double>::FromGeodetic(36.0192 * kDeg, -75.6744 * kDeg, 3.0, 0.3);
+    const LCIFrame<double> frame = LCIFrame<double>::FromGeodetic(36.0192 * kDeg, -75.6744 * kDeg, 3.0, 0.3);
     const MeasurementModels<double> m(frame);
     const auto x = testState(0.8);
     const MatX P_R = physicalP(cfg().dimension());
@@ -175,7 +175,7 @@ TEST_CASE("Charts - the normalised innovation squared is chart independent", "[a
 
 TEST_CASE("Charts - wrong maps are detected", "[adr0002][charts][negative]")
 {
-    const LciFrame<double> frame = LciFrame<double>::FromGeodetic(36.0192 * kDeg, -75.6744 * kDeg, 3.0, 0.3);
+    const LCIFrame<double> frame = LCIFrame<double>::FromGeodetic(36.0192 * kDeg, -75.6744 * kDeg, 3.0, 0.3);
     const MeasurementModels<double> m(frame);
     const auto x = testState(0.8);
     const int n = cfg().dimension();

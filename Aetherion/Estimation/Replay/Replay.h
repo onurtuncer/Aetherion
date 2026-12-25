@@ -714,7 +714,7 @@ namespace Aetherion::Estimation::Replay {
         [[nodiscard]] StateRow recordRow(const InvariantEKF<double, C>& ekf,
             const Configuration& cfg,
             const std::vector<TruthRecord>& truth,
-            const LciFrame<double>& frame,
+            const LCIFrame<double>& frame,
             double t,
             const ImuSample<double>& u)
         {
@@ -780,8 +780,8 @@ namespace Aetherion::Estimation::Replay {
         const TimeBaseFit& fit = res.summary.timeBase;
 
         // Frame and filter.
-        const LciFrame<double> frame =
-            LciFrame<double>::FromGeodetic(logs.run.lat0_deg * kDeg, logs.run.lon0_deg * kDeg, logs.run.alt0_m, 0.0);
+        const LCIFrame<double> frame =
+            LCIFrame<double>::FromGeodetic(logs.run.lat0_deg * kDeg, logs.run.lon0_deg * kDeg, logs.run.alt0_m, 0.0);
         const MeasurementModels<double> meas(frame);
         InvariantEKF<double, C> ekf(cfg, frame, opt.noise);
         const int n = cfg.dimension();

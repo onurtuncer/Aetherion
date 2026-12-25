@@ -34,7 +34,7 @@
 #include <Eigen/Dense>
 
 #include <Aetherion/Estimation/EstimationState.h>
-#include <Aetherion/Estimation/LciFrame.h>
+#include <Aetherion/Estimation/LCIFrame.h>
 #include <Aetherion/Estimation/MeasurementModels.h>
 
 namespace Aetherion::Estimation::Replay {
@@ -83,7 +83,7 @@ namespace Aetherion::Estimation::Replay {
     /// The navigation core of the truth in LCI; the bias members are left at
     /// zero. The replay fills them from the optional drawn-error columns when
     /// the truth log has them (Replay.h, recordRow).
-    [[nodiscard]] inline EstimationState<double> truthToState(const GeodeticTruth& g, const LciFrame<double>& frame)
+    [[nodiscard]] inline EstimationState<double> truthToState(const GeodeticTruth& g, const LCIFrame<double>& frame)
     {
         const double era = frame.earthRotationAngle(g.t);
         const MeasurementModels<double> m(frame);
@@ -102,7 +102,7 @@ namespace Aetherion::Estimation::Replay {
     /// reported by rotating into the current local NED" means in practice.
     [[nodiscard]] inline Eigen::Vector3d eulerNedFromState(const EstimationState<double>& x,
         double t,
-        const LciFrame<double>& frame)
+        const LCIFrame<double>& frame)
     {
         const double era = frame.earthRotationAngle(t);
         const Eigen::Vector3d r_W = frame.toEci(x.X.p);
