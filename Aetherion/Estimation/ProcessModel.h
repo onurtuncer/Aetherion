@@ -90,6 +90,7 @@ namespace Aetherion::Estimation {
         S gyroBiasWalk = S(0);  ///< [rad/s^2/sqrt(Hz)]
         S accelBiasWalk = S(0); ///< [m/s^3/sqrt(Hz)]
         S baroBiasWalk = S(0);  ///< [m/s/sqrt(Hz)]
+        S magBiasWalk = S(0);   ///< [uT/s/sqrt(Hz)]
     };
 
     /// Dimension of the noise vector n for a configuration.
@@ -239,6 +240,7 @@ namespace Aetherion::Estimation {
             walk(BlockId::GyroBias, q.gyroBiasWalk);
             walk(BlockId::AccelBias, q.accelBiasWalk);
             walk(BlockId::BaroBias, q.baroBiasWalk);
+            walk(BlockId::MagBias, q.magBiasWalk);
             return Qc;
         }
 

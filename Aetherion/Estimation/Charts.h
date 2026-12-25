@@ -97,12 +97,14 @@ namespace Aetherion::Estimation {
         { BlockId::GyroBias, ChartKind::EuclideanAdditive, ComponentFrame::Body, ComponentFrame::Body },
         { BlockId::AccelBias, ChartKind::EuclideanAdditive, ComponentFrame::Body, ComponentFrame::Body },
         { BlockId::BaroBias, ChartKind::EuclideanAdditive, ComponentFrame::None, ComponentFrame::None },
+        { BlockId::MagBias, ChartKind::EuclideanAdditive, ComponentFrame::Body, ComponentFrame::Body },
     } };
 
     inline constexpr std::array<MeasurementChart, kMeasurementCount> kMeasurementCharts{ {
         { MeasurementId::GnssPosition, ComponentFrame::Lci, ComponentFrame::Body },
         { MeasurementId::GnssVelocity, ComponentFrame::Lci, ComponentFrame::Body },
         { MeasurementId::Barometer, ComponentFrame::None, ComponentFrame::None },
+        { MeasurementId::Magnetometer, ComponentFrame::Body, ComponentFrame::Body },
     } };
 
     [[nodiscard]] constexpr const BlockChart& blockChart(BlockId id)

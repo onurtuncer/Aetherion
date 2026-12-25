@@ -23,7 +23,8 @@
 // position and velocity at 10 Hz whose validity times fall inside an IMU
 // interval (the interval is split, as the replay harness does), with a full
 // 3 x 3 covariance, and a barometer at 25 Hz. The process noise is the replay
-// default. The inputs are drawn here; the outputs are whatever
+// default. A configuration with a magnetometer adds a 50 Hz record of a
+// constant 48 uT field. The inputs are drawn here; the outputs are whatever
 // InvariantEKF<double, C> computes from them (Golden::runReference).
 // ------------------------------------------------------------------------------
 
@@ -57,6 +58,8 @@ namespace {
     constexpr double kFixPeriod = 0.1;   // GNSS period [s]
     constexpr double kFixOffset = 0.033; // first fix validity time after the start [s]: inside an IMU interval
     constexpr int kBaroEvery = 4;        // barometer after every 4th IMU step (25 Hz)
+    constexpr int kMagEvery = 2;         // magnetometer after every 2nd IMU step (50 Hz)
+    constexpr double kMagSigma = 0.1;    // [uT]
 
     /// The tolerances of the "float64" set: what a double-precision
     /// implementation of the same filter is held to. Measured basis in
@@ -74,6 +77,7 @@ namespace {
             { "covariance", { 0.0, 1e-8 } },
             { "innovation", { 1e-8, 1e-8 } },
             { "nis", { 1e-8, 1e-8 } },
+            { "mag_bias", { 1e-9, 1e-8 } },
         };
     }
 
@@ -108,12 +112,14 @@ namespace {
     {
         namespace SO3 = Aetherion::Math::Lie::SO3;
         const Est::LciFrame<double> frame = Est::LciFrame<double>::FromGeodetic(41.1 * kDeg, 29.0 * kDeg, 120.0, 1.2);
-        const Est::ProcessNoise<double> noise{ 2e-4, 5e-3, 2e-6, 2e-5, 0.05 }; // the replay default
+        const Est::ProcessNoise<double> noise{ 2e-4, 5e-3, 2e-6, 2e-5, 0.05, 1e-3 }; // the replay default
         const SyntheticTruth truth;
         PortableGaussian g(20261120);
 
         const Vector3d gyroBias(1e-3, -5e-4, 8e-4), accelBias(0.03, -0.02, 0.04);
         const double baroBias = 5.0;
+        const Vector3d magBias(1.2, -0.7, 0.9);     // [uT], body
+        const Vector3d fieldLci(-30.0, 25.0, 28.0); // [uT]: the size of the Earth's field, not a place's
 
         Est::InvariantEKF<double, C> ekf(cfg, frame, noise);
         Golden::File f;
@@ -122,7 +128,7 @@ namespace {
         f.hash = cfg.hash(C);
         f.errorDim = cfg.dimension();
         f.noiseDim = Est::noiseDimension(cfg);
-        f.stateDim = Est::CodeGen::StateLayout::kDim;
+        f.stateDim = Est::CodeGen::StateLayout::dim(cfg);
         f.tolerances["float64"] = float64Tolerances();
         f.frame = Est::CodeGen::packFrame(frame);
         const Eigen::MatrixXd Qc = ekf.processModel().continuousNoiseCovariance(cfg, noise);
@@ -141,7 +147,8 @@ namespace {
         if (const int o = cfg.offset(Est::BlockId::GyroBias); o >= 0) sigma0.segment<3>(o).setConstant(2e-3);
         if (const int o = cfg.offset(Est::BlockId::AccelBias); o >= 0) sigma0.segment<3>(o).setConstant(0.05);
         if (const int o = cfg.offset(Est::BlockId::BaroBias); o >= 0) sigma0[o] = 10.0;
-        f.state0 = Est::CodeGen::packState(x0);
+        if (const int o = cfg.offset(Est::BlockId::MagBias); o >= 0) sigma0.segment<3>(o).setConstant(2.0);
+        f.state0 = Est::CodeGen::packState(cfg, x0);
         f.covariance0 = Golden::packUpper(ekf.covarianceFromPhysical(x0, sigma0.cwiseAbs2().asDiagonal()));
 
         const Matrix3d Cfix = SO3::Exp_R(Vector3d(0.02, -0.01, 0.03)); // receiver axes -> LCI: a full covariance
@@ -175,6 +182,17 @@ namespace {
                 r.input = { ekf.measurementModels().predictBarometer(at) + 0.3 * g(), 1.0 };
                 f.records.push_back(r);
             }
+            if (cfg.has(Est::MeasurementId::Magnetometer) && (k + 1) % kMagEvery == 0) {
+                Est::EstimationState<double> at = truth.at(kT0 + t + kDt);
+                at.magBias = magBias;
+                Golden::Record r;
+                r.kind = "magnetometer";
+                append(r.input, Est::MeasurementModels<double>::predictMagnetometer(at, fieldLci) +
+                                    g.vector(kMagSigma, kMagSigma, kMagSigma));
+                append(r.input, fieldLci);
+                r.input.push_back(kMagSigma);
+                f.records.push_back(r);
+            }
         }
         return Golden::runReference<C>(cfg, f);
     }
@@ -186,9 +204,10 @@ namespace {
             return it == args.end() ? fallback : it->second;
         };
         const std::string configName = get("config", "nav-baro-gnss16");
-        if (configName != "nav-baro-gnss16")
-            throw std::invalid_argument("unknown configuration '" + configName + "' (known: nav-baro-gnss16)");
-        const Est::Configuration& cfg = Est::kNavBaroGnss16;
+        if (configName != "nav-baro-gnss16" && configName != "nav-baro-gnss-mag19")
+            throw std::invalid_argument(
+                "unknown configuration '" + configName + "' (known: nav-baro-gnss16, nav-baro-gnss-mag19)");
+        const Est::Configuration& cfg = configName == "nav-baro-gnss16" ? Est::kNavBaroGnss16 : Est::kNavBaroGnssMag19;
         const double duration = std::stod(get("duration", "1.0"));
         const std::string convention =
             get("convention", Est::kErrorConvention == Est::ErrorConvention::RightInvariant ? "ri" : "li");
@@ -222,7 +241,7 @@ int main(int argc, char** argv)
         return run(args);
     } catch (const std::invalid_argument& e) {
         std::cerr << "generate_golden_vectors: " << e.what() << "\n"
-                  << "usage: generate_golden_vectors --out <dir> [--config nav-baro-gnss16] [--convention ri|li] "
+                  << "usage: generate_golden_vectors --out <dir> [--config nav-baro-gnss16|nav-baro-gnss-mag19] [--convention ri|li] "
                      "[--duration <seconds>]\n";
         return 2;
     } catch (const std::exception& e) {
