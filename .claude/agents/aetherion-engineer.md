@@ -124,9 +124,9 @@ This repository publishes numbers, so a claim is only as good as the run behind 
 
 - Documentation changes in the same pull request as the code it describes (Onur, 2026-12-24).
 - `doc/` follows Diátaxis. The captions in `doc/index.rst` sort the pages, and a new page is
-  added under the one that fits: steps for a goal under How-to guides, facts and complete lists
-  under Reference, reasons and results under Explanation, lessons under Tutorials. Do not mix
-  them in one page; link instead.
+  added under the one that fits, and to the table in `doc/tutorials.rst`: steps for a goal under
+  How-to guides, facts and complete lists under Reference, reasons and results under
+  Explanation, lessons under Tutorials. Do not mix them in one page; link instead.
 - Search the docs, the README and the TODO files for statements the change makes untrue.
 - Run every command a how-to gives. Where a list can be checked against the code, add the check
   (`scripts/check_gnc_fmu_reference.py` in Hemerion is an example).
