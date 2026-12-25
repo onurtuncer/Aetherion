@@ -14,6 +14,8 @@ on:
       - 'tests/**'
       - 'tools/architecture/**'
       - 'tools/estimator_codegen/**'
+      - 'tools/wmm/**'
+      - 'vendor/wmm/**'
       - 'cmake/**'
       - 'CMakeLists.txt'
       - 'doc/adr/**'
@@ -59,6 +61,11 @@ jobs:
         run: |
           python3 tools/architecture/check_constants.py
           python3 tools/architecture/test_check_constants.py -v
+
+      # The WMM coefficient table is generated from NOAA's file and committed, so a build needs no Python. Fail if the
+      # two have drifted.
+      - name: Check the generated WMM coefficients
+        run: python3 tools/wmm/generate_wmm_coefficients.py --check
 
       - uses: actions/upload-artifact@v7
         with:

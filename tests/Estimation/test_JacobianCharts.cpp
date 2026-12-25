@@ -69,6 +69,10 @@ namespace {
             case MeasurementId::Barometer:
                 m.template barometer<C>(cfg(), x, m.predictBarometer(x) + 2.5, 1.5, out.z, out.H, out.R);
                 break;
+            case MeasurementId::Magnetometer:
+                m.template magnetometer<C>(
+                    cfg(), x, Vec3(21.0, -4.0, 40.0), Vec3(-30.0, 25.0, 28.0), 0.4, out.z, out.H, out.R);
+                break;
         }
         return out;
     }
@@ -85,8 +89,8 @@ namespace {
         return sigma.asDiagonal() * C * sigma.asDiagonal();
     }
 
-    constexpr std::array<MeasurementId, 3> kAll{ MeasurementId::GnssPosition, MeasurementId::GnssVelocity,
-        MeasurementId::Barometer };
+    constexpr std::array<MeasurementId, 4> kAll{ MeasurementId::GnssPosition, MeasurementId::GnssVelocity,
+        MeasurementId::Barometer, MeasurementId::Magnetometer };
 } // namespace
 
 TEST_CASE("Charts - declarations agree with the libraries and with the documented frames", "[adr0002][charts][declarations]")
@@ -104,7 +108,7 @@ TEST_CASE("Charts - declarations agree with the libraries and with the documente
     // The hashed BlockSpec::frame of nav_core is the right-invariant (default) frame only.
     REQUIRE(toString(errorFrame(BlockId::NavCore, kErrorConvention)) == blockSpec(BlockId::NavCore).frame);
     REQUIRE(toString(errorFrame(BlockId::NavCore, kLI)) != blockSpec(BlockId::NavCore).frame);
-    for (BlockId b : { BlockId::GyroBias, BlockId::AccelBias, BlockId::BaroBias })
+    for (BlockId b : { BlockId::GyroBias, BlockId::AccelBias, BlockId::BaroBias, BlockId::MagBias })
         REQUIRE(toString(errorFrame(b, kErrorConvention)) == blockSpec(b).frame);
 
     // Declaring charts must not have changed the configuration hash (generated code and

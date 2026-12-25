@@ -187,14 +187,16 @@ tree:
 
    generate_ekf_c --out <dir> --banner <banner.txt> \
                   --generator-commit <aetherion sha> --cppadcg-version 2.5.0 \
-                  [--config nav-baro-gnss16] [--convention ri|li] [--stem aeth_ekf]
+                  [--config nav-baro-gnss16|nav-baro-gnss-mag19] [--convention ri|li] [--stem aeth_ekf]
 
 * ``--banner`` is required. The generator never writes a licence of its own.
 * ``--generator-commit`` and ``--cppadcg-version`` are recorded in the files;
   pass the Aetherion commit the tool was built from and the CppADCodeGen
   version of the build.
 * ``--config`` names the configuration; ``nav-baro-gnss16``
-  (``kNavBaroGnss16``) is the one that exists.
+  (``kNavBaroGnss16``, the default) or ``nav-baro-gnss-mag19``
+  (``kNavBaroGnssMag19``, with a magnetometer: the packed state has 25 entries
+  instead of 22, the magnetometer bias last).
 * ``--convention`` defaults to ``kErrorConvention`` in ``Configuration.h``,
   the one the pinned hash names (right-invariant, provisional).
 * ``--stem`` prefixes the file names, the functions and the macros.
@@ -265,7 +267,7 @@ and refuse to run on a mismatch: ``AETH_EKF_CONFIG_HASH`` must equal the
 .. code-block:: console
 
    generate_golden_vectors --out data/Estimation/GoldenVectors \
-                           [--config nav-baro-gnss16] [--convention ri|li] [--duration 1.0]
+                           [--config nav-baro-gnss16|nav-baro-gnss-mag19] [--convention ri|li] [--duration 1.0]
 
 writes ``<config>_<convention>.txt``, for example
 ``data/Estimation/GoldenVectors/nav-baro-gnss16_right-invariant.txt``. The

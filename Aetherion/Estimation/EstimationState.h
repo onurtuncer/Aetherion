@@ -49,6 +49,7 @@ namespace Aetherion::Estimation {
         Vec3 gyroBias = Vec3::Zero();  ///< [rad/s], body
         Vec3 accelBias = Vec3::Zero(); ///< [m/s^2], body
         S baroBias = S(0);             ///< [m] of pressure altitude
+        Vec3 magBias = Vec3::Zero();   ///< [uT], body
 
         template <ErrorConvention C>
         [[nodiscard]] EstimationState retract(const Configuration& cfg, const VecX& delta) const
@@ -65,6 +66,8 @@ namespace Aetherion::Estimation {
                 out.accelBias += delta.template segment<3>(o);
             if (const int o = cfg.offset(BlockId::BaroBias); o >= 0)
                 out.baroBias += delta[o];
+            if (const int o = cfg.offset(BlockId::MagBias); o >= 0)
+                out.magBias += delta.template segment<3>(o);
             return out;
         }
 
@@ -84,6 +87,8 @@ namespace Aetherion::Estimation {
                 xi.template segment<3>(o) = other.accelBias - accelBias;
             if (const int o = cfg.offset(BlockId::BaroBias); o >= 0)
                 xi[o] = other.baroBias - baroBias;
+            if (const int o = cfg.offset(BlockId::MagBias); o >= 0)
+                xi.template segment<3>(o) = other.magBias - magBias;
             return xi;
         }
     };

@@ -13,6 +13,7 @@ add_executable(
   test_EKF.cpp
   test_GoldenVectors.cpp
   test_LogContract.cpp
+  test_Magnetometer.cpp
   test_MeasurementModels.cpp
   test_ProcessModel.cpp
   test_Replay.cpp
@@ -77,7 +78,20 @@ if(AETHERION_WITH_CPPADCG)
     list(APPEND _aetherion_ekf_sources "${_aetherion_ekf_dir}/aeth_ekf_${_convention}.c")
   endforeach()
 
-  target_sources(test_estimation_codegen PRIVATE codegen/test_EkfCodeGen.cpp ${_aetherion_ekf_sources})
+  # The configuration with a magnetometer, in the default convention: what Hemerion compiles.
+  add_custom_command(
+    OUTPUT "${_aetherion_ekf_dir}/aeth_ekf_mag.c" "${_aetherion_ekf_dir}/aeth_ekf_mag.h"
+    COMMAND
+      generate_ekf_c --out "${_aetherion_ekf_dir}" --stem aeth_ekf_mag --config nav-baro-gnss-mag19 --convention ri
+      --banner "${_aetherion_ekf_banner}" --generator-commit "${_aetherion_ekf_commit}" --cppadcg-version
+      "${_aetherion_cppadcg_version}"
+    DEPENDS generate_ekf_c "${_aetherion_ekf_banner}"
+    COMMENT "Generating the ri filter C for nav-baro-gnss-mag19"
+    VERBATIM)
+  list(APPEND _aetherion_ekf_sources "${_aetherion_ekf_dir}/aeth_ekf_mag.c")
+
+  target_sources(test_estimation_codegen PRIVATE codegen/test_EkfCodeGen.cpp codegen/test_EkfCodeGenMag.cpp
+                                                 ${_aetherion_ekf_sources})
   target_include_directories(test_estimation_codegen PRIVATE "${_aetherion_ekf_dir}")
   target_compile_definitions(
     test_estimation_codegen
