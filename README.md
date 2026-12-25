@@ -219,6 +219,7 @@ Each example below runs an atmospheric check case from **NASA TM-2015-218675** (
 | [CppADCodeGen](https://github.com/joaoleal/CppADCodeGen) | Generating plain C from the estimator models (optional, host-side) | vcpkg feature `codegen` |
 | [fmu4cpp](https://github.com/markaren/fmu4cpp) | FMI/FMU export | vendored (`vendor/fmu4cpp`) |
 | [ecos](https://github.com/Ecos-platform/ecos) | FMI co-simulation engine (FMU smoke testing) | submodule (`vendor/ecos`) |
+| [World Magnetic Model 2025](https://www.ncei.noaa.gov/products/world-magnetic-model) | Magnetic field coefficients and reference values | vendored data, public domain (`vendor/wmm`) |
 | [Catch2 v3](https://github.com/catchorg/Catch2) | Unit testing | fetched at configure time |
 
 ---

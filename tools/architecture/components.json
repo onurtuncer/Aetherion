@@ -48,6 +48,10 @@
       "component": "Environment"
     },
     {
+      "prefix": "src/Environment/",
+      "component": "Environment"
+    },
+    {
       "prefix": "Aetherion/Estimation/Replay/",
       "component": "Replay"
     },
