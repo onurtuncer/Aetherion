@@ -335,7 +335,7 @@ noted under each finding; this record itself changes no code.
    mixed-unit Euclidean norms as acceptance criteria without a declared
    scaling." Sizing: a per-block weight in ``NewtonOptions`` with the current
    behaviour as the default; it changes no result unless a caller opts in.
-   Fixed in v0.22.0: ``NewtonOptions::residual_scale`` and ``unknown_scale``
+   Fixed in v0.23.0: ``NewtonOptions::residual_scale`` and ``unknown_scale``
    (empty by default, which keeps the unweighted norms) make every norm the
    solver and the Radau IIA re-check judge by the scaled, dimensionless
    ``||v ./ s||``; ``repeat_block_scale`` builds the stage layout. A test

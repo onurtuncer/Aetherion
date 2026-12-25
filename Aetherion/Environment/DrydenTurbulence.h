@@ -83,7 +83,9 @@
 #include <cmath>
 #include <cstdint>
 #include <numbers>
+#include <limits>
 #include <random>
+#include <stdexcept>
 
 namespace Aetherion::Environment {
 
@@ -196,14 +198,30 @@ namespace Aetherion::Environment {
             Q = 0.5 * (Q + Q.transpose()).eval();
         }
 
-        /// Lower Cholesky factor with a guard against tiny negative pivots.
+        /// Relative size of a negative Cholesky pivot that SafeCholesky still treats as rounding: 1000 eps
+        /// (about 2.2e-13) of the largest diagonal entry of Q.
+        inline constexpr double kSafeCholeskyPivotTolerance = 1000.0 * std::numeric_limits<double>::epsilon();
+
+        /// Lower Cholesky factor of a positive semi-definite Q, Q = L L^T.
+        ///
+        /// Q comes from VanLoanDiscretise and is positive semi-definite in exact arithmetic but often nearly
+        /// singular (one noise input drives three states), so elimination can leave a pivot slightly below zero.
+        /// A pivot down to -kSafeCholeskyPivotTolerance max(diag Q) is rounding and is set to zero (the factor
+        /// is then rank deficient, which is correct for a singular Q). A more negative pivot means Q is not a
+        /// covariance -- a failed discretisation, not rounding -- and is reported by throwing std::domain_error
+        /// rather than repaired (ADR-0005: a covariance repair must be diagnosed and bounded). Before this bound
+        /// every non-positive pivot was zeroed silently, whatever its size.
         template <int N>
         Eigen::Matrix<double, N, N> SafeCholesky(const Eigen::Matrix<double, N, N>& Q)
         {
+            const double pivotFloor = -kSafeCholeskyPivotTolerance * std::max(Q.diagonal().maxCoeff(), 0.0);
             Eigen::Matrix<double, N, N> L = Eigen::Matrix<double, N, N>::Zero();
             for (int j = 0; j < N; ++j) {
                 double d = Q(j, j);
                 for (int k = 0; k < j; ++k) d -= L(j, k) * L(j, k);
+                if (!(d >= pivotFloor)) // also catches a NaN pivot
+                    throw std::domain_error("DrydenTurbulence: the discrete noise covariance is not positive "
+                                            "semi-definite (Cholesky pivot below the rounding bound)");
                 L(j, j) = (d > 0.0) ? std::sqrt(d) : 0.0;
                 for (int i = j + 1; i < N; ++i) {
                     double v = Q(i, j);

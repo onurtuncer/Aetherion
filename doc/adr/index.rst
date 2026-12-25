@@ -23,5 +23,6 @@ the record with a reference to their replacement.
    0005-inventory
    0006-mathematical-verification-validation
    0007-optional-automatic-differentiation
+   0008-px4-sitl-bridge
    evidence
    inventory

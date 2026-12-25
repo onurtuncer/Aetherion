@@ -132,7 +132,12 @@ and FMI boundaries are not yet inventoried.
    * - ``ECEFToGeodeticWGS84``, ``GeodeticToECEF``
        (InertialToLocal.h:53, LocalToInertial.h:26)
      - WGS-84, geodetic latitude, ellipsoidal height [m], angles [rad]
-     - Pole and longitude-wrap behaviour not documented
+     - Pole and longitude-wrap behaviour not documented. Resolved: longitude
+       wrap and the poles are pinned by ``test_FrameConventions``; a point
+       exactly on the polar axis used to return a NaN latitude and height
+       (``h = p / cos(lat) - N`` divided by ``cos(lat)`` of about 6e-17) and now
+       returns the true latitude and height; the domain (any point but the
+       Earth's centre) is in the header
    * - ``ECEFToNED``, ``ECIToNED``, ``NEDToECEF``
        (InertialToLocal.h:69,103, LocalToInertial.h:97)
      - Free-vector DCM at the NED origin (lat, lon [rad])

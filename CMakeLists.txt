@@ -324,6 +324,10 @@ if(AETHERION_INSTALL)
   # MATLAB + Simulink + FMI Kit; the .slx itself is a CI artifact and is not checked into the repo.
   install(DIRECTORY matlab/ DESTINATION ${CMAKE_INSTALL_DATADIR}/Aetherion/matlab COMPONENT Runtime)
 
+  # ── Versioned interfaces ──────────────────────────────────────────────────── The contracts consumers pin by version
+  # and SHA-256 (interfaces/README.md). Installed so that a consumer can check the installation it builds against.
+  install(DIRECTORY interfaces/ DESTINATION ${CMAKE_INSTALL_DATADIR}/Aetherion/interfaces COMPONENT Runtime)
+
   # ── Bundled documentation ──────────────────────────────────────────────────── AETHERION_DOCS_HTML_DIR points at a
   # pre-built Sphinx HTML tree (the doc/ target is not built here -- it requires Doxygen/Sphinx and early-returns from
   # this CMakeLists.txt). Same layout as doc/CMakeLists.txt's own install rule, so docs always land at
