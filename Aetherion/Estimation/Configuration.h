@@ -39,9 +39,10 @@ namespace Aetherion::Estimation {
         GnssPosition, ///< UBX-NAV-PVT lat, lon, height above ellipsoid
         GnssVelocity, ///< UBX-NAV-PVT velN, velE, velD
         Barometer,    ///< Pressure altitude from compensated pressure, plus bias
+        Magnetometer, ///< Magnetic field in body axes, against a reference field in LCI, plus bias
     };
 
-    inline constexpr std::size_t kMeasurementCount = 3;
+    inline constexpr std::size_t kMeasurementCount = 4;
 
     struct MeasurementSpec
     {
@@ -58,6 +59,7 @@ namespace Aetherion::Estimation {
         { MeasurementId::GnssPosition, "gnss_position", 3, bit(BlockId::NavCore) },
         { MeasurementId::GnssVelocity, "gnss_velocity", 3, bit(BlockId::NavCore) },
         { MeasurementId::Barometer, "barometer", 1, bit(BlockId::NavCore) | bit(BlockId::BaroBias) },
+        { MeasurementId::Magnetometer, "magnetometer", 3, bit(BlockId::NavCore) | bit(BlockId::MagBias) },
     } };
 
     [[nodiscard]] constexpr const MeasurementSpec& measurementSpec(MeasurementId id)
@@ -208,9 +210,7 @@ namespace Aetherion::Estimation {
     };
 
     /// First configuration (decided 2026-10-08): 16 error states, updated by
-    /// GNSS position, GNSS velocity and barometer. No magnetometer until
-    /// Hemerion's replay equivalence (its step 9) has passed. No GNSS antenna
-    /// lever arm.
+    /// GNSS position, GNSS velocity and barometer. No GNSS antenna lever arm.
     inline constexpr Configuration kNavBaroGnss16{
         { BlockId::NavCore, BlockId::GyroBias, BlockId::AccelBias, BlockId::BaroBias },
         { MeasurementId::GnssPosition, MeasurementId::GnssVelocity, MeasurementId::Barometer },
@@ -218,5 +218,19 @@ namespace Aetherion::Estimation {
 
     static_assert(kNavBaroGnss16.valid());
     static_assert(kNavBaroGnss16.dimension() == 16);
+
+    /// kNavBaroGnss16 with a magnetometer: 19 error states, the three added
+    /// ones a magnetometer bias in body axes. The magnetometer waited for
+    /// Hemerion's replay equivalence (its step 9), which passed 2026-12-03.
+    inline constexpr Configuration kNavBaroGnssMag19{
+        { BlockId::NavCore, BlockId::GyroBias, BlockId::AccelBias, BlockId::BaroBias, BlockId::MagBias },
+        { MeasurementId::GnssPosition,
+            MeasurementId::GnssVelocity,
+            MeasurementId::Barometer,
+            MeasurementId::Magnetometer },
+    };
+
+    static_assert(kNavBaroGnssMag19.valid());
+    static_assert(kNavBaroGnssMag19.dimension() == 19);
 
 } // namespace Aetherion::Estimation

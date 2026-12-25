@@ -33,11 +33,21 @@
 //                   constant offsets absorbed by b_p; the temperature
 //                   offset makes the error grow with height, which is why
 //                   b_p is a random walk, not a constant.
+//   Magnetometer    calibrated field in body axes [uT], modelled as
+//                     y_m = R^T m_L + b_m + noise
+//                   with m_L the reference field in LCI at the estimated
+//                   position and time (a field model such as the World
+//                   Magnetic Model, rotated by nedToLci) and b_m the
+//                   magnetometer bias block: residual hard iron plus sensor
+//                   offset. m_L is an input: the caller evaluates the field
+//                   model. Its dependence on the position error is left out:
+//                   the field changes by some 0.03 uT per kilometre. Soft iron
+//                   is not a state; the caller corrects for it.
 //
 // Assumptions of the first configuration, stated here because the models
 // bake them in: the GNSS antenna is at the IMU (no lever arm), the fix is
 // time-stamped on the simulation time base (the replay harness, step 6,
-// maps host time onto it before calling these), and no magnetometer.
+// maps host time onto it before calling these).
 //
 // Linearisation. GNSS position and velocity are left-invariant observations
 // in the sense of Barrau & Bonnabel (Y = X b with b = (0,0,1) or (0,1,0)),
@@ -56,6 +66,10 @@
 //   Barometer          z = y - h(p) - b_p,             same z,
 //                      H = [-grad^T [p]x  0  grad^T]   H = [0  0  grad^T R]
 //                      H[b_p] = 1                      H[b_p] = 1
+//   Magnetometer       z = y - R^T m_L - b_m,          same z,
+//                      H = [R^T [m_L]x  0  0]          H = [[R^T m_L]x  0  0]
+//                      H[b_m] = I                      H[b_m] = I
+//                      R_meas = sigma^2 I              same R_meas
 //
 // Sigma_L is the measurement covariance in LCI; nedToLci() maps the NED
 // accuracies the receiver reports into it. Every H here is checked against
@@ -189,6 +203,12 @@ namespace Aetherion::Estimation {
         [[nodiscard]] static Vec3 predictGnssVelocity(const State& x) { return x.X.v; }
         [[nodiscard]] S predictBarometer(const State& x) const { return ellipsoidalHeight(x.X.p) + x.baroBias; }
 
+        /// Field in body axes [uT] for the reference field m_L in LCI [uT].
+        [[nodiscard]] static Vec3 predictMagnetometer(const State& x, const Vec3& m_L)
+        {
+            return x.X.R.transpose() * m_L + x.magBias;
+        }
+
         /// Height above the WGS-84 ellipsoid of LCI position p.
         [[nodiscard]] S ellipsoidalHeight(const Vec3& p) const { return Environment::GeometricAltitude_m(frame_.toEci(p)); }
 
@@ -262,6 +282,32 @@ namespace Aetherion::Estimation {
             if (bp >= 0)
                 H(0, bp) = S(1);
             R = MatX::Constant(1, 1, sigma_m * sigma_m);
+        }
+
+        /// y_B: calibrated field in body axes [uT]; m_L: reference field in LCI [uT];
+        /// sigma_uT: noise per axis, the same on all three. The innovation is in
+        /// body axes in both conventions, so R stays diagonal.
+        template <ErrorConvention C>
+        void magnetometer(const Configuration& cfg,
+            const State& x,
+            const Vec3& y_B,
+            const Vec3& m_L,
+            const S& sigma_uT,
+            VecX& z,
+            MatX& H,
+            MatX& R) const
+        {
+            const int iPhi = cfg.offset(BlockId::NavCore) + NavCoreLayout::kAttitude;
+            z = y_B - predictMagnetometer(x, m_L);
+            H = MatX::Zero(3, cfg.dimension());
+            const Mat3 Rt = x.X.R.transpose();
+            if constexpr (C == ErrorConvention::RightInvariant)
+                H.template block<3, 3>(0, iPhi) = Rt * Spatial::skew(m_L);
+            else
+                H.template block<3, 3>(0, iPhi) = Spatial::skew(Vec3(Rt * m_L));
+            if (const int bm = cfg.offset(BlockId::MagBias); bm >= 0)
+                H.template block<3, 3>(0, bm) = Mat3::Identity();
+            R = MatX::Identity(3, 3) * (sigma_uT * sigma_uT);
         }
 
     private:

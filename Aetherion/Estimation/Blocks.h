@@ -96,9 +96,10 @@ namespace Aetherion::Estimation {
         GyroBias,  ///< Gyroscope bias, body frame
         AccelBias, ///< Accelerometer bias, body frame
         BaroBias,  ///< Barometer bias in metres of pressure altitude
+        MagBias,   ///< Magnetometer bias (residual hard iron and sensor offset), body frame
     };
 
-    inline constexpr std::size_t kBlockCount = 4;
+    inline constexpr std::size_t kBlockCount = 5;
 
     enum class ProcessModelKind : std::uint8_t
     {
@@ -127,6 +128,7 @@ namespace Aetherion::Estimation {
         { BlockId::GyroBias, "gyro_bias", 3, "rad/s[3]", "body", ProcessModelKind::RandomWalk, 1 },
         { BlockId::AccelBias, "accel_bias", 3, "m/s^2[3]", "body", ProcessModelKind::RandomWalk, 2 },
         { BlockId::BaroBias, "baro_bias", 1, "m[1]", "none", ProcessModelKind::RandomWalk, 3 },
+        { BlockId::MagBias, "mag_bias", 3, "uT[3]", "body", ProcessModelKind::RandomWalk, 4 },
     } };
 
     [[nodiscard]] constexpr const BlockSpec& blockSpec(BlockId id) { return kBlockLibrary[static_cast<std::size_t>(id)]; }

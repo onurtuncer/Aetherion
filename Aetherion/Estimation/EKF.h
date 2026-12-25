@@ -264,6 +264,17 @@ namespace Aetherion::Estimation {
             return update(z, H, R);
         }
 
+        /// Calibrated field in body axes [uT], the reference field in LCI at the estimate [uT] and the noise sigma per axis.
+        UpdateResult<S> updateMagnetometer(const Vec3& y_B, const Vec3& m_L, const S& sigma_uT)
+        {
+            if (!cfg_.has(MeasurementId::Magnetometer))
+                return {};
+            VecX z;
+            MatX H, R;
+            measurements_.template magnetometer<C>(cfg_, x_, y_B, m_L, sigma_uT, z, H, R);
+            return update(z, H, R);
+        }
+
         /// Normalised estimation error squared against the true state.
         [[nodiscard]] S nees(const State& truth) const
         {

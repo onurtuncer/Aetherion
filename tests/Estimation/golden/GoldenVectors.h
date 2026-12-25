@@ -31,11 +31,11 @@
 //   hash,0x<16 hex digits>              FNV-1a 64 of the configuration descriptor
 //   error_dim,<n>
 //   noise_dim,<m>
-//   state_dim,22
+//   state_dim,22                        25 with the magnetometer bias
 //   tolerance,<set>,<quantity>,<abs>,<rel>   one line per quantity (see compare)
 //   frame,<12>                          r_W0 (3), R_WL (9, row-major)
 //   qc_diag,<m>                         diagonal of the continuous noise PSD
-//   initial,<state 22>,<P n(n+1)/2>
+//   initial,<state>,<P n(n+1)/2>
 //
 // then the records, in the order the filter is called. Each is an input line,
 //
@@ -43,6 +43,7 @@
 //   gnss_position,<y 3, LCI>,<Sigma 9, LCI, row-major>
 //   gnss_velocity,<y 3, LCI>,<Sigma 9, LCI, row-major>
 //   barometer,<y, pressure altitude m>,<sigma m>
+//   magnetometer,<y 3, body uT>,<reference field 3, LCI uT>,<sigma uT>
 //
 // followed, for an update, by what the reference computed from it,
 //
@@ -50,10 +51,10 @@
 //
 // and always by the filter's state after the call,
 //
-//   state,<state 22>,<P n(n+1)/2>
+//   state,<state>,<P n(n+1)/2>
 //
 // The state is packed as in the generated code (tools/estimator_codegen/EkfMaps.h,
-// StateLayout): R row-major (9), v, p, b_g, b_a, b_p. P is the upper triangle,
+// StateLayout): R row-major (9), v, p, b_g, b_a, b_p, and b_m if carried. P is the upper triangle,
 // row by row (P is symmetric: the reference symmetrises it after every call),
 // in the convention's error coordinates and the configuration's block order.
 // ------------------------------------------------------------------------------
@@ -97,9 +98,20 @@ namespace Aetherion::Estimation::Golden {
     inline constexpr std::array<std::string_view, 9> kQuantities{ "attitude", "velocity", "position", "gyro_bias",
         "accel_bias", "baro_bias", "covariance", "innovation", "nis" };
 
+    /// Compared as well if the state carries the magnetometer bias.
+    inline constexpr std::string_view kMagBiasQuantity = "mag_bias";
+
+    /// The quantities of a file whose packed state has stateDim entries.
+    [[nodiscard]] inline std::vector<std::string_view> quantities(int stateDim)
+    {
+        std::vector<std::string_view> q(kQuantities.begin(), kQuantities.end());
+        if (stateDim > CodeGen::StateLayout::kMagBias) q.push_back(kMagBiasQuantity);
+        return q;
+    }
+
     struct Record
     {
-        std::string kind;               ///< predict, gnss_position, gnss_velocity or barometer
+        std::string kind;               ///< predict, gnss_position, gnss_velocity, barometer or magnetometer
         std::vector<double> input;      ///< the input line's numbers
         double nis = 0.0;               ///< updates only
         std::vector<double> z;          ///< updates only: the innovation
@@ -131,6 +143,7 @@ namespace Aetherion::Estimation::Golden {
         if (kind == "predict") return 7;
         if (kind == "gnss_position" || kind == "gnss_velocity") return 12;
         if (kind == "barometer") return 2;
+        if (kind == "magnetometer") return 7;
         return -1;
     }
 
@@ -214,7 +227,8 @@ namespace Aetherion::Estimation::Golden {
            << "# convention. Format and comparison rule: tests/Estimation/golden/GoldenVectors.h and\n"
            << "# doc/codegen.rst. Data; written by generate_golden_vectors, never edited by hand.\n"
            << "#\n"
-           << "# state: R row-major (9), v (3), p (3), gyro bias (3), accel bias (3), baro bias (1).\n"
+           << "# state: R row-major (9), v (3), p (3), gyro bias (3), accel bias (3), baro bias (1)"
+           << (f.stateDim > CodeGen::StateLayout::kMagBias ? ", mag bias (3)" : "") << ".\n"
            << "# P: upper triangle, row by row, in the convention's error coordinates.\n"
            << "# tolerance,<set>,<quantity>,<abs>,<rel>: a deviation d passes if d <= abs + rel * r, with\n"
            << "#   d, r the largest absolute deviation and reference entry of a state block, of z or of nis;\n"
@@ -226,10 +240,10 @@ namespace Aetherion::Estimation::Golden {
            << "error_dim," << f.errorDim << "\n"
            << "noise_dim," << f.noiseDim << "\n"
            << "state_dim," << f.stateDim << "\n";
-        for (const auto& [set, quantities] : f.tolerances)
-            for (const std::string_view q : kQuantities) {
+        for (const auto& [set, tolerances] : f.tolerances)
+            for (const std::string_view q : quantities(f.stateDim)) {
                 os << "tolerance," << set << "," << q;
-                detail::put(os, { quantities.at(std::string(q)).abs, quantities.at(std::string(q)).rel });
+                detail::put(os, { tolerances.at(std::string(q)).abs, tolerances.at(std::string(q)).rel });
                 os << "\n";
             }
         os << "frame";
@@ -299,7 +313,7 @@ namespace Aetherion::Estimation::Golden {
 
         inline void checkHeader(const File& f)
         {
-            if (f.stateDim != CodeGen::StateLayout::kDim || f.errorDim <= 0 || f.hash == 0 ||
+            if ((f.stateDim != 22 && f.stateDim != 25) || f.errorDim <= 0 || f.hash == 0 ||
                 static_cast<int>(f.frame.size()) != CodeGen::FrameLayout::kDim ||
                 static_cast<int>(f.qcDiag.size()) != f.noiseDim || f.state0.empty())
                 throw std::runtime_error("golden vectors: incomplete or inconsistent header");
@@ -356,6 +370,7 @@ namespace Aetherion::Estimation::Golden {
         q.gyroBiasWalk = density(noiseOffset(cfg, BlockId::GyroBias));
         q.accelBiasWalk = density(noiseOffset(cfg, BlockId::AccelBias));
         q.baroBiasWalk = density(noiseOffset(cfg, BlockId::BaroBias));
+        q.magBiasWalk = density(noiseOffset(cfg, BlockId::MagBias));
         const Eigen::MatrixXd Qc = StrapdownProcessModel<double>(LciFrame<double>{}).continuousNoiseCovariance(cfg, q);
         for (int i = 0; i < Qc.rows(); ++i)
             if (Qc(i, i) != qcDiag.at(static_cast<std::size_t>(i)))
@@ -369,11 +384,12 @@ namespace Aetherion::Estimation::Golden {
     template <ErrorConvention C>
     [[nodiscard]] File runReference(const Configuration& cfg, File inputs)
     {
-        if (cfg.dimension() != inputs.errorDim || noiseDimension(cfg) != inputs.noiseDim)
+        if (cfg.dimension() != inputs.errorDim || noiseDimension(cfg) != inputs.noiseDim ||
+            CodeGen::StateLayout::dim(cfg) != inputs.stateDim)
             throw std::runtime_error("golden vectors: the file's dimensions are not the configuration's");
         const LciFrame<double> frame = CodeGen::readFrame(inputs.frame, 0);
         InvariantEKF<double, C> ekf(cfg, frame, processNoise(cfg, inputs.qcDiag));
-        ekf.initialise(CodeGen::readState(inputs.state0, 0), unpackUpper(inputs.covariance0, inputs.errorDim));
+        ekf.initialise(CodeGen::readState(cfg, inputs.state0, 0), unpackUpper(inputs.covariance0, inputs.errorDim));
 
         for (Record& r : inputs.records) {
             const std::vector<double>& in = r.input;
@@ -391,6 +407,10 @@ namespace Aetherion::Estimation::Golden {
                 models.template gnssVelocity<C>(
                     cfg, ekf.state(), CodeGen::readVec3(in, 0), CodeGen::readMat3(in, 3), z, H, R);
                 u = ekf.updateGnssVelocity(CodeGen::readVec3(in, 0), CodeGen::readMat3(in, 3));
+            } else if (r.kind == "magnetometer") {
+                models.template magnetometer<C>(
+                    cfg, ekf.state(), CodeGen::readVec3(in, 0), CodeGen::readVec3(in, 3), in[6], z, H, R);
+                u = ekf.updateMagnetometer(CodeGen::readVec3(in, 0), CodeGen::readVec3(in, 3), in[6]);
             } else {
                 models.template barometer<C>(cfg, ekf.state(), in[0], in[1], z, H, R);
                 u = ekf.updateBarometer(in[0], in[1]);
@@ -402,7 +422,7 @@ namespace Aetherion::Estimation::Golden {
                 r.nis = u.nis;
                 r.z.assign(z.data(), z.data() + z.size());
             }
-            r.state = CodeGen::packState(ekf.state());
+            r.state = CodeGen::packState(cfg, ekf.state());
             r.covariance = packUpper(ekf.covariance());
         }
         return inputs;
@@ -489,6 +509,7 @@ namespace Aetherion::Estimation::Golden {
             state("gyro_bias", L::kGyroBias, 3);
             state("accel_bias", L::kAccelBias, 3);
             state("baro_bias", L::kBaroBias, 1);
+            if (reference.stateDim > L::kMagBias) state(kMagBiasQuantity, L::kMagBias, 3);
 
             const Eigen::MatrixXd Pa = unpackUpper(a.covariance, n);
             const Eigen::MatrixXd Pb = unpackUpper(b.covariance, n);

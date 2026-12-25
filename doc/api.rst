@@ -418,6 +418,9 @@ Atmospheric models, gravity acceleration models, and WGS-84 geodetic constants.
   sound as functions of altitude.  CppAD-friendly.
 * **Gravity models** — ``CentralGravity(r, mu)`` (inverse-square) and
   ``J2(r, mu, Re, J2)`` (first zonal harmonic).
+* **World Magnetic Model** — ``WorldMagneticField_NED_nT(lat, lon, alt, year)``,
+  WMM2025 to degree 12, checked against NOAA's 100 reference values. Valid from
+  2025.0 to 2030.0; it throws outside that window and at the poles.
 * **WGS-84 constants** — ``kSemiMajorAxis_m``, ``kFlattening``, ``kGM_m3_s2``,
   ``kJ2``, ``kEarthAngularVelocity_rad_s`` and others in ``Aetherion::Environment::WGS84``.
 

@@ -69,7 +69,9 @@ Source: [Hemerion sensor-fusion TODO, steps 9–11](https://github.com/onurtunce
   (not a constant: a temperature offset gives an error that grows with
   height, so it drifts in a climb).
 - **No magnetometer block or measurement** until Hemerion's replay
-  equivalence (step 9) has passed once.
+  equivalence (step 9) has passed once. It has (2026-12-03), and Onur asked for
+  the magnetometer on 2026-12-24: configuration `nav-baro-gnss-mag19`, hash
+  `0x2a3fc7a1274420d5`, 19 error states. `nav-baro-gnss16` is unchanged.
 - **Group: SE₂(3) × ℝ⁷.** The navigation core is one SE₂(3) element
   (R, v, p; 9 error states); the strapdown kinematics are group-affine on
   it (up to the gravity gradient in the LCI frame, below). Biases (gyro 3,
@@ -883,8 +885,8 @@ vectors, which do not use them, are untouched either way.
 
 ## Deferred
 
-- Magnetometer block (hard iron, soft iron) and measurement: after Hemerion
-  step 9.
+- Magnetometer: soft-iron block; a magnetometer log in the log contract, so that
+  the replay harness can run `nav-baro-gnss-mag19` (it refuses it now).
 - Wind block, GNSS antenna lever arm.
 - Second vehicle configuration (rocket, then the tail-sitter): after step 9.
   That is the earliest point at which the block scheme is shown to be general.
