@@ -52,7 +52,7 @@ namespace {
     template <class G>
     [[nodiscard]] G compose(const G& a, const G& b)
     {
-        if constexpr (requires { a * b; }) return a * b;
+        if constexpr (requires { a* b; }) return a * b;
         if constexpr (requires { a.compose(b); }) return a.compose(b);
         if constexpr (requires { G::compose(a, b); }) return G::compose(a, b);
         static_assert(always_false_v<G>, "SE3 must support composition.");

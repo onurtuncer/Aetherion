@@ -62,7 +62,7 @@ namespace Aetherion::Examples::F16SteadyFlight {
                       FlightDynamics::F16AeroPolicy(aero_model, trim.el_deg, 0.0, 0.0,
                           xcg_from_ac_m),
                       FlightDynamics::F16PropPolicy(prop_model, trim.pwr_pct)),
-                  std::move(x0), opt)
+                  std::move(x0), std::move(opt))
             , m_theta0(theta0)
         {}
 

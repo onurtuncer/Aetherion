@@ -150,7 +150,7 @@ namespace Aetherion::ODE::RKMK::Core {
                                             std::to_string(s.size()) + " entries for " + std::to_string(n) +
                                             " unknowns");
             for (const double v : s)
-                if (!(std::isfinite(v) && v > 0.0))
+                if (!std::isfinite(v) || v <= 0.0)
                     throw std::invalid_argument(std::string("NewtonOptions::") + name +
                                                 " entries must be finite and positive");
         };
