@@ -53,13 +53,14 @@ documentation by what the reader is trying to do:
      - :doc:`examples/index` (run a validation case), :doc:`codegen`,
        :doc:`howto/use_installed_package`, :doc:`howto/build_without_dynamics`,
        :doc:`howto/regenerate_figures`, :doc:`howto/run_tests`,
-       :doc:`howto/run_fmu`, :doc:`howto/daveml`
+       :doc:`howto/run_fmu`, :doc:`howto/daveml`,
+       :doc:`howto/fly_f16_with_px4_probe`, :doc:`howto/add_px4_airframe`
    * - Reference
      - look a fact up
-     - :doc:`api`, :doc:`fmus`, notation and frames, models and policies
+     - :doc:`api`, :doc:`fmus`, :doc:`px4_measurement_contract`, notation and frames, models and policies
    * - Explanation
      - understand why
-     - the mathematics (spatial algebra, Lie groups, RKMK, sensor fusion)
-       and the architecture decision records
+     - the mathematics (spatial algebra, Lie groups, RKMK, sensor fusion),
+       :doc:`px4_sitl` and the architecture decision records
 
 A new page should say which of the four it is, and keep to it.
