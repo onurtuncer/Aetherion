@@ -140,7 +140,7 @@ TEST_CASE("LCI frame: mapping, gravity direction, gravity gradient", "[estimatio
 {
     const LCIFrame<double> f = testFrame();
     const Vec3 p(8000.0, -3000.0, -1500.0);
-    REQUIRE((f.toLci(f.toEci(p)) - p).norm() < 1e-6);
+    REQUIRE((f.toLCI(f.toEci(p)) - p).norm() < 1e-6);
 
     // At the origin the LCI axes are NED: gravity is (nearly) along +D, with
     // a small meridional (N) component from J2 and none to the east.

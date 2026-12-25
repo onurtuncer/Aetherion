@@ -71,10 +71,17 @@ namespace Aetherion::Estimation {
             return f;
         }
 
-        [[nodiscard]] Vec3 toLci(const Vec3& r_W) const { return R_WL.transpose() * (r_W - r_W0); }
+        [[nodiscard]] Vec3 toLCI(const Vec3& r_W) const { return R_WL.transpose() * (r_W - r_W0); }
         [[nodiscard]] Vec3 toEci(const Vec3& p) const { return r_W0 + R_WL * p; }
-        [[nodiscard]] Vec3 rotateToLci(const Vec3& u_W) const { return R_WL.transpose() * u_W; }
+        [[nodiscard]] Vec3 rotateToLCI(const Vec3& u_W) const { return R_WL.transpose() * u_W; }
         [[nodiscard]] Vec3 rotateToEci(const Vec3& u_L) const { return R_WL * u_L; }
+
+        /// Former names of toLCI and rotateToLCI, kept so that existing code still compiles (with a warning).
+        [[deprecated("renamed to toLCI")]] [[nodiscard]] Vec3 toLci(const Vec3& r_W) const { return toLCI(r_W); }
+        [[deprecated("renamed to rotateToLCI")]] [[nodiscard]] Vec3 rotateToLci(const Vec3& u_W) const
+        {
+            return rotateToLCI(u_W);
+        }
 
         /// Gravitational acceleration at LCI position p, resolved in LCI: the
         /// WGS-84 central + J2 model of Environment/Gravity.h.
@@ -82,7 +89,7 @@ namespace Aetherion::Estimation {
         {
             const Vec3 r_W = toEci(p);
             const std::array<S, 3> g_W = Environment::J2(std::array<S, 3>{ r_W[0], r_W[1], r_W[2] });
-            return rotateToLci(Vec3(g_W[0], g_W[1], g_W[2]));
+            return rotateToLCI(Vec3(g_W[0], g_W[1], g_W[2]));
         }
 
         /// Gradient dg_L/dp. Central term only, -(mu/r^3)(I - 3 u u^T) with

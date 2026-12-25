@@ -938,8 +938,8 @@ one definition serves the double-precision reference filter (via CppAD
 Jacobians, :cite:`cppad`) and the code generator.
 
 Implementation (step 5). ``Aetherion/Estimation/MeasurementModels.h``
-provides the raw-to-LCI mappings (``gnssPositionLci``, ``gnssVelocityLci``
-with the transport term, ``nedToLci`` for the receiver's NED accuracies,
+provides the raw-to-LCI mappings (``gnssPositionLCI``, ``gnssVelocityLCI``
+with the transport term, ``nedToLCI`` for the receiver's NED accuracies,
 all through the Earth rotation angle at the fix's time,
 ``LCIFrame::earthRotationAngle``), the pressure-altitude inversion
 ``pressureAltitude_m`` (the exact layer-by-layer inverse of
@@ -1300,7 +1300,7 @@ vector:
        :math:`\sigma_b^2`
 
 :math:`\Sigma_L` is the receiver's NED covariance rotated into LCI
-(``nedToLci``). :math:`\nabla h` is the analytic gradient of the
+(``nedToLCI``). :math:`\nabla h` is the analytic gradient of the
 ellipsoidal height (``ellipsoidalHeightGradient``). The rows follow from
 the first-order physical errors given above:
 :math:`\delta p = \rho - [\hat p]_\times\phi` (RI) or :math:`\hat R\rho`

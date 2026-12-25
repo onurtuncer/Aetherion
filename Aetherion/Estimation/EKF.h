@@ -232,7 +232,7 @@ namespace Aetherion::Estimation {
             }
         }
 
-        /// GNSS position in LCI with its covariance in LCI (MeasurementModels::gnssPositionLci / nedToLci).
+        /// GNSS position in LCI with its covariance in LCI (MeasurementModels::gnssPositionLCI / nedToLCI).
         UpdateResult<S> updateGnssPosition(const Vec3& y_L, const Mat3& Sigma_L)
         {
             if (!cfg_.has(MeasurementId::GnssPosition))

@@ -115,7 +115,7 @@ TEST_CASE("GNSS fix maps into LCI and back through the coordinate library", "[es
     // At the frame epoch the fix is a few km north-east and 3 km up:
     // (N, E, D) ~ (+1.2 km, +1.3 km, -3 km), the D a touch above -3 km from
     // the curvature drop over ~1.8 km (0.25 m) and the origin's own 3 m.
-    const Vec3 p0 = m.gnssPositionLci(fix, f.era0_rad);
+    const Vec3 p0 = m.gnssPositionLCI(fix, f.era0_rad);
     REQUIRE(p0[0] == Catch::Approx(1200.0).margin(30.0));
     REQUIRE(p0[1] == Catch::Approx(1300.0).margin(30.0));
     REQUIRE(p0[2] == Catch::Approx(-2997.0).margin(1.0));
@@ -124,7 +124,7 @@ TEST_CASE("GNSS fix maps into LCI and back through the coordinate library", "[es
     // inertial frame (w_e R cos(lat) * 100 s), and the curvature drop over
     // that distance (~107 m) shows in D. The frame is inertial: this is
     // correct, and it is why the ERA at the fix's time matters.
-    const Vec3 p = m.gnssPositionLci(fix, era);
+    const Vec3 p = m.gnssPositionLCI(fix, era);
     REQUIRE(p[1] - p0[1] == Catch::Approx(WGS84::kRotationRate_rad_s * t * 6371e3 * std::cos(fix.lat_rad)).epsilon(0.02));
     REQUIRE(p[2] > p0[2] + 100.0);
 
@@ -142,9 +142,9 @@ TEST_CASE("GNSS fix maps into LCI and back through the coordinate library", "[es
 
     // NED -> LCI at the origin at t0 is the identity (the frame axes are NED there).
     const GnssFix<double> origin{ 36.0192 * kDeg, -75.6744 * kDeg, 3.0 };
-    REQUIRE((m.nedToLci(origin, f.era0_rad) - Mat3::Identity()).norm() < 1e-12);
+    REQUIRE((m.nedToLCI(origin, f.era0_rad) - Mat3::Identity()).norm() < 1e-12);
     // and 100 s later it has rotated by w_e * 100 s about the Earth's axis.
-    const Mat3 C = m.nedToLci(origin, era);
+    const Mat3 C = m.nedToLCI(origin, era);
     REQUIRE(C.isUnitary(1e-12));
     REQUIRE((C - Mat3::Identity()).norm() > 1e-3);
 }
@@ -157,16 +157,16 @@ TEST_CASE("GNSS velocity carries the transport term", "[estimation][measurement]
     const double era = f.earthRotationAngle(100.0);
 
     // Stationary on the ground: inertial speed is w_e * distance from the axis.
-    const Vec3 v0 = m.gnssVelocityLci(fix, Vec3::Zero(), era);
+    const Vec3 v0 = m.gnssVelocityLCI(fix, Vec3::Zero(), era);
     const auto r_E = Aetherion::Coordinate::GeodeticToECEF(fix.lat_rad, fix.lon_rad, fix.height_m);
     const double expected = WGS84::kRotationRate_rad_s * std::hypot(r_E[0], r_E[1]);
     REQUIRE(v0.norm() == Catch::Approx(expected).epsilon(1e-9));
     REQUIRE(expected > 370.0); // 465 m/s cos(36 deg)
 
-    // A NED velocity adds linearly, through the same rotation as nedToLci.
+    // A NED velocity adds linearly, through the same rotation as nedToLCI.
     const Vec3 v_ned(100.0, -20.0, 5.0);
-    const Vec3 v1 = m.gnssVelocityLci(fix, v_ned, era);
-    REQUIRE((v1 - v0 - m.nedToLci(fix, era) * v_ned).norm() < 1e-9);
+    const Vec3 v1 = m.gnssVelocityLCI(fix, v_ned, era);
+    REQUIRE((v1 - v0 - m.nedToLCI(fix, era) * v_ned).norm() < 1e-9);
 }
 
 TEST_CASE("ellipsoidal height gradient matches central differences", "[estimation][measurement][baro]")
@@ -306,13 +306,24 @@ TEST_CASE("CppAD differentiates the barometer innovation through Eigen", "[estim
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 #endif
-TEST_CASE("LCIFrame: the former name LciFrame is the same type", "[estimation][frame][compat]")
+TEST_CASE("LCIFrame: the former Lci names are deprecated aliases of the LCI ones", "[estimation][frame][compat]")
 {
     STATIC_REQUIRE(std::is_same_v<LciFrame<double>, LCIFrame<double>>);
     STATIC_REQUIRE(std::is_same_v<LciFrame<AD>, LCIFrame<AD>>);
     const auto f = LciFrame<double>::FromGeodetic(0.6, -1.3, 10.0, 0.25);
     const auto g = LCIFrame<double>::FromGeodetic(0.6, -1.3, 10.0, 0.25);
     CHECK(f.r_W0 == g.r_W0);
+
+    // The member functions renamed to spell LCI keep their former names as deprecated forwarders.
+    const Vec3 r_W(6.4e6, -1.0e5, 2.0e5);
+    CHECK(g.toLci(r_W) == g.toLCI(r_W));
+    CHECK(g.rotateToLci(r_W) == g.rotateToLCI(r_W));
+    const MeasurementModels<double> m(g);
+    const GnssFix<double> fix{ 0.61, -1.29, 1500.0 };
+    const Vec3 v_ned(10.0, -5.0, 1.0);
+    CHECK(m.gnssPositionLci(fix, 0.3) == m.gnssPositionLCI(fix, 0.3));
+    CHECK(m.gnssVelocityLci(fix, v_ned, 0.3) == m.gnssVelocityLCI(fix, v_ned, 0.3));
+    CHECK(m.nedToLci(fix, 0.3) == m.nedToLCI(fix, 0.3));
 }
 #if defined(_MSC_VER)
 #pragma warning(pop)

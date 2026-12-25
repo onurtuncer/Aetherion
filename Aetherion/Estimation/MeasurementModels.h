@@ -37,7 +37,7 @@
 //                     y_m = R^T m_L + b_m + noise
 //                   with m_L the reference field in LCI at the estimated
 //                   position and time (a field model such as the World
-//                   Magnetic Model, rotated by nedToLci) and b_m the
+//                   Magnetic Model, rotated by nedToLCI) and b_m the
 //                   magnetometer bias block: residual hard iron plus sensor
 //                   offset. m_L is an input: the caller evaluates the field
 //                   model. Its dependence on the position error is left out:
@@ -71,7 +71,7 @@
 //                      H[b_m] = I                      H[b_m] = I
 //                      R_meas = sigma^2 I              same R_meas
 //
-// Sigma_L is the measurement covariance in LCI; nedToLci() maps the NED
+// Sigma_L is the measurement covariance in LCI; nedToLCI() maps the NED
 // accuracies the receiver reports into it. Every H here is checked against
 // central differences of the nonlinear maps, and through CppAD, in
 // tests/Estimation/test_MeasurementModels.cpp.
@@ -168,26 +168,26 @@ namespace Aetherion::Estimation {
         // era_rad is the Earth rotation angle at the fix's time,
         // frame().earthRotationAngle(t - t0).
 
-        [[nodiscard]] Vec3 gnssPositionLci(const GnssFix<S>& fix, const S& era_rad) const
+        [[nodiscard]] Vec3 gnssPositionLCI(const GnssFix<S>& fix, const S& era_rad) const
         {
             const auto r_E = Coordinate::GeodeticToECEF(fix.lat_rad, fix.lon_rad, fix.height_m);
             const auto r_W = Coordinate::ECEFToECI(r_E, era_rad);
-            return frame_.toLci(Vec3(r_W[0], r_W[1], r_W[2]));
+            return frame_.toLCI(Vec3(r_W[0], r_W[1], r_W[2]));
         }
 
-        [[nodiscard]] Vec3 gnssVelocityLci(const GnssFix<S>& fix, const Vec3& v_ned, const S& era_rad) const
+        [[nodiscard]] Vec3 gnssVelocityLCI(const GnssFix<S>& fix, const Vec3& v_ned, const S& era_rad) const
         {
             const auto r_E = Coordinate::GeodeticToECEF(fix.lat_rad, fix.lon_rad, fix.height_m);
             const auto v_E = Coordinate::NEDToECEF(std::array<S, 3>{ v_ned[0], v_ned[1], v_ned[2] }, fix.lat_rad, fix.lon_rad);
             const S w = S(Environment::WGS84::kRotationRate_rad_s);
             const std::array<S, 3> v_inertial_E{ v_E[0] - w * r_E[1], v_E[1] + w * r_E[0], v_E[2] }; // + w_e x r_E
             const auto v_W = Coordinate::ECEFToECI(v_inertial_E, era_rad);
-            return frame_.rotateToLci(Vec3(v_W[0], v_W[1], v_W[2]));
+            return frame_.rotateToLCI(Vec3(v_W[0], v_W[1], v_W[2]));
         }
 
         /// Rotation NED(fix) -> LCI, for mapping the receiver's NED accuracies:
         /// Sigma_L = C Sigma_NED C^T.
-        [[nodiscard]] Mat3 nedToLci(const GnssFix<S>& fix, const S& era_rad) const
+        [[nodiscard]] Mat3 nedToLCI(const GnssFix<S>& fix, const S& era_rad) const
         {
             const auto R = Coordinate::NEDToInertialRotationMatrix(fix.lat_rad, fix.lon_rad, era_rad); // row-major, NED -> ECI
             Mat3 R_WN;
@@ -195,6 +195,23 @@ namespace Aetherion::Estimation {
                 for (int c = 0; c < 3; ++c)
                     R_WN(r, c) = R[3 * r + c];
             return frame_.R_WL.transpose() * R_WN;
+        }
+
+        /// Former names of gnssPositionLCI, gnssVelocityLCI and nedToLCI, kept so that existing code still
+        /// compiles (with a warning).
+        [[deprecated("renamed to gnssPositionLCI")]] [[nodiscard]] Vec3 gnssPositionLci(const GnssFix<S>& fix,
+            const S& era_rad) const
+        {
+            return gnssPositionLCI(fix, era_rad);
+        }
+        [[deprecated("renamed to gnssVelocityLCI")]] [[nodiscard]] Vec3 gnssVelocityLci(const GnssFix<S>& fix,
+            const Vec3& v_ned, const S& era_rad) const
+        {
+            return gnssVelocityLCI(fix, v_ned, era_rad);
+        }
+        [[deprecated("renamed to nedToLCI")]] [[nodiscard]] Mat3 nedToLci(const GnssFix<S>& fix, const S& era_rad) const
+        {
+            return nedToLCI(fix, era_rad);
         }
 
         // ---- nonlinear h(x) --------------------------------------------------------
@@ -227,7 +244,7 @@ namespace Aetherion::Estimation {
             const S D32 = D * Math::sqrt_s(D);
             const Vec3 e_z(S(0), S(0), S(1));
             const Vec3 grad_W = r_hat + (b * e2 * s / (D32 * r)) * (e_z - s * r_hat);
-            return frame_.rotateToLci(grad_W);
+            return frame_.rotateToLCI(grad_W);
         }
 
         // ---- linearised updates ----------------------------------------------------

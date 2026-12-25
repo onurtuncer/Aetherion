@@ -164,7 +164,7 @@ TEST_CASE("Truth -> LCI state and back to NED Euler angles", "[estimation][repla
     REQUIRE(e1[2] == Catch::Approx(g1.roll_rad).margin(1e-9));
     // and the position is where the GNSS mapping puts the same fix.
     const MeasurementModels<double> m(frame);
-    REQUIRE((x1.X.p - m.gnssPositionLci({ g1.lat_rad, g1.lon_rad, g1.alt_m }, frame.earthRotationAngle(100.0))).norm() <
+    REQUIRE((x1.X.p - m.gnssPositionLCI({ g1.lat_rad, g1.lon_rad, g1.alt_m }, frame.earthRotationAngle(100.0))).norm() <
             1e-9);
 }
 
