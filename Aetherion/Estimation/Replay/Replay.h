@@ -522,6 +522,8 @@ namespace Aetherion::Estimation::Replay {
                         nisB += u.nis / u.dim;
                         ++nB;
                         break;
+                    case MeasurementId::Magnetometer:
+                        break; // replay() refuses such a configuration
                 }
             }
             S.nisGnssPosition = nP ? nisP / static_cast<double>(nP) : 0.0;
@@ -764,6 +766,8 @@ namespace Aetherion::Estimation::Replay {
             throw std::runtime_error("replay: no IMU samples");
         if (logs.truth.empty())
             throw std::runtime_error("replay: no truth");
+        if (cfg.has(MeasurementId::Magnetometer))
+            throw std::runtime_error("replay: the log contract has no magnetometer log yet");
 
         ReplayResult res;
         res.summary.convention = C;

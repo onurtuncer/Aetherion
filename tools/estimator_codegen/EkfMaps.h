@@ -36,6 +36,8 @@
 //                   out [z (3), h (3 x n), r (3 x 3)]
 //   barometer       in  [state, y (pressure altitude, m), meas_sigma, frame]
 //                   out [z (1), h (1 x n), r (1)]
+//   magnetometer    in  [state, y (body, uT), ref_field (LCI, uT), meas_sigma]
+//                   out [z (3), h (3 x n), r (3 x 3)]
 //   retract         the update's state correction x <- retract<C>(x, delta)
 //                   in  [state, delta (n)]
 //                   out [state]
@@ -44,8 +46,9 @@
 // nothing here names a state index. A measurement function exists only if the
 // configuration carries the measurement.
 //
-// Packing. The nominal state is [R (9), v, p, b_g, b_a, b_p] (StateLayout; a
-// state always carries every library block, see EstimationState.h). The LCI
+// Packing. The nominal state is [R (9), v, p, b_g, b_a, b_p], 22 entries, with
+// b_m (3) appended if the configuration carries the magnetometer bias
+// (StateLayout::dim). The first 22 are there whether carried or not. The LCI
 // frame is [r_W0 (3), R_WL (9)]; era0 is not an input because no generated
 // function uses it (measurements arrive in LCI, as at the InvariantEKF
 // interface). All matrices are row-major, the natural order for C.
@@ -74,11 +77,12 @@ namespace Aetherion::Estimation::CodeGen {
         GnssPosition,
         GnssVelocity,
         Barometer,
+        Magnetometer,
         Retract
     };
 
-    inline constexpr std::array<Function, 6> kFunctions{ Function::Propagate, Function::Transition,
-        Function::GnssPosition, Function::GnssVelocity, Function::Barometer, Function::Retract };
+    inline constexpr std::array<Function, 7> kFunctions{ Function::Propagate, Function::Transition,
+        Function::GnssPosition, Function::GnssVelocity, Function::Barometer, Function::Magnetometer, Function::Retract };
 
     /// C identifier stem of a function.
     [[nodiscard]] constexpr std::string_view name(Function f)
@@ -94,6 +98,8 @@ namespace Aetherion::Estimation::CodeGen {
                 return "gnss_velocity";
             case Function::Barometer:
                 return "barometer";
+            case Function::Magnetometer:
+                return "magnetometer";
             case Function::Retract:
                 return "retract";
         }
@@ -111,6 +117,8 @@ namespace Aetherion::Estimation::CodeGen {
                 return cfg.has(MeasurementId::GnssVelocity);
             case Function::Barometer:
                 return cfg.has(MeasurementId::Barometer);
+            case Function::Magnetometer:
+                return cfg.has(MeasurementId::Magnetometer);
             default:
                 return true;
         }
@@ -124,7 +132,10 @@ namespace Aetherion::Estimation::CodeGen {
         inline constexpr int kGyroBias = 15;  ///< [rad/s], body
         inline constexpr int kAccelBias = 18; ///< [m/s^2], body
         inline constexpr int kBaroBias = 21;  ///< [m] of pressure altitude
-        inline constexpr int kDim = 22;
+        inline constexpr int kMagBias = 22;   ///< [uT], body; only if the configuration carries it
+
+        /// Packed size: 22, or 25 with the magnetometer bias.
+        [[nodiscard]] constexpr int dim(const Configuration& cfg) { return cfg.has(BlockId::MagBias) ? 25 : 22; }
     } // namespace StateLayout
 
     /// Packed LCI frame: offsets and total size.
@@ -144,7 +155,7 @@ namespace Aetherion::Estimation::CodeGen {
     [[nodiscard]] inline std::vector<Segment> inputSegments(const Configuration& cfg, Function f)
     {
         const int n = cfg.dimension();
-        const Segment state{ "state", StateLayout::kDim };
+        const Segment state{ "state", StateLayout::dim(cfg) };
         const Segment frame{ "frame", FrameLayout::kDim };
         switch (f) {
             case Function::Propagate:
@@ -156,6 +167,8 @@ namespace Aetherion::Estimation::CodeGen {
                 return { state, { "y", 3 }, { "meas_cov", 9 } };
             case Function::Barometer:
                 return { state, { "y", 1 }, { "meas_sigma", 1 }, frame };
+            case Function::Magnetometer:
+                return { state, { "y", 3 }, { "ref_field", 3 }, { "meas_sigma", 1 } };
             case Function::Retract:
                 return { state, { "delta", n } };
         }
@@ -168,11 +181,12 @@ namespace Aetherion::Estimation::CodeGen {
         switch (f) {
             case Function::Propagate:
             case Function::Retract:
-                return { { "state", StateLayout::kDim } };
+                return { { "state", StateLayout::dim(cfg) } };
             case Function::Transition:
                 return { { "phi", n * n }, { "qd", n * n } };
             case Function::GnssPosition:
             case Function::GnssVelocity:
+            case Function::Magnetometer:
                 return { { "z", 3 }, { "h", 3 * n }, { "r", 9 } };
             case Function::Barometer:
                 return { { "z", 1 }, { "h", n }, { "r", 1 } };
@@ -211,13 +225,16 @@ namespace Aetherion::Estimation::CodeGen {
     }
 
     template <class S>
-    void appendState(const EstimationState<S>& x, std::vector<S>& out)
+    void appendState(const Configuration& cfg, const EstimationState<S>& x, std::vector<S>& out)
     {
         appendRowMajor(x.X.R, out);
         for (const Eigen::Matrix<S, 3, 1>* v : { &x.X.v, &x.X.p, &x.gyroBias, &x.accelBias })
             for (int i = 0; i < 3; ++i)
                 out.push_back((*v)[i]);
         out.push_back(x.baroBias);
+        if (cfg.has(BlockId::MagBias))
+            for (int i = 0; i < 3; ++i)
+                out.push_back(x.magBias[i]);
     }
 
     template <class S>
@@ -238,7 +255,7 @@ namespace Aetherion::Estimation::CodeGen {
     }
 
     template <class S>
-    [[nodiscard]] EstimationState<S> readState(const std::vector<S>& in, int o)
+    [[nodiscard]] EstimationState<S> readState(const Configuration& cfg, const std::vector<S>& in, int o)
     {
         EstimationState<S> x;
         x.X.R = readMat3(in, o + StateLayout::kAttitude);
@@ -247,6 +264,8 @@ namespace Aetherion::Estimation::CodeGen {
         x.gyroBias = readVec3(in, o + StateLayout::kGyroBias);
         x.accelBias = readVec3(in, o + StateLayout::kAccelBias);
         x.baroBias = in[static_cast<std::size_t>(o + StateLayout::kBaroBias)];
+        if (cfg.has(BlockId::MagBias))
+            x.magBias = readVec3(in, o + StateLayout::kMagBias);
         return x;
     }
 
@@ -259,10 +278,10 @@ namespace Aetherion::Estimation::CodeGen {
         return f;
     }
 
-    [[nodiscard]] inline std::vector<double> packState(const EstimationState<double>& x)
+    [[nodiscard]] inline std::vector<double> packState(const Configuration& cfg, const EstimationState<double>& x)
     {
         std::vector<double> out;
-        appendState(x, out);
+        appendState(cfg, x, out);
         return out;
     }
 
@@ -299,7 +318,7 @@ namespace Aetherion::Estimation::CodeGen {
                 Qc(i, i) = in[static_cast<std::size_t>(q + i)];
             MatXS<S> Phi, Qd;
             const S dt = in[static_cast<std::size_t>(offsetOf(seg, "dt"))];
-            (void)model.template step<C>(cfg, readState(in, 0), readImu(in, seg), dt, Qc, Phi, Qd);
+            (void)model.template step<C>(cfg, readState(cfg, in, 0), readImu(in, seg), dt, Qc, Phi, Qd);
             appendRowMajor(Phi, out);
             appendRowMajor(Qd, out);
         }
@@ -308,7 +327,7 @@ namespace Aetherion::Estimation::CodeGen {
         void measurement(const Configuration& cfg, Function f, const std::vector<S>& in, std::vector<S>& out)
         {
             const std::vector<Segment> seg = inputSegments(cfg, f);
-            const EstimationState<S> x = readState(in, 0);
+            const EstimationState<S> x = readState(cfg, in, 0);
             const int y = offsetOf(seg, "y");
             VecXS<S> z;
             MatXS<S> H, R;
@@ -316,6 +335,11 @@ namespace Aetherion::Estimation::CodeGen {
                 const MeasurementModels<S> models(readFrame(in, offsetOf(seg, "frame")));
                 const S sigma = in[static_cast<std::size_t>(offsetOf(seg, "meas_sigma"))];
                 models.template barometer<C>(cfg, x, in[static_cast<std::size_t>(y)], sigma, z, H, R);
+            } else if (f == Function::Magnetometer) {
+                const MeasurementModels<S> models{ LciFrame<S>{} }; // the field is in LCI already
+                const S sigma = in[static_cast<std::size_t>(offsetOf(seg, "meas_sigma"))];
+                models.template magnetometer<C>(
+                    cfg, x, readVec3(in, y), readVec3(in, offsetOf(seg, "ref_field")), sigma, z, H, R);
             } else {
                 // The GNSS models do not use the frame: the fix is in LCI already.
                 const MeasurementModels<S> models{ LciFrame<S>{} };
@@ -345,7 +369,7 @@ namespace Aetherion::Estimation::CodeGen {
             case Function::Propagate: {
                 const StrapdownProcessModel<S> model(readFrame(in, offsetOf(seg, "frame")));
                 const S dt = in[static_cast<std::size_t>(offsetOf(seg, "dt"))];
-                appendState(model.propagate(readState(in, 0), detail::readImu(in, seg), dt), out);
+                appendState(cfg, model.propagate(readState(cfg, in, 0), detail::readImu(in, seg), dt), out);
                 break;
             }
             case Function::Transition:
@@ -357,7 +381,7 @@ namespace Aetherion::Estimation::CodeGen {
                 detail::VecXS<S> delta(n);
                 for (int i = 0; i < n; ++i)
                     delta[i] = in[static_cast<std::size_t>(o + i)];
-                appendState(readState(in, 0).template retract<C>(cfg, delta), out);
+                appendState(cfg, readState(cfg, in, 0).template retract<C>(cfg, delta), out);
                 break;
             }
             default:

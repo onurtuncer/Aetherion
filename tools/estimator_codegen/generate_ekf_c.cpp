@@ -20,7 +20,7 @@
 //
 //   generate_ekf_c --out <dir> --banner <file> --generator-commit <sha>
 //                  --cppadcg-version <version>
-//                  [--config nav-baro-gnss16] [--convention ri|li]
+//                  [--config nav-baro-gnss16|nav-baro-gnss-mag19] [--convention ri|li]
 //                  [--stem aeth_ekf]
 //
 // The banner (project, copyright, SPDX identifier) is an input, never
@@ -83,13 +83,15 @@ namespace {
 
     constexpr std::string_view kUsage =
         "usage: generate_ekf_c --out <dir> --banner <file> --generator-commit <sha> --cppadcg-version <version>\n"
-        "                      [--config nav-baro-gnss16] [--convention ri|li] [--stem aeth_ekf]\n";
+        "                      [--config nav-baro-gnss16|nav-baro-gnss-mag19] [--convention ri|li] [--stem aeth_ekf]\n";
 
     /// The configurations the tool knows by name.
     const Est::Configuration& configuration(const std::string& configName)
     {
         if (configName == "nav-baro-gnss16") return Est::kNavBaroGnss16;
-        throw std::invalid_argument("unknown configuration '" + configName + "' (known: nav-baro-gnss16)");
+        if (configName == "nav-baro-gnss-mag19") return Est::kNavBaroGnssMag19;
+        throw std::invalid_argument(
+            "unknown configuration '" + configName + "' (known: nav-baro-gnss16, nav-baro-gnss-mag19)");
     }
 
     bool isIdentifier(const std::string& s)
@@ -198,13 +200,14 @@ namespace {
         x.gyroBias = Eigen::Vector3d(0.002, -0.001, 0.0015);
         x.accelBias = Eigen::Vector3d(0.05, -0.02, 0.03);
         x.baroBias = 12.0;
+        x.magBias = Eigen::Vector3d(0.8, -0.5, 0.3);
         const std::vector<double> frame =
             CG::packFrame(Est::LciFrame<double>::FromGeodetic(36.0192 * deg, -75.6744 * deg, 3.0, 0.3));
 
         std::vector<double> in;
         for (const CG::Segment& s : CG::inputSegments(cfg, f)) {
             if (s.name == "state")
-                CG::appendState(x, in);
+                CG::appendState(cfg, x, in);
             else if (s.name == "frame")
                 in.insert(in.end(), frame.begin(), frame.end());
             else if (s.name == "dt")
@@ -303,13 +306,14 @@ namespace {
                 define(h, P + "NOISE_" + upper(s.name) + "_WALK_OFFSET", k);
 
         h << "\n/* Packed nominal state. Matrices are row-major everywhere. */\n";
-        define(h, P + "STATE_DIM", CG::StateLayout::kDim);
+        define(h, P + "STATE_DIM", CG::StateLayout::dim(cfg));
         define(h, P + "STATE_ATTITUDE", CG::StateLayout::kAttitude);
         define(h, P + "STATE_VELOCITY", CG::StateLayout::kVelocity);
         define(h, P + "STATE_POSITION", CG::StateLayout::kPosition);
         define(h, P + "STATE_GYRO_BIAS", CG::StateLayout::kGyroBias);
         define(h, P + "STATE_ACCEL_BIAS", CG::StateLayout::kAccelBias);
         define(h, P + "STATE_BARO_BIAS", CG::StateLayout::kBaroBias);
+        if (cfg.has(Est::BlockId::MagBias)) define(h, P + "STATE_MAG_BIAS", CG::StateLayout::kMagBias);
 
         h << "\n/* Packed LCI frame: ECI position of the origin (3), rotation LCI -> ECI (3 x 3). */\n";
         define(h, P + "FRAME_DIM", CG::FrameLayout::kDim);
