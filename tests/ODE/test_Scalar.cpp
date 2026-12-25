@@ -267,11 +267,11 @@ TEST_CASE("Scalar.tiny_s: a positive sqrt guard for every scalar, unchanged for 
     // float, and AD<float> through its base: 1e-300 underflows to 0 there and the guard would vanish
     // (ADR-0005 inventory, finding 5). Both now get the smallest normal float, which is positive.
     REQUIRE(Math::tiny_s<float>() == std::numeric_limits<float>::min());
-    REQUIRE(Math::tiny_s<float>() > 0.0f);
+    REQUIRE(Math::tiny_s<float>() > 0.0F);
     REQUIRE(CppAD::Value(Math::tiny_s<CppAD::AD<float>>()) == std::numeric_limits<float>::min());
 
     // What the guard is for: d/dx sqrt(x + tiny) at x = 0 is finite.
-    REQUIRE(std::isfinite(0.5f / std::sqrt(0.0f + Math::tiny_s<float>())));
+    REQUIRE(std::isfinite(0.5F / std::sqrt(0.0F + Math::tiny_s<float>())));
 }
 
 TEST_CASE("Scalar.so3_ABC used in SO(3) exp: matches Eigen::AngleAxis", "[scalar][so3][se3][eigen]")
