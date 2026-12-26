@@ -12,7 +12,7 @@
 // (sensor fusion step 5; doc/sensor_fusion.rst "Kinematics" and "Error
 // convention"). With the IMU readings w~, a~ (inertial rate and specific
 // force, body frame), the bias-corrected w = w~ - b_g, a = a~ - b_a and
-// gravity g_L(p) of LciFrame.h:
+// gravity g_L(p) of LCIFrame.h:
 //
 //   R_dot = R [w]x,   v_dot = R a + g_L(p),   p_dot = v,   b_dot = white.
 //
@@ -66,7 +66,7 @@
 #include <Aetherion/Estimation/Blocks.h>
 #include <Aetherion/Estimation/Configuration.h>
 #include <Aetherion/Estimation/EstimationState.h>
-#include <Aetherion/Estimation/LciFrame.h>
+#include <Aetherion/Estimation/LCIFrame.h>
 #include <Aetherion/Math/SE23.h>
 #include <Aetherion/Math/Lie/SO3.h>
 #include <Aetherion/Spatial/Skew.h>
@@ -128,11 +128,11 @@ namespace Aetherion::Estimation {
         using MatX = Eigen::Matrix<S, Eigen::Dynamic, Eigen::Dynamic>;
         using State = EstimationState<S>;
 
-        explicit StrapdownProcessModel(LciFrame<S> frame)
+        explicit StrapdownProcessModel(LCIFrame<S> frame)
             : frame_(std::move(frame))
         {}
 
-        [[nodiscard]] const LciFrame<S>& frame() const { return frame_; }
+        [[nodiscard]] const LCIFrame<S>& frame() const { return frame_; }
 
         /// One step of the nonlinear model. Biases are random walks: their mean
         /// propagation is the identity.
@@ -271,7 +271,7 @@ namespace Aetherion::Estimation {
         }
 
     private:
-        LciFrame<S> frame_;
+        LCIFrame<S> frame_;
     };
 
 } // namespace Aetherion::Estimation

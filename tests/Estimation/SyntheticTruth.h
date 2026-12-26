@@ -32,7 +32,7 @@
 #include <Eigen/Dense>
 
 #include <Aetherion/Estimation/EstimationState.h>
-#include <Aetherion/Estimation/LciFrame.h>
+#include <Aetherion/Estimation/LCIFrame.h>
 #include <Aetherion/Estimation/ProcessModel.h>
 #include <Aetherion/Math/Lie/SO3.h>
 
@@ -117,7 +117,7 @@ namespace Aetherion::Estimation::Testing {
             return x;
         }
 
-        [[nodiscard]] Vec3 accelerationLci(double t) const
+        [[nodiscard]] Vec3 accelerationLCI(double t) const
         {
             const double psi = psiDot * t;
             return { -V * psiDot * std::sin(psi), V * psiDot * std::cos(psi), 0.0 };
@@ -136,10 +136,10 @@ namespace Aetherion::Estimation::Testing {
         }
 
         /// The ideal IMU of this truth at time t: inertial rate and specific force, body frame.
-        [[nodiscard]] ImuSample<double> imu(double t, const LciFrame<double>& frame) const
+        [[nodiscard]] ImuSample<double> imu(double t, const LCIFrame<double>& frame) const
         {
             const EstimationState<double> x = at(t);
-            return { bodyRate(t), x.X.R.transpose() * (accelerationLci(t) - frame.gravity(x.X.p)) };
+            return { bodyRate(t), x.X.R.transpose() * (accelerationLCI(t) - frame.gravity(x.X.p)) };
         }
     };
 

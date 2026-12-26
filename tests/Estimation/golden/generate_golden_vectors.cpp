@@ -111,7 +111,7 @@ namespace {
     Golden::File build(const Est::Configuration& cfg, const std::string& configName, double duration)
     {
         namespace SO3 = Aetherion::Math::Lie::SO3;
-        const Est::LciFrame<double> frame = Est::LciFrame<double>::FromGeodetic(41.1 * kDeg, 29.0 * kDeg, 120.0, 1.2);
+        const Est::LCIFrame<double> frame = Est::LCIFrame<double>::FromGeodetic(41.1 * kDeg, 29.0 * kDeg, 120.0, 1.2);
         const Est::ProcessNoise<double> noise{ 2e-4, 5e-3, 2e-6, 2e-5, 0.05, 1e-3 }; // the replay default
         const SyntheticTruth truth;
         PortableGaussian g(20261120);
@@ -119,7 +119,7 @@ namespace {
         const Vector3d gyroBias(1e-3, -5e-4, 8e-4), accelBias(0.03, -0.02, 0.04);
         const double baroBias = 5.0;
         const Vector3d magBias(1.2, -0.7, 0.9);     // [uT], body
-        const Vector3d fieldLci(-30.0, 25.0, 28.0); // [uT]: the size of the Earth's field, not a place's
+        const Vector3d fieldLCI(-30.0, 25.0, 28.0); // [uT]: the size of the Earth's field, not a place's
 
         Est::InvariantEKF<double, C> ekf(cfg, frame, noise);
         Golden::File f;
@@ -187,9 +187,9 @@ namespace {
                 at.magBias = magBias;
                 Golden::Record r;
                 r.kind = "magnetometer";
-                append(r.input, Est::MeasurementModels<double>::predictMagnetometer(at, fieldLci) +
+                append(r.input, Est::MeasurementModels<double>::predictMagnetometer(at, fieldLCI) +
                                     g.vector(kMagSigma, kMagSigma, kMagSigma));
-                append(r.input, fieldLci);
+                append(r.input, fieldLCI);
                 r.input.push_back(kMagSigma);
                 f.records.push_back(r);
             }

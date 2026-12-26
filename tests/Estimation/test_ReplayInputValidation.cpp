@@ -201,7 +201,7 @@ TEST_CASE("EKF: an update whose R is not a covariance is refused and changes not
     "[estimation][ekf][validation][regression]")
 {
     const Configuration cfg({ BlockId::NavCore }, { MeasurementId::GnssPosition });
-    InvariantEKF<double, ErrorConvention::LeftInvariant> k(cfg, LciFrame<double>::FromGeodetic(0, 0, 0, 0), {});
+    InvariantEKF<double, ErrorConvention::LeftInvariant> k(cfg, LCIFrame<double>::FromGeodetic(0, 0, 0, 0), {});
     k.initialise({}, Eigen::MatrixXd::Identity(9, 9));
     const Eigen::MatrixXd P0 = k.covariance();
 
@@ -242,7 +242,7 @@ TEST_CASE("EKF: an update whose R is not a covariance is refused and changes not
         const Eigen::Matrix3d spread = C * D * C.transpose(); // not symmetrised on purpose
         for (const Eigen::Matrix3d& ok : { Eigen::Matrix3d(1e-10 * Eigen::Matrix3d::Identity()), spread })
         {
-            InvariantEKF<double, ErrorConvention::LeftInvariant> k2(cfg, LciFrame<double>::FromGeodetic(0, 0, 0, 0), {});
+            InvariantEKF<double, ErrorConvention::LeftInvariant> k2(cfg, LCIFrame<double>::FromGeodetic(0, 0, 0, 0), {});
             k2.initialise({}, Eigen::MatrixXd::Identity(9, 9));
             const auto u2 = k2.updateGnssPosition(Eigen::Vector3d::Zero(), ok);
             CHECK(u2.applied);

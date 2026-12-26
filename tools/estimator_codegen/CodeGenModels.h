@@ -142,12 +142,12 @@ namespace Aetherion::Estimation::CodeGenTest {
 
     /// Kitty Hawk, 3 m ellipsoidal height, an arbitrary ERA: the frame of
     /// test_ProcessModel.cpp and test_MeasurementModels.cpp.
-    inline LciFrame<double> testFrame() { return LciFrame<double>::FromGeodetic(36.0192 * kDeg, -75.6744 * kDeg, 3.0, 0.3); }
+    inline LCIFrame<double> testFrame() { return LCIFrame<double>::FromGeodetic(36.0192 * kDeg, -75.6744 * kDeg, 3.0, 0.3); }
 
     template <class S>
-    LciFrame<S> castFrame(const LciFrame<double>& f)
+    LCIFrame<S> castFrame(const LCIFrame<double>& f)
     {
-        LciFrame<S> g;
+        LCIFrame<S> g;
         g.r_W0 = f.r_W0.template cast<S>();
         g.R_WL = f.R_WL.template cast<S>();
         g.era0_rad = S(f.era0_rad);
@@ -275,7 +275,7 @@ namespace Aetherion::Estimation::CodeGenTest {
     using MatXS = Eigen::Matrix<S, Eigen::Dynamic, Eigen::Dynamic>;
 
     template <ErrorConvention C, class S>
-    std::vector<S> evaluateConvention(Map map, const LciFrame<S>& frame, const std::vector<S>& in)
+    std::vector<S> evaluateConvention(Map map, const LCIFrame<S>& frame, const std::vector<S>& in)
     {
         std::vector<S> out;
         if (map == Map::ProcessStep) {
@@ -346,7 +346,7 @@ namespace Aetherion::Estimation::CodeGenTest {
 
     /// Evaluate model m on scalar S.
     template <class S>
-    std::vector<S> evaluate(const ModelSpec& m, const LciFrame<S>& frame, const std::vector<S>& in)
+    std::vector<S> evaluate(const ModelSpec& m, const LCIFrame<S>& frame, const std::vector<S>& in)
     {
         std::vector<S> out = m.convention == kRI ? evaluateConvention<kRI>(m.map, frame, in)
                                                  : evaluateConvention<kLI>(m.map, frame, in);

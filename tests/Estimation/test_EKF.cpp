@@ -39,7 +39,7 @@ namespace {
     constexpr double kDeg = std::numbers::pi / 180.0;
     const Configuration& cfg = kNavBaroGnss16;
 
-    LciFrame<double> testFrame() { return LciFrame<double>::FromGeodetic(36.0192 * kDeg, -75.6744 * kDeg, 3.0, 0.3); }
+    LCIFrame<double> testFrame() { return LCIFrame<double>::FromGeodetic(36.0192 * kDeg, -75.6744 * kDeg, 3.0, 0.3); }
 
     // The manoeuvring analytic truth and the platform-independent Gaussian
     // generator shared with the replay test; see SyntheticTruth.h for why the
@@ -79,7 +79,7 @@ namespace {
         double T,
         unsigned seed)
     {
-        const LciFrame<double> frame = testFrame();
+        const LCIFrame<double> frame = testFrame();
         const MeasurementModels<double> meas(frame);
         const ProcessNoise<double> q{ sn.gyroNoise, sn.accelNoise, 2e-6, 2e-5, 0.05 };
         InvariantEKF<double, C> ekf(cfg, frame, q);
@@ -250,7 +250,7 @@ TEST_CASE("Exact sensors and exact start: the filter stays on the truth", "[esti
     sn.accelBias.setZero();
     sn.baroBias = 0.0;
 
-    const LciFrame<double> frame = testFrame();
+    const LCIFrame<double> frame = testFrame();
     const ProcessNoise<double> q{ 1e-5, 1e-4, 1e-7, 1e-6, 1e-3 };
     InvariantEKF<double, ErrorConvention::RightInvariant> ekf(cfg, frame, q);
     ekf.initialise(truth.at(0.0), MatX::Identity(16, 16) * 1e-6);

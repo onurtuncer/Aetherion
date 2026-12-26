@@ -714,7 +714,7 @@ namespace Aetherion::Estimation::Replay {
         [[nodiscard]] StateRow recordRow(const InvariantEKF<double, C>& ekf,
             const Configuration& cfg,
             const std::vector<TruthRecord>& truth,
-            const LciFrame<double>& frame,
+            const LCIFrame<double>& frame,
             double t,
             const ImuSample<double>& u)
         {
@@ -780,8 +780,8 @@ namespace Aetherion::Estimation::Replay {
         const TimeBaseFit& fit = res.summary.timeBase;
 
         // Frame and filter.
-        const LciFrame<double> frame =
-            LciFrame<double>::FromGeodetic(logs.run.lat0_deg * kDeg, logs.run.lon0_deg * kDeg, logs.run.alt0_m, 0.0);
+        const LCIFrame<double> frame =
+            LCIFrame<double>::FromGeodetic(logs.run.lat0_deg * kDeg, logs.run.lon0_deg * kDeg, logs.run.alt0_m, 0.0);
         const MeasurementModels<double> meas(frame);
         InvariantEKF<double, C> ekf(cfg, frame, opt.noise);
         const int n = cfg.dimension();
@@ -834,13 +834,13 @@ namespace Aetherion::Estimation::Replay {
                 }
                 const double era = frame.earthRotationAngle(e.t);
                 const GnssFix<double> fix{ g.lat_deg * kDeg, g.lon_deg * kDeg, g.alt_m };
-                const Eigen::Matrix3d C_LN = meas.nedToLci(fix, era);
+                const Eigen::Matrix3d C_LN = meas.nedToLCI(fix, era);
                 if (useGnssPos)
                 {
                     const double sh = (g.horizontalAccuracy_m > 0.0) ? opt.gnssHorizScale * g.horizontalAccuracy_m : opt.gnssHorizSigma_m;
                     const double sz = (g.verticalAccuracy_m > 0.0) ? opt.gnssVertScale * g.verticalAccuracy_m : opt.gnssVertSigma_m;
                     const Eigen::Matrix3d SigmaN = Eigen::Vector3d(sh * sh, sh * sh, sz * sz).asDiagonal();
-                    const auto r = ekf.updateGnssPosition(meas.gnssPositionLci(fix, era), C_LN * SigmaN * C_LN.transpose());
+                    const auto r = ekf.updateGnssPosition(meas.gnssPositionLCI(fix, era), C_LN * SigmaN * C_LN.transpose());
                     if (r.applied)
                     {
                         res.updates.push_back({ e.t, MeasurementId::GnssPosition, r.dim, r.nis });
@@ -853,7 +853,7 @@ namespace Aetherion::Estimation::Replay {
                     const double sv = (g.speedAccuracy_m_s > 0.0) ? opt.gnssVelScale * g.speedAccuracy_m_s : opt.gnssVelSigma_m_s;
                     const Eigen::Matrix3d SigmaV = Eigen::Matrix3d::Identity() * sv * sv;
                     const auto r =
-                        ekf.updateGnssVelocity(meas.gnssVelocityLci(fix, g.velNed_m_s, era), C_LN * SigmaV * C_LN.transpose());
+                        ekf.updateGnssVelocity(meas.gnssVelocityLCI(fix, g.velNed_m_s, era), C_LN * SigmaV * C_LN.transpose());
                     if (r.applied)
                     {
                         res.updates.push_back({ e.t, MeasurementId::GnssVelocity, r.dim, r.nis });

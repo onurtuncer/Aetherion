@@ -202,7 +202,7 @@ namespace {
         x.baroBias = 12.0;
         x.magBias = Eigen::Vector3d(0.8, -0.5, 0.3);
         const std::vector<double> frame =
-            CG::packFrame(Est::LciFrame<double>::FromGeodetic(36.0192 * deg, -75.6744 * deg, 3.0, 0.3));
+            CG::packFrame(Est::LCIFrame<double>::FromGeodetic(36.0192 * deg, -75.6744 * deg, 3.0, 0.3));
 
         std::vector<double> in;
         for (const CG::Segment& s : CG::inputSegments(cfg, f)) {

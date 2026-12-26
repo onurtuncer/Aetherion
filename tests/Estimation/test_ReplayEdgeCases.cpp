@@ -355,7 +355,7 @@ TEST_CASE("EKF: updates for measurements outside the configuration are not appli
 {
     constexpr double kDeg = std::numbers::pi / 180.0;
     const Configuration posOnly{ { BlockId::NavCore }, { MeasurementId::GnssPosition } };
-    const LciFrame<double> frame = LciFrame<double>::FromGeodetic(kLat0 * kDeg, kLon0 * kDeg, kAlt0, 0.0);
+    const LCIFrame<double> frame = LCIFrame<double>::FromGeodetic(kLat0 * kDeg, kLon0 * kDeg, kAlt0, 0.0);
     InvariantEKF<double, ErrorConvention::RightInvariant> ekf(posOnly, frame, ProcessNoise<double>{ 2e-4, 5e-3, 2e-6, 2e-5, 0.05 });
 
     const auto v = ekf.updateGnssVelocity(Eigen::Vector3d::Zero(), Eigen::Matrix3d::Identity());

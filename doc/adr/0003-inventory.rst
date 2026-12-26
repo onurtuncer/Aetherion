@@ -209,7 +209,7 @@ Behaviour found while writing the tests. Findings 1 to 3 have been addressed
    ``abs_s``, ``condexp_lt/le/gt/ge``, ``so3_ABC``, ``so3_Qcoeffs``) were
    in ``Math/Scalar.h`` but in the namespace ``Aetherion::ODE::RKMK::Core``;
    they are now in ``Aetherion::Math``. Their in-tree users (the Math group
-   headers, ``Estimation/LciFrame.h``, ``Estimation/MeasurementModels.h``,
+   headers, ``Estimation/LCIFrame.h``, ``Estimation/MeasurementModels.h``,
    ``ODE/RKMK/Core/Concepts.h``, ``ODE/RKMK/Core/Tableau.h`` and
    ``tests/ODE/test_Scalar.cpp``) were migrated. Only these twelve names
    moved: the rest of ``Core`` (Newton, tableaux, stage packing) is ODE code

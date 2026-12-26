@@ -63,8 +63,8 @@ namespace {
     Result run()
     {
         using MatS = Eigen::Matrix<S, Eigen::Dynamic, Eigen::Dynamic>;
-        const LciFrame<double> frameD = LciFrame<double>::FromGeodetic(36.0192 * kDeg, -75.6744 * kDeg, 3.0, 0.3);
-        LciFrame<S> frame;
+        const LCIFrame<double> frameD = LCIFrame<double>::FromGeodetic(36.0192 * kDeg, -75.6744 * kDeg, 3.0, 0.3);
+        LCIFrame<S> frame;
         frame.r_W0 = frameD.r_W0.template cast<S>();
         frame.R_WL = frameD.R_WL.template cast<S>();
         frame.era0_rad = static_cast<S>(frameD.era0_rad);

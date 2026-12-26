@@ -20,7 +20,7 @@
 //   R_LB = R_WL^T R_WE(t) R_EN(lat, lon) R_NB(yaw, pitch, roll)
 //
 // The NED velocity the host logs is Earth-relative; the transport term
-// makes it inertial, exactly as MeasurementModels::gnssVelocityLci does for
+// makes it inertial, exactly as MeasurementModels::gnssVelocityLCI does for
 // a fix. Heights are ellipsoidal (`out.alt_m` is the plant's geodetic
 // altitude). The Euler angles are singular at 90 deg pitch; that is the
 // rocket's problem (TODO-sensor-fusion.md), not the F-16 cases'.
@@ -34,7 +34,7 @@
 #include <Eigen/Dense>
 
 #include <Aetherion/Estimation/EstimationState.h>
-#include <Aetherion/Estimation/LciFrame.h>
+#include <Aetherion/Estimation/LCIFrame.h>
 #include <Aetherion/Estimation/MeasurementModels.h>
 
 namespace Aetherion::Estimation::Replay {
@@ -83,15 +83,15 @@ namespace Aetherion::Estimation::Replay {
     /// The navigation core of the truth in LCI; the bias members are left at
     /// zero. The replay fills them from the optional drawn-error columns when
     /// the truth log has them (Replay.h, recordRow).
-    [[nodiscard]] inline EstimationState<double> truthToState(const GeodeticTruth& g, const LciFrame<double>& frame)
+    [[nodiscard]] inline EstimationState<double> truthToState(const GeodeticTruth& g, const LCIFrame<double>& frame)
     {
         const double era = frame.earthRotationAngle(g.t);
         const MeasurementModels<double> m(frame);
         const GnssFix<double> fix{ g.lat_rad, g.lon_rad, g.alt_m };
 
         EstimationState<double> x;
-        x.X.p = m.gnssPositionLci(fix, era);
-        x.X.v = m.gnssVelocityLci(fix, g.vNed, era);
+        x.X.p = m.gnssPositionLCI(fix, era);
+        x.X.v = m.gnssVelocityLCI(fix, g.vNed, era);
         x.X.R = frame.R_WL.transpose() * rotationEciFromEcef(era) * rotationEcefFromNed(g.lat_rad, g.lon_rad) *
                 rotationNedFromBody(g.yaw_rad, g.pitch_rad, g.roll_rad);
         return x;
@@ -102,7 +102,7 @@ namespace Aetherion::Estimation::Replay {
     /// reported by rotating into the current local NED" means in practice.
     [[nodiscard]] inline Eigen::Vector3d eulerNedFromState(const EstimationState<double>& x,
         double t,
-        const LciFrame<double>& frame)
+        const LCIFrame<double>& frame)
     {
         const double era = frame.earthRotationAngle(t);
         const Eigen::Vector3d r_W = frame.toEci(x.X.p);

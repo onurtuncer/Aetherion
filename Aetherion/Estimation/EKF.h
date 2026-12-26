@@ -62,7 +62,7 @@
 #include <Aetherion/Estimation/Blocks.h>
 #include <Aetherion/Estimation/Configuration.h>
 #include <Aetherion/Estimation/EstimationState.h>
-#include <Aetherion/Estimation/LciFrame.h>
+#include <Aetherion/Estimation/LCIFrame.h>
 #include <Aetherion/Estimation/MeasurementModels.h>
 #include <Aetherion/Estimation/ProcessModel.h>
 #include <Aetherion/Spatial/Skew.h>
@@ -154,7 +154,7 @@ namespace Aetherion::Estimation {
         static constexpr ErrorConvention kConvention = C;
         static constexpr CovarianceForm kForm = Form;
 
-        InvariantEKF(Configuration cfg, LciFrame<S> frame, ProcessNoise<S> noise)
+        InvariantEKF(Configuration cfg, LCIFrame<S> frame, ProcessNoise<S> noise)
             : cfg_(cfg)
             , model_(frame)
             , measurements_(frame)
@@ -232,7 +232,7 @@ namespace Aetherion::Estimation {
             }
         }
 
-        /// GNSS position in LCI with its covariance in LCI (MeasurementModels::gnssPositionLci / nedToLci).
+        /// GNSS position in LCI with its covariance in LCI (MeasurementModels::gnssPositionLCI / nedToLCI).
         UpdateResult<S> updateGnssPosition(const Vec3& y_L, const Mat3& Sigma_L)
         {
             if (!cfg_.has(MeasurementId::GnssPosition))

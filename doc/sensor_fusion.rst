@@ -27,7 +27,7 @@ open, both options are given with their consequences.
    **Status (v0.19.0).** Step 2 (block scheme, vehicle configuration, log
    contract) is implemented in ``Aetherion/Estimation/Blocks.h``,
    ``Configuration.h`` and ``LogContract.h``. Step 5 is complete:
-   ``SE23.h`` (the group), ``LciFrame.h`` (the navigation frame and
+   ``SE23.h`` (the group), ``LCIFrame.h`` (the navigation frame and
    gravity), ``EstimationState.h`` (state, retract and error in both
    conventions), ``ProcessModel.h`` (strapdown propagation, error dynamics,
    discrete transition) and ``MeasurementModels.h`` (GNSS position and
@@ -624,7 +624,7 @@ convention as a template parameter of ``errorJacobians<C>()`` and
 ``error<C>()`` pair (:math:`X \leftarrow \Exp(\delta)\hat X` or
 :math:`\hat X \Exp(\delta)`; :math:`\xi = \Log(X\hat X^{-1})` or
 :math:`\Log(\hat X^{-1}X)`). Gravity is evaluated at the estimated position
-in the LCI frame (``LciFrame.h``, WGS-84 central + J2); its gradient enters
+in the LCI frame (``LCIFrame.h``, WGS-84 central + J2); its gradient enters
 the error dynamics with the central term only. The discrete transition is
 :math:`\Phi = I + \bar F\,dt + \tfrac12(\bar F\,dt)^2` with :math:`\bar F`
 the average of :math:`F` at the start and the end of the step, as the
@@ -938,10 +938,10 @@ one definition serves the double-precision reference filter (via CppAD
 Jacobians, :cite:`cppad`) and the code generator.
 
 Implementation (step 5). ``Aetherion/Estimation/MeasurementModels.h``
-provides the raw-to-LCI mappings (``gnssPositionLci``, ``gnssVelocityLci``
-with the transport term, ``nedToLci`` for the receiver's NED accuracies,
+provides the raw-to-LCI mappings (``gnssPositionLCI``, ``gnssVelocityLCI``
+with the transport term, ``nedToLCI`` for the receiver's NED accuracies,
 all through the Earth rotation angle at the fix's time,
-``LciFrame::earthRotationAngle``), the pressure-altitude inversion
+``LCIFrame::earthRotationAngle``), the pressure-altitude inversion
 ``pressureAltitude_m`` (the exact layer-by-layer inverse of
 ``US1976Atmosphere``, including the geopotential conversion and the
 above-ceiling decay), and the linearised updates ``gnssPosition<C>``,
@@ -1200,7 +1200,7 @@ again in ``test_ProcessModel.cpp`` (:ref:`sensor-fusion-step5`).
 
 **The gravity gradient.** In the LCI frame,
 :math:`G \approx (\mu/r^3)\,(3\hat r\hat r^{\mathsf T} - I)` (central
-term; ``LciFrame::gravityGradient`` omits J2 in the gradient, though not in
+term; ``LCIFrame::gravityGradient`` omits J2 in the gradient, though not in
 :math:`g` itself). Its largest eigenvalue, :math:`2\mu/r^3 \approx
 3\times10^{-6}\,\mathrm{s^{-2}}`, belongs to the vertical direction and is
 positive: a height error feeds a growing velocity error, the classical
@@ -1300,7 +1300,7 @@ vector:
        :math:`\sigma_b^2`
 
 :math:`\Sigma_L` is the receiver's NED covariance rotated into LCI
-(``nedToLci``). :math:`\nabla h` is the analytic gradient of the
+(``nedToLCI``). :math:`\nabla h` is the analytic gradient of the
 ellipsoidal height (``ellipsoidalHeightGradient``). The rows follow from
 the first-order physical errors given above:
 :math:`\delta p = \rho - [\hat p]_\times\phi` (RI) or :math:`\hat R\rho`
