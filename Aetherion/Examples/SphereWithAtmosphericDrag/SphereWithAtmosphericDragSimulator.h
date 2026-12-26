@@ -52,7 +52,7 @@ namespace Aetherion::Examples::SphereWithAtmosphericDrag {
                       ip,
                       FlightDynamics::J2GravityPolicy{},
                       FlightDynamics::DragOnlyAeroPolicy(aero_params.CD, aero_params.S)),
-                  std::move(initialState), opt)
+                  std::move(initialState), std::move(opt))
             , m_Theta0(theta0_rad)
         {
         }

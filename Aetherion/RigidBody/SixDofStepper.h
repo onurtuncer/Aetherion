@@ -35,6 +35,8 @@
 
 #include <Eigen/Core>
 
+#include <utility>
+
 namespace Aetherion::RigidBody {
 
     // --------------------------------------------------------------------------
@@ -117,7 +119,7 @@ namespace Aetherion::RigidBody {
             ODE::RKMK::Core::NewtonOptions opt = {})
             : vf_(std::move(vf))
             , integrator_(KinematicsField{}, vf_)
-            , opt_(opt)
+            , opt_(std::move(opt))
         {
         }
 
@@ -133,7 +135,7 @@ namespace Aetherion::RigidBody {
             requires ODE::RKMK::ConstructibleFromInertialParameters<VectorField>
             : vf_(ip)
             , integrator_(KinematicsField{}, vf_)
-            , opt_(opt)
+            , opt_(std::move(opt))
         {
         }
 

@@ -40,7 +40,7 @@ namespace Aetherion::Examples::DroppedSphere2DWindShear {
                       ip,
                       FlightDynamics::J2GravityPolicy{},
                       makeAeroPolicy(aero, ws, lat0_rad, lon0_rad)),
-                  std::move(initialState), opt)
+                  std::move(initialState), std::move(opt))
             , m_Theta0(theta0_rad)
             , m_Grad_N(ws.gradient_N_mps_m)
             , m_Grad_E(ws.gradient_E_mps_m)

@@ -41,7 +41,7 @@ namespace Aetherion::Examples::DroppedSphereSteadyWind {
                       ip,
                       FlightDynamics::J2GravityPolicy{},
                       makeDragPolicy(aero, wind, lat0_rad, lon0_rad)),
-                  std::move(initialState), opt)
+                  std::move(initialState), std::move(opt))
             , m_Theta0(theta0_rad)
             , m_WindNED(wind.north_mps, wind.east_mps, wind.down_mps)
         {
