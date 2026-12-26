@@ -47,7 +47,7 @@ namespace Aetherion::Examples::TumblingBrickNoDamping {
                       ip,
                       FlightDynamics::J2GravityPolicy{},
                       FlightDynamics::ZeroAeroPolicy{}),
-                  std::move(initialState), opt)
+                  std::move(initialState), std::move(opt))
             , m_Theta0(theta0_rad)
         {
         }

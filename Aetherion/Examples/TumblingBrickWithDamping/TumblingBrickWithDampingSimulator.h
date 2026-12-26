@@ -47,7 +47,7 @@ namespace Aetherion::Examples::TumblingBrickWithDamping {
                       FlightDynamics::BrickDampingAeroPolicy(
                           aero.CD, aero.S, aero.b, aero.cbar,
                           aero.Clp, aero.Cmq, aero.Cnr)),
-                  std::move(initialState), opt)
+                  std::move(initialState), std::move(opt))
             , m_Theta0(theta0_rad)
         {
         }

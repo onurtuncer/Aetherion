@@ -45,7 +45,7 @@ namespace Aetherion::Examples::DraglessSphere {
             double theta0_rad = 0.0,
             ODE::RKMK::Core::NewtonOptions opt = {})
             : ISimulator<DraglessSphereVF, Simulation::Snapshot1>(
-                  ip, std::move(initialState), opt)
+                  ip, std::move(initialState), std::move(opt))
             , m_Theta0(theta0_rad)
         {
         }
