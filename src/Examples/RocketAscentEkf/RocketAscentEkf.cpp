@@ -68,19 +68,19 @@ namespace {
     constexpr auto Full = CovarianceReset::Full;
 
     /// "mixed": state in double, covariance in float32.
-    constexpr Variant kVariants[] = {
-        { "double", "RI", "none", &flyFilter<double, double, RI, None> },
-        { "double", "LI", "none", &flyFilter<double, double, LI, None> },
-        { "double", "RI", "full", &flyFilter<double, double, RI, Full> },
-        { "double", "LI", "full", &flyFilter<double, double, LI, Full> },
-        { "mixed", "RI", "none", &flyFilter<double, float, RI, None> },
-        { "mixed", "LI", "none", &flyFilter<double, float, LI, None> },
-        { "mixed", "RI", "full", &flyFilter<double, float, RI, Full> },
-        { "mixed", "LI", "full", &flyFilter<double, float, LI, Full> },
-        { "float", "RI", "none", &flyFilter<float, float, RI, None> },
-        { "float", "LI", "none", &flyFilter<float, float, LI, None> },
-        { "float", "RI", "full", &flyFilter<float, float, RI, Full> },
-        { "float", "LI", "full", &flyFilter<float, float, LI, Full> },
+    constexpr std::array kVariants{
+        Variant{ "double", "RI", "none", &flyFilter<double, double, RI, None> },
+        Variant{ "double", "LI", "none", &flyFilter<double, double, LI, None> },
+        Variant{ "double", "RI", "full", &flyFilter<double, double, RI, Full> },
+        Variant{ "double", "LI", "full", &flyFilter<double, double, LI, Full> },
+        Variant{ "mixed", "RI", "none", &flyFilter<double, float, RI, None> },
+        Variant{ "mixed", "LI", "none", &flyFilter<double, float, LI, None> },
+        Variant{ "mixed", "RI", "full", &flyFilter<double, float, RI, Full> },
+        Variant{ "mixed", "LI", "full", &flyFilter<double, float, LI, Full> },
+        Variant{ "float", "RI", "none", &flyFilter<float, float, RI, None> },
+        Variant{ "float", "LI", "none", &flyFilter<float, float, LI, None> },
+        Variant{ "float", "RI", "full", &flyFilter<float, float, RI, Full> },
+        Variant{ "float", "LI", "full", &flyFilter<float, float, LI, Full> },
     };
 
     /// Mean or RMS over the second half of a run.
@@ -230,13 +230,14 @@ int main(int argc, char** argv)
                       << (x.X.v - truth.x.back().X.v).norm() << " m/s\n";
         }
 
-        const std::size_t nv = std::size(kVariants);
+        const std::size_t nv = kVariants.size();
         const auto total = nv * static_cast<std::size_t>(seeds);
         std::vector<Run> runs(total);
         std::atomic<std::size_t> next{ 0 };
         std::vector<std::exception_ptr> failures(static_cast<std::size_t>(threads));
         {
             std::vector<std::jthread> pool;
+            pool.reserve(static_cast<std::size_t>(threads));
             for (int w = 0; w < threads; ++w)
                 pool.emplace_back([&, w] {
                     try
