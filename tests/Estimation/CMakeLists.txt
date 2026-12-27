@@ -10,6 +10,7 @@ add_executable(
   test_ChartTransform.cpp
   test_JacobianCharts.cpp
   test_CovarianceForm.cpp
+  test_CovarianceReset.cpp
   test_EKF.cpp
   test_GoldenVectors.cpp
   test_LogContract.cpp

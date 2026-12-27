@@ -107,10 +107,12 @@ Group operations
      - ``test_LieJacobians`` (equals ``vee(X hat(a) X^-1)`` at a nonidentity
        element), ``test_ChartTransform``
    * - 9x9 differential of ``SE23::Exp``
-     - Not exposed by the library. The translational blocks follow from
-       ``J_l(phi)`` applied to ``nu`` and ``rho``
+     - ``SE23::LeftJacobian(xi)``, closed form, all orders;
+       ``J_r(xi) = LeftJacobian(-xi)``. Used by the covariance reset
+       (:ref:`adr-0009`)
      - ``test_LieJacobians``: finite difference of the library ``Exp``
-       equals the ad series of the SE_2(3) algebra on both sides; the
+       equals the ad series of the SE_2(3) algebra on both sides, and
+       ``LeftJacobian`` equals that series around its switches; the
        lower-left blocks are checked to be nonzero
 
 Legacy dexp names mapped to the ADR definitions
@@ -242,5 +244,6 @@ Not covered by this inventory or its tests
   ``tests/RigidBody/test_ConvergenceOrder.cpp`` (order 4 and 5), unchanged.
 * Retraction/error inverses and chart transition differentials at
   nonidentity base points: ``test_ChartTransform`` (ADR-0002 work).
-* Estimator covariance-reset policy: out of scope of the ADR.
+* Estimator covariance-reset policy: out of scope of the ADR; see
+  :ref:`adr-0009`.
 * MSVC results for the new test: not run.

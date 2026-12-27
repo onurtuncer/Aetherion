@@ -90,6 +90,29 @@ namespace Aetherion::Estimation {
         return "?";
     }
 
+    /// What happens to the covariance when an update moves the estimate by delta (ADR-0009;
+    /// doc/sensor_fusion.rst, "Covariance reset"). None: nothing, P keeps describing the error about
+    /// the estimate before the correction. Full: P <- J P J^T with the group Jacobian of the
+    /// retraction, all orders in delta; the right- and left-invariant filters are then the same
+    /// filter in exact arithmetic. Named in the configuration descriptor only when it is not None.
+    enum class CovarianceReset : std::uint8_t
+    {
+        None,
+        Full,
+    };
+
+    [[nodiscard]] constexpr std::string_view toString(CovarianceReset r)
+    {
+        switch (r)
+        {
+            case CovarianceReset::None:
+                return "none";
+            case CovarianceReset::Full:
+                return "full";
+        }
+        return "?";
+    }
+
     enum class BlockId : std::uint8_t
     {
         NavCore,   ///< SE2(3) attitude, velocity, position

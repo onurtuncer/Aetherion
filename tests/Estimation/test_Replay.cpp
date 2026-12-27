@@ -466,6 +466,34 @@ TEST_CASE("Replay: synthetic Hemerion logs through the harness, both conventions
     }
 }
 
+TEST_CASE("Replay: the covariance reset makes the two conventions report the same run", "[estimation][replay][e2e][reset]")
+{
+    const SyntheticLogs files = writeSyntheticLogs(60.0, 3);
+    const LogSet logs = loadLogs(files.dir, files.truth, kNavBaroGnss16);
+    ReplayOptions opt;
+    opt.noise = ProcessNoise<double>{ 5e-5, 7e-4, 2e-6, 2e-5, 0.05 };
+    // 25 degrees of heading error: large corrections, where the conventions differ without the reset.
+    opt.initialError = Eigen::VectorXd::Zero(16);
+    opt.initialError.segment<3>(0) = Eigen::Vector3d(0.1 * kDeg, -0.1 * kDeg, 25.0 * kDeg);
+    opt.initialSigma = Eigen::VectorXd(16);
+    opt.initialSigma << 2.0 * kDeg, 2.0 * kDeg, 25.0 * kDeg, 2.0, 2.0, 2.0, 30.0, 30.0, 30.0, 0.005, 0.005, 0.005, 0.1,
+        0.1, 0.1, 20.0;
+
+    const auto difference = [&](CovarianceReset reset) {
+        const ReplayResult ri = replay(ErrorConvention::RightInvariant, logs, kNavBaroGnss16, opt, reset);
+        const ReplayResult li = replay(ErrorConvention::LeftInvariant, logs, kNavBaroGnss16, opt, reset);
+        std::ostringstream text;
+        writeSummary(text, ri.summary);
+        CHECK(text.str().find("covariance reset: " + std::string(toString(reset)) + "\n") != std::string::npos);
+        return std::abs(ri.summary.aneesNav - li.summary.aneesNav) / li.summary.aneesNav;
+    };
+    const double with = difference(CovarianceReset::Full);
+    const double without = difference(CovarianceReset::None);
+    INFO("relative ANEES difference, with reset " << with << ", without " << without);
+    CHECK(with < 1e-2);
+    CHECK(without > 10.0 * with);
+}
+
 TEST_CASE("Drawn errors: pressure bias in metres, unmodelled IMU terms as equivalent bias", "[estimation][replay][bias]")
 {
     namespace Env = Aetherion::Environment;

@@ -172,6 +172,28 @@ RMS, heading convergence time, failed runs) and writes
 
 ---
 
+# iekf_reset_mc.py
+
+## Purpose
+
+Evidence for ADR-0009. Runs the square-root filter of `iekf_sqrt_f32.py` on
+the scenarios of `iekf_convention_mc.py` with and without the covariance reset
+after updates, and with the filter's second-order transition matrix or an exact
+one. The truth of `iekf_convention_mc.py` jumps in attitude within single
+steps, which the second-order left-invariant transition matrix cannot follow;
+read any LI/RI comparison on these scenarios with that in mind.
+
+## Usage
+
+    python scripts/iekf_reset_mc.py 20 nominal large_heading huge_heading outage far_weak_yaw ascent
+    python scripts/iekf_reset_mc.py 20 --float64 far_weak_yaw
+    python scripts/iekf_reset_mc.py 4 --equivalence far_weak_yaw
+
+Prints failures, yaw and tilt RMS and NEES per scenario, transition matrix,
+reset and convention. About 12 s of CPU per seed, scenario and variant.
+
+---
+
 # step7_replay_batch.py
 
 ## Purpose

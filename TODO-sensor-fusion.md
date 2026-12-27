@@ -147,7 +147,7 @@ Source: [Hemerion sensor-fusion TODO, steps 9–11](https://github.com/onurtunce
       120° initial heading error, and at the onset of heading
       observability, where LI becomes overconfident); RI fails in float32
       with a Joseph-form covariance (every run), LI unaffected. Next:
-      covariance reset after updates in both (still open); initial-heading
+      covariance reset after updates in both (done 2026-12-27, see below); initial-heading
       sweep (5–20°) for LI (still open). Done 2026-12-03
       (`scripts/iekf_sqrt_f32.py`, `doc/sensor_fusion.rst`): RI with a
       float32 square-root covariance works in every scenario and beats LI
@@ -214,6 +214,17 @@ Source: [Hemerion sensor-fusion TODO, steps 9–11](https://github.com/onurtunce
       Jacobians and constant bias coupling (−I), and avoids the [p̂]× terms
       (‖p̂‖ up to ~1e5 m in LCI); RI gives constant navigation error dynamics
       and a constant magnetometer Jacobian, but bias coupling −Ad_X̂.
+      **Correction (2026-12-27, ADR-0009, `scripts/iekf_reset_mc.py`):** the
+      ANEES 319 of LI on the ascent, and its large-heading figures, came from
+      the second-order Φ on a truth that jumps in attitude in one step, not
+      from the convention. With an exact Φ: 15.4 (LI) / 15.3 (RI). The
+      covariance reset is implemented (`CovarianceReset`, off by default,
+      hashes unchanged) and makes the two conventions one filter.
+- [ ] **Switch the default to left-invariant with covariance reset**
+      (ADR-0009, proposed). Before it: exact rotational block in the LI Φ;
+      the ascent in the C++ filter with continuous attitude; the reset in the
+      generator and golden vectors; regeneration in Hemerion in the same
+      change set.
 - [x] **Rates.** Decided by Hemerion (its step 4, 2026-10-19, Hemerion
       `main` be5a19a): **IMU 100 Hz, GNSS 10 Hz**, barometer at its programmed
       ODR; the READMEs moved to the examples, not the other way round. The

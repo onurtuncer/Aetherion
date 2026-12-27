@@ -266,6 +266,7 @@ namespace Aetherion::Estimation::Replay {
     struct ReplaySummary
     {
         ErrorConvention convention{};
+        CovarianceReset covarianceReset{};
         TimeBaseFit timeBase;
         std::size_t imuSamples = 0, gnssPositionUpdates = 0, gnssVelocityUpdates = 0, baroUpdates = 0, skippedFixes = 0;
         // Records that never reached the filter. None of them can influence the estimate.
@@ -710,8 +711,8 @@ namespace Aetherion::Estimation::Replay {
         /// One output row at t: estimate, truth (with the drawn biases where the
         /// log has them), errors in filter coordinates and every NEES the truth
         /// allows. `u` is the IMU reading held over the interval that ended at t.
-        template <ErrorConvention C>
-        [[nodiscard]] StateRow recordRow(const InvariantEKF<double, C>& ekf,
+        template <ErrorConvention C, CovarianceReset Reset>
+        [[nodiscard]] StateRow recordRow(const InvariantEKF<double, C, kCovarianceForm, Reset>& ekf,
             const Configuration& cfg,
             const std::vector<TruthRecord>& truth,
             const LCIFrame<double>& frame,
@@ -758,7 +759,8 @@ namespace Aetherion::Estimation::Replay {
         }
     } // namespace detail
 
-    template <ErrorConvention C>
+    /// Reset selects the covariance reset after updates (ADR-0009); the default is the library's.
+    template <ErrorConvention C, CovarianceReset Reset = kCovarianceReset>
     [[nodiscard]] ReplayResult replay(const LogSet& logs, const Configuration& cfg, const ReplayOptions& opt)
     {
         constexpr double kDeg = std::numbers::pi / 180.0;
@@ -771,6 +773,7 @@ namespace Aetherion::Estimation::Replay {
 
         ReplayResult res;
         res.summary.convention = C;
+        res.summary.covarianceReset = Reset;
 
         const detail::ValidInputs valid = detail::validInputs(logs, res.summary);
         const std::vector<ImuRecord>& imu = valid.imu;
@@ -783,7 +786,7 @@ namespace Aetherion::Estimation::Replay {
         const LCIFrame<double> frame =
             LCIFrame<double>::FromGeodetic(logs.run.lat0_deg * kDeg, logs.run.lon0_deg * kDeg, logs.run.alt0_m, 0.0);
         const MeasurementModels<double> meas(frame);
-        InvariantEKF<double, C> ekf(cfg, frame, opt.noise);
+        InvariantEKF<double, C, kCovarianceForm, Reset> ekf(cfg, frame, opt.noise);
         const int n = cfg.dimension();
 
         // Initial state from the truth at the first IMU sample.
@@ -875,7 +878,7 @@ namespace Aetherion::Estimation::Replay {
         };
 
         auto record = [&](double t, const ImuSample<double>& u) {
-            res.states.push_back(detail::recordRow<C>(ekf, cfg, truth, frame, t, u));
+            res.states.push_back(detail::recordRow(ekf, cfg, truth, frame, t, u));
         };
 
         // Main loop.
@@ -936,11 +939,14 @@ namespace Aetherion::Estimation::Replay {
         return res;
     }
 
-    /// Dispatch on a run-time convention.
+    /// Dispatch on a run-time convention and covariance reset.
     [[nodiscard]] inline ReplayResult
-    replay(ErrorConvention c, const LogSet& logs, const Configuration& cfg, const ReplayOptions& opt)
+    replay(ErrorConvention c, const LogSet& logs, const Configuration& cfg, const ReplayOptions& opt, CovarianceReset reset = kCovarianceReset)
     {
-        return c == ErrorConvention::RightInvariant ? replay<ErrorConvention::RightInvariant>(logs, cfg, opt) : replay<ErrorConvention::LeftInvariant>(logs, cfg, opt);
+        constexpr auto RI = ErrorConvention::RightInvariant, LI = ErrorConvention::LeftInvariant;
+        if (reset == CovarianceReset::Full)
+            return c == RI ? replay<RI, CovarianceReset::Full>(logs, cfg, opt) : replay<LI, CovarianceReset::Full>(logs, cfg, opt);
+        return c == RI ? replay<RI, CovarianceReset::None>(logs, cfg, opt) : replay<LI, CovarianceReset::None>(logs, cfg, opt);
     }
 
     // ---- output -----------------------------------------------------------------
@@ -1125,6 +1131,7 @@ namespace Aetherion::Estimation::Replay {
     inline void writeSummary(std::ostream& out, const ReplaySummary& s)
     {
         out << "convention: " << toString(s.convention) << '\n'
+            << "covariance reset: " << toString(s.covarianceReset) << '\n'
             << "time base: host = " << s.timeBase.offset << " + " << s.timeBase.scale << " * part over " << s.timeBase.samples
             << " IMU samples, residual rms " << s.timeBase.rmsResidual * 1e3 << " ms, max " << s.timeBase.maxResidual * 1e3
             << " ms\n"
