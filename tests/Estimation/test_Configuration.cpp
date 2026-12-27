@@ -91,6 +91,9 @@ TEST_CASE("Error convention is part of the hash", "[estimation][configuration]")
 {
     const std::string li = kNavBaroGnss16.descriptor(ErrorConvention::LeftInvariant);
     REQUIRE(li.find("error=left-invariant\n") != std::string::npos);
+    // The left-invariant filter names its closed-form transition matrix (ADR-0009); the right-invariant one has no such line.
+    REQUIRE(li.find("transition=closed-form\n") != std::string::npos);
+    REQUIRE(kNavBaroGnss16.descriptor().find("transition=") == std::string::npos);
     REQUIRE(kNavBaroGnss16.hash(ErrorConvention::LeftInvariant) != kNavBaroGnss16.hash(ErrorConvention::RightInvariant));
 }
 

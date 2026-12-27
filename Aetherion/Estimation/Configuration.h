@@ -156,6 +156,9 @@ namespace Aetherion::Estimation {
         /// is a different filter (different F, H and corrected state). The
         /// covariance reset adds a line only when it is on: "no line" means no
         /// reset, so every hash issued before the option existed stays valid.
+        /// In the same way the left-invariant filter names its closed-form
+        /// transition matrix (ADR-0009): a left-invariant descriptor without the
+        /// line is the earlier filter with a second-order one.
         [[nodiscard]] std::string descriptor(ErrorConvention convention = kErrorConvention,
             CovarianceForm form = kCovarianceForm,
             CovarianceReset reset = kCovarianceReset) const
@@ -170,6 +173,8 @@ namespace Aetherion::Estimation {
             line({ "group=", kGroup });
             line({ "error=", toString(convention) });
             line({ "covariance=", toString(form) });
+            if (convention == ErrorConvention::LeftInvariant)
+                line({ "transition=closed-form" });
             if (reset != CovarianceReset::None)
                 line({ "reset=", toString(reset) });
             line({ "frame=", kNavigationFrame });

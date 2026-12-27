@@ -648,6 +648,9 @@ second-order one. The full table is in :ref:`adr-0009`. In short:
 * With an exact :math:`\Phi` alone they already agree on the ascent. The
   factor of twenty reported on 2026-12-03 came from the truncated
   :math:`\Phi`, not from the convention and not from the missing reset.
+* The C++ left-invariant filter now has a closed-form :math:`\Phi`
+  (:ref:`sensor-fusion-discretisation`), which reproduces the exact-:math:`\Phi`
+  results.
 * The reset is what large corrections need. With 120° of heading error and no
   reset, the mean NEES is 9 470 (LI) and 150 (RI); with it, 19.9 and 19.8.
 * The last scenario (150 km out, straight, yaw unobservable) is inconsistent
@@ -666,10 +669,13 @@ convention as a template parameter of ``errorJacobians<C>()`` and
 :math:`\hat X \Exp(\delta)`; :math:`\xi = \Log(X\hat X^{-1})` or
 :math:`\Log(\hat X^{-1}X)`). Gravity is evaluated at the estimated position
 in the LCI frame (``LCIFrame.h``, WGS-84 central + J2); its gradient enters
-the error dynamics with the central term only. The discrete transition is
-:math:`\Phi = I + \bar F\,dt + \tfrac12(\bar F\,dt)^2` with :math:`\bar F`
-the average of :math:`F` at the start and the end of the step, as the
-prototype required.
+the error dynamics with the central term only. For RI the discrete
+transition is :math:`\Phi = I + \bar F\,dt + \tfrac12(\bar F\,dt)^2` with
+:math:`\bar F` the average of :math:`F` at the start and the end of the step, as
+the prototype required. For LI it is the closed-form derivative of the
+nonlinear step (since 2026-12-27; :ref:`sensor-fusion-discretisation`). The
+LI figures in the next paragraph are those of the second-order series it
+replaced.
 
 The C++ repeats the prototype's finite-difference check in
 ``tests/Estimation/test_ProcessModel.cpp``, as a convergence test rather
@@ -958,7 +964,10 @@ the generated artefacts.
 
 A filter with the covariance reset has the extra line ``reset=full`` after
 ``covariance=``, and so its own hash. A descriptor without a ``reset=`` line
-means no reset, which leaves every earlier hash valid.
+means no reset, which leaves every earlier hash valid. A left-invariant
+filter has the line ``transition=closed-form`` in the same place
+(:ref:`sensor-fusion-discretisation`); a left-invariant descriptor without it is
+the filter before 2026-12-27.
 
 
 Measurement models
@@ -1256,11 +1265,16 @@ flights considered here both are small. They are kept because they cost
 nothing and because the RI :math:`(\nu, \phi)` block
 :math:`-G[\hat p]_\times` grows with distance from the origin.
 
+.. _sensor-fusion-discretisation:
+
 Discretisation
 ^^^^^^^^^^^^^^
 
-Over an IMU interval of length :math:`h`, with the readings held at the
-average of the two bounding samples, the code uses
+Over an IMU interval of length :math:`h`, the readings are held at the
+average of the two bounding samples. The two conventions are discretised
+differently.
+
+**Right-invariant.** The code uses
 
 .. math::
 
@@ -1277,6 +1291,42 @@ Averaging :math:`F` over the step is required for RI, not optional (see
 second-order one-step map, consistent with the second-order nonlinear
 step. ``test_ProcessModel.cpp`` verifies this as a convergence order, not
 as a tolerance.
+
+**Left-invariant.** Here :math:`F` contains :math:`-[\omega]_\times`, and the
+series is wrong by about :math:`(\lVert\omega\rVert h)^3/6` in the rotation
+blocks. That is :math:`2\times 10^{-7}` at 1 rad/s and 100 Hz, but 9 % when the
+vehicle turns by 0.8 rad within a step. ``leftInvariantTransition()``
+therefore gives :math:`\Phi` as the derivative of the nonlinear step
+``propagate()`` itself. With :math:`E = \Exp(-\omega h)`, the specific force
+:math:`c = \Exp(\omega h/2)\,\hat a` that the step integrates, and
+:math:`G_b = \hat R^{\mathsf T} G \hat R`,
+
+.. math::
+
+   \Phi = \operatorname{blockdiag}(E, E, E, I)
+   \begin{bmatrix}
+     I & 0 & 0 & -h J_l(\omega h) & 0 \\
+     -h[c]_\times & I & h G_b
+       & \tfrac{h^2}{2}[c]_\times J_l(\tfrac{\omega h}{2}) & -h \Exp(\tfrac{\omega h}{2}) \\
+     -\tfrac{h^2}{2}[c]_\times & h I & I + \tfrac{h^2}{2} G_b
+       & \tfrac{h^3}{4}[c]_\times J_l(\tfrac{\omega h}{2}) & -\tfrac{h^2}{2}\Exp(\tfrac{\omega h}{2}) \\
+     0 & 0 & 0 & I & 0 \\
+     0 & 0 & 0 & 0 & I
+   \end{bmatrix}
+
+in the order :math:`\phi, \nu, \rho, b_g, b_a`; further bias blocks are
+identity. It holds for any rotation within the step. The one approximation is
+that :math:`G` keeps the central gravity term only. The covariance is then
+propagated with the linearisation of the map that moves the mean, which is
+not the same as :math:`\exp(Fh)`: the two differ by the truncation of the step
+itself. ``test_ProcessModel.cpp`` compares :math:`\Phi` with CppAD's derivative
+of ``propagate()`` from 0 to 2.3 rad per step; they agree to
+:math:`2\times 10^{-10}` at 50 Hz, which is the J2 part of :math:`G`. The matching noise input :math:`\Gamma` is constant for LI, so
+:math:`\bar\Gamma = \Gamma`.
+
+RI keeps the series because it is the default, on which the golden vectors
+and the generated C rest, and because its :math:`F` does not contain
+:math:`\omega`.
 
 :math:`Q_d` is the rectangle rule. The exact discrete noise is
 

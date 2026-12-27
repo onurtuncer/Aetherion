@@ -14,8 +14,9 @@ reset F <- J F, where J is J_l(delta) of SE2(3) for the right-invariant error an
 J_l(-delta) for the left-invariant one. The factor is float32 or float64; the state is
 always float64.
 
-The transition matrix comes in two versions. "second" is the filter's own I + F dt + (F dt)^2 / 2.
-"exact" is exp(F dt). They matter here because the truth of iekf_convention_mc.py turns the vehicle
+The transition matrix comes in three versions. "second" is I + F dt + (F dt)^2 / 2, "exact" is exp(F dt).
+"step" is what the C++ filter does: for the left-invariant error the closed-form derivative of the
+filter's own step, for the right-invariant one "second". They matter here because the truth of iekf_convention_mc.py turns the vehicle
 through a finite angle in single 20 ms steps (0.81 rad at the first turn, up to 2.3 rad at the engine
 events of the ascent). The left-invariant F contains -[w]x and its second-order Phi is wrong by
 (|w| dt)^3 / 6 there; the right-invariant F does not contain w. See ADR-0009.
@@ -23,6 +24,7 @@ events of the ascent). The left-invariant F contains -[w]x and its second-order 
 Usage:
   python scripts/iekf_reset_mc.py 20 nominal large_heading huge_heading outage far_weak_yaw ascent
   python scripts/iekf_reset_mc.py 20 --float64 ascent
+  python scripts/iekf_reset_mc.py 20 --phi=step ascent
   python scripts/iekf_reset_mc.py 4 --equivalence far_weak_yaw
 
 --equivalence (float64, exact Phi, reset) separates what is left between the conventions far from the
@@ -65,6 +67,14 @@ def reset_jacobian(conv, delta):
     return out
 
 
+def right_jacobian(phi):
+    J, term, W = np.eye(3), np.eye(3), -mc.skew(phi)
+    for k in range(1, 30):
+        term = term @ W / (k + 1)
+        J = J + term
+    return J
+
+
 class ExactPhi(sq.SqrtEKF):
     """SqrtEKF with Phi = exp(F dt), F trapezoidal, in place of its second-order truncation."""
 
@@ -83,6 +93,38 @@ class ExactPhi(sq.SqrtEKF):
             term = term @ Fd / k
             Phi = Phi + term
         A = np.hstack([Phi.astype(c) @ self.S, (Gc * np.sqrt(np.diag(self.Qc) * dt)[None, :]).astype(c)])
+        self.S = np.linalg.qr(A.T, mode="r")[:NX, :NX].T.astype(c)
+
+
+class StepPhi(sq.SqrtEKF):
+    """LI Phi as the closed-form derivative of this prototype's own step (StrapdownProcessModel::leftInvariantTransition
+    in the C++). This step rotates the specific force by the start-of-step attitude, so c = a here and b_g does not
+    reach the velocity within the step. RI keeps the second-order Phi, as in the C++."""
+
+    def propagate(self, gyro, accel, dt):
+        if self.conv == "RI":
+            super().propagate(gyro, accel, dt)
+            return
+        c = self.cdt
+        w, a = gyro - self.bg, accel - self.ba
+        F, G = mc.error_jacobians(self.conv, self.R, self.v, self.p, w, a)
+        E = mc.so3_exp(-w * dt)
+        M = np.eye(NX)                                        # the step without its rotation
+        M[0:3, mc.BG] = -mc.so3_exp(w * dt) @ right_jacobian(w * dt) * dt
+        for row, h in ((slice(3, 6), dt), (slice(6, 9), 0.5 * dt * dt)):
+            M[row, 0:3] = -h * mc.skew(a)
+            M[row, 6:9] += h * F[3:6, 6:9]
+            M[row, mc.BA] = -h * np.eye(3)
+        M[6:9, 3:6] = dt * np.eye(3)
+        T = np.eye(NX)
+        for b in range(3):
+            T[3 * b:3 * b + 3, 3 * b:3 * b + 3] = E
+        Phi = T @ M
+        a_w = self.R @ a + mc.gravity(self.p)
+        self.p = self.p + self.v * dt + 0.5 * a_w * dt * dt
+        self.v = self.v + a_w * dt
+        self.R = self.R @ mc.so3_exp(w * dt)
+        A = np.hstack([Phi.astype(c) @ self.S, (G * np.sqrt(np.diag(self.Qc) * dt)[None, :]).astype(c)])
         self.S = np.linalg.qr(A.T, mode="r")[:NX, :NX].T.astype(c)
 
 
@@ -105,6 +147,10 @@ class SecondReset(ResetMixin, sq.SqrtEKF):
 
 
 class ExactReset(ResetMixin, ExactPhi):
+    pass
+
+
+class StepReset(ResetMixin, StepPhi):
     pass
 
 
@@ -155,7 +201,8 @@ def equivalence(runs, scenarios):
 
 
 FILTERS = {("second", "none"): sq.SqrtEKF, ("second", "full"): SecondReset,
-           ("exact", "none"): ExactPhi, ("exact", "full"): ExactReset}
+           ("exact", "none"): ExactPhi, ("exact", "full"): ExactReset,
+           ("step", "none"): StepPhi, ("step", "full"): StepReset}
 
 
 def worker(arg):
@@ -177,6 +224,7 @@ def main():
     args = sys.argv[1:]
     dtype = "float64" if "--float64" in args else "float32"
     check = "--equivalence" in args
+    only = next((a[6:] for a in args if a.startswith("--phi=")), None)
     args = [a for a in args if not a.startswith("--")]
     runs, names = int(args[0]), args[1:]
     scs = []
@@ -186,7 +234,8 @@ def main():
     if check:
         equivalence(runs, scs)
         return
-    jobs = [(r, s, k) for s in scs for r in FILTERS for k in range(1, runs + 1)]
+    filters = [f for f in FILTERS if not only or f[0] == only]
+    jobs = [(r, s, k) for s in scs for r in filters for k in range(1, runs + 1)]
     t0 = time.time()
     with mp.Pool(os.cpu_count() or 2) as pool:
         res = pool.map(worker, jobs, chunksize=1)
@@ -194,7 +243,7 @@ def main():
     print(f"{'scenario':<15}{'Phi':<8}{'reset':<7}{'conv':<5}{'fail':<7}{'yaw RMS°':>9}{'tilt RMS°':>10}"
           f"{'NEES mean':>12}{'NEES median':>12}")
     for s in scs:
-        for variant in FILTERS:
+        for variant in filters:
             for conv in ("LI", "RI"):
                 rows = np.array([row[conv] for (n, r, _, row) in res if n == s.name and r == variant], dtype=float)
                 ok = rows[rows[:, 0] == 0]

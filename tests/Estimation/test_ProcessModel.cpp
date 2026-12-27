@@ -239,8 +239,9 @@ TEST_CASE("noise layout follows the configuration", "[estimation][process]")
 
 // The check the prototype's finite differences performed, now on the C++
 // model: Phi from step<C>() against central differences of the nonlinear
-// map, in both conventions. Also records why the trapezoidal F is required:
-// with a start-of-step F the right-invariant Phi is an order worse.
+// map. Records why the trapezoidal F is required for RI: with a start-of-step
+// F the right-invariant Phi is an order worse. The left-invariant Phi is the
+// closed-form derivative; the next test case checks it for any rotation.
 TEST_CASE("discrete transition matches finite differences; trapezoidal F is required for RI", "[estimation][process]")
 {
     const StrapdownProcessModel<double> model(testFrame());
@@ -249,7 +250,7 @@ TEST_CASE("discrete transition matches finite differences; trapezoidal F is requ
     const double dt = 0.01;
     const MatX Qc = model.continuousNoiseCovariance(cfg, ProcessNoise<double>{ 1e-3, 2e-3, 3e-5, 4e-4, 5e-2 });
 
-    // The analytic Phi linearises the continuous flow; the finite differences
+    // The analytic RI Phi linearises the continuous flow; the finite differences
     // linearise the discrete propagate(). Both are second-order one-step maps,
     // so their difference is a local error of O(dt^3): the absolute residual
     // must fall by ~8 when dt is halved. Absolute, not relative: in RI the
@@ -274,9 +275,7 @@ TEST_CASE("discrete transition matches finite differences; trapezoidal F is requ
         INFO("convention " << toString(C) << ", dt " << h << ": trapezoidal abs err " << eTrap << " (rel "
                            << relErr(Phi, PhiFd) << "), start-of-step " << eStart);
         REQUIRE(relErr(Phi, PhiFd) < 1e-6);
-        // Equal in LI up to the step's change of R^T G R (~1e-9 relative), so
-        // the inequality is really the RI claim; the slack covers LI's noise.
-        REQUIRE(eTrap <= eStart * (1.0 + 1e-6));
+        REQUIRE(eTrap <= eStart);
 
         REQUIRE(Qd.rows() == 16);
         REQUIRE((Qd - Qd.transpose()).norm() < 1e-12 * Qd.norm());
@@ -292,10 +291,13 @@ TEST_CASE("discrete transition matches finite differences; trapezoidal F is requ
     const auto [trapLI, startLI] = check(LI, dt);
     const auto [trapLI2, startLI2] = check(LI, dt / 2);
 
-    // Trapezoidal: local error O(dt^3) in both conventions.
-    INFO("trapezoidal abs-err ratio dt/(dt/2): RI " << trapRI / trapRI2 << ", LI " << trapLI / trapLI2);
+    // Trapezoidal RI: local error O(dt^3).
+    INFO("trapezoidal abs-err ratio dt/(dt/2): RI " << trapRI / trapRI2);
     REQUIRE(trapRI / trapRI2 > 6.0);
-    REQUIRE(trapLI / trapLI2 > 6.0);
+    // Closed-form LI: only the noise of the difference quotient is left.
+    INFO("closed-form LI abs err " << trapLI << ", " << trapLI2);
+    REQUIRE(trapLI < 1e-6);
+    REQUIRE(trapLI2 < 1e-6);
 
     // RI with a start-of-step F: the [p]x R bias coupling moves within the
     // step, so the local error is O(dt^2) -- ratio ~4 -- and far larger than
@@ -303,9 +305,58 @@ TEST_CASE("discrete transition matches finite differences; trapezoidal F is requ
     INFO("RI start-of-step abs-err ratio dt/(dt/2): " << startRI / startRI2);
     REQUIRE(startRI / startRI2 < 6.0);
     REQUIRE(startRI > 50.0 * trapRI);
-    // LI carries that variation inside A_L: start-of-step keeps O(dt^3).
+    // The second-order LI series, by contrast, is O(dt^3): fine for small |w| dt, and the
+    // reason the closed form changes nothing noticeable in ordinary flight.
     INFO("LI start-of-step abs-err ratio dt/(dt/2): " << startLI / startLI2);
     REQUIRE(startLI / startLI2 > 6.0);
+}
+
+// ADR-0009: the left-invariant Phi is exact in the rotation within the step. Compared with CppAD's
+// derivative of the nonlinear step, from the small-angle switches up to 2.3 rad per step (the largest
+// jump in the ascent truth of scripts/iekf_convention_mc.py), over three step lengths.
+TEST_CASE("left-invariant transition is the derivative of the step for any rotation", "[estimation][process][ad]")
+{
+    constexpr ErrorConvention LI = ErrorConvention::LeftInvariant;
+    const LCIFrame<double> frame = testFrame();
+    const StrapdownProcessModel<double> model(frame);
+    LCIFrame<AD> frameAD;
+    frameAD.r_W0 = frame.r_W0.cast<AD>();
+    frameAD.R_WL = frame.R_WL.cast<AD>();
+    const StrapdownProcessModel<AD> modelAD(frameAD);
+    const EstimationState<double> x = testState();
+    const EstimationState<AD> xAD = cast<AD>(x);
+    const MatX Qc = MatX::Identity(noiseDimension(cfg), noiseDimension(cfg));
+    const int n = cfg.dimension();
+
+    for (const double dt : { 0.0025, 0.01, 0.02 })
+        for (const double angle : { 0.0, 1e-9, 1e-5, 1e-3, 0.05, 0.3, 0.81, 2.3 })
+        {
+            ImuSample<double> u = testImu();
+            u.gyro_rad_s = x.gyroBias + Vec3(0.6, -0.48, 0.64) * (angle / dt);
+            const ImuSample<AD> uAD{ u.gyro_rad_s.cast<AD>(), u.accel_m_s2.cast<AD>() };
+
+            std::vector<AD> ax(n, AD(0.0));
+            CppAD::Independent(ax);
+            Eigen::Matrix<AD, Eigen::Dynamic, 1> delta(n);
+            for (int i = 0; i < n; ++i)
+                delta[i] = ax[i];
+            const Eigen::Matrix<AD, Eigen::Dynamic, 1> xi = modelAD.propagate(xAD, uAD, AD(dt)).error<LI>(cfg, modelAD.propagate(xAD.retract<LI>(cfg, delta), uAD, AD(dt)));
+            CppAD::ADFun<double> f(ax, std::vector<AD>(xi.data(), xi.data() + n));
+            const std::vector<double> J = f.Jacobian(std::vector<double>(n, 0.0));
+            const MatX PhiAD = Eigen::Map<const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>>(J.data(), n, n);
+
+            MatX Phi, Qd, F, G;
+            (void)model.step<LI>(cfg, x, u, dt, Qc, Phi, Qd);
+            INFO("dt " << dt << ", |w| dt " << angle << ": max |Phi - AD| " << (Phi - PhiAD).cwiseAbs().maxCoeff());
+            // What is left is the omitted J2 gradient, 5e-3 of 1.5e-6 s^-2, times dt.
+            CHECK((Phi - PhiAD).cwiseAbs().maxCoeff() < 1.2e-8 * dt);
+
+            // Negative control: the second-order series, off by about (|w| dt)^3 / 6 in the rotation block.
+            model.errorJacobians<LI>(cfg, x, u, F, G);
+            const MatX series = MatX::Identity(n, n) + F * dt + 0.5 * F * F * dt * dt;
+            if (angle >= 0.05)
+                CHECK((series - PhiAD).cwiseAbs().maxCoeff() > angle * angle * angle / 20.0);
+        }
 }
 
 // The same map, differentiated by CppAD through Eigen and the CondExp
@@ -353,12 +404,12 @@ TEST_CASE("CppAD differentiates the process model through Eigen", "[estimation][
         INFO("convention " << toString(C) << ": AD vs finite differences rel err " << relErr(PhiAD, PhiFd));
         REQUIRE(relErr(PhiAD, PhiFd) < 1e-7);
 
-        // And the analytic Phi agrees with the AD one to discretisation order
-        // (the order itself is established in the previous test case).
+        // And the analytic Phi agrees with the AD one: RI to discretisation order (established in
+        // the finite-difference test case), LI to round-off and the J2 part of the gravity gradient.
         MatX Phi, Qd;
         const MatX Qc = MatX::Identity(noiseDimension(cfg), noiseDimension(cfg));
         (void)model.template step<C>(cfg, x, u, dt, Qc, Phi, Qd);
-        REQUIRE(relErr(Phi, PhiAD) < 1e-6);
+        REQUIRE(relErr(Phi, PhiAD) < (C == ErrorConvention::LeftInvariant ? 1e-10 : 1e-6));
     };
 
     tape(std::integral_constant<ErrorConvention, ErrorConvention::RightInvariant>{});

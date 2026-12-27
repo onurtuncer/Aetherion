@@ -28,13 +28,21 @@
 //   step<C>(...)                 propagate plus the discrete transition
 //                                Phi and process noise Qd over the step.
 //
-// step() averages F and G over the step (trapezoidal, evaluated at x_k and
-// x_{k+1}) before discretising, Phi = I + F dt + (F dt)^2/2, Qd = G Qc G^T dt.
-// This is a requirement found by the prototype's finite-difference check
-// (scripts/iekf_convention_mc.py): the right-invariant bias coupling
-// -Ad_Xhat contains [p]x R, which changes within one step at a rate of about
-// |p||w|, so a start-of-step F is only first-order accurate for RI. LI is
-// second-order either way; it gets the same treatment for symmetry.
+// step() discretises the two conventions differently.
+//
+//   RI: F and G averaged over the step (trapezoidal, evaluated at x_k and
+//   x_{k+1}), then Phi = I + F dt + (F dt)^2/2, Qd = G Qc G^T dt. The average
+//   is a requirement found by the prototype's finite-difference check
+//   (scripts/iekf_convention_mc.py): the bias coupling -Ad_Xhat contains
+//   [p]x R, which changes within one step at a rate of about |p||w|, so a
+//   start-of-step F is only first-order accurate.
+//
+//   LI: Phi is the exact derivative of propagate() in closed form
+//   (leftInvariantTransition()), for any rotation within the step. F contains
+//   -[w]x, and a second-order series is wrong by about (|w| dt)^3/6 there;
+//   it made the filter badly overconfident when the vehicle
+//   turned by a large angle in one step (ADR-0009). G is constant, so Qd is the
+//   same expression as before.
 //
 // Error dynamics. With g = g_L(p), G = dg/dp (gravity gradient) and
 // Ad = Ad_X (SE23.h), rows/columns indexed by the blocks' offsets:
@@ -244,9 +252,65 @@ namespace Aetherion::Estimation {
             return Qc;
         }
 
+        /// Left-invariant error transition over one step: the derivative of
+        /// xi -> Log(X1^-1 propagate(X Exp(xi))) at xi = 0, exact in w dt. With
+        /// E = Exp(-w dt), c = Exp(w dt/2) a (the specific force propagate()
+        /// integrates, in the start-of-step body axes) and Gb = R^T G R, the
+        /// navigation rows are E times
+        ///
+        ///        phi             nu     rho                b_g                         b_a
+        ///   phi  I                                         -dt J_l(w dt)
+        ///   nu   -dt [c]x        I      dt Gb              (dt^2/2) [c]x J_l(w dt/2)   -dt Exp(w dt/2)
+        ///   rho  -(dt^2/2) [c]x  dt I   I + (dt^2/2) Gb    (dt^3/4) [c]x J_l(w dt/2)   -(dt^2/2) Exp(w dt/2)
+        ///
+        /// The only approximation is the central-term gravity gradient.
+        [[nodiscard]] MatX leftInvariantTransition(const Configuration& cfg, const State& x, const ImuSample<S>& u, const S& dt) const
+        {
+            namespace SO3 = Math::Lie::SO3;
+            const int nav = cfg.offset(BlockId::NavCore);
+            const int iPhi = nav + NavCoreLayout::kAttitude;
+            const int iNu = nav + NavCoreLayout::kVelocity;
+            const int iRho = nav + NavCoreLayout::kPosition;
+            const int bg = cfg.offset(BlockId::GyroBias);
+            const int ba = cfg.offset(BlockId::AccelBias);
+
+            const Vec3 wh = (u.gyro_rad_s - x.gyroBias) * dt;
+            const Vec3 half = wh * S(0.5);
+            const Vec3 a = u.accel_m_s2 - x.accelBias;
+            const S dt22 = S(0.5) * dt * dt;
+
+            const Mat3 E = SO3::Exp_R(Vec3(-wh));
+            const Mat3 Ehalf = SO3::Exp_R(half);
+            const Mat3 ECx = E * Spatial::skew(Vec3(Ehalf * a));
+            const Mat3 EGb = E * (x.X.R.transpose() * frame_.gravityGradient(x.X.p) * x.X.R);
+
+            MatX Phi = MatX::Identity(cfg.dimension(), cfg.dimension());
+            Phi.template block<3, 3>(iPhi, iPhi) = E;
+            Phi.template block<3, 3>(iNu, iPhi) = ECx * (-dt);
+            Phi.template block<3, 3>(iNu, iNu) = E;
+            Phi.template block<3, 3>(iNu, iRho) = EGb * dt;
+            Phi.template block<3, 3>(iRho, iPhi) = ECx * (-dt22);
+            Phi.template block<3, 3>(iRho, iNu) = E * dt;
+            Phi.template block<3, 3>(iRho, iRho) = E + EGb * dt22;
+            if (bg >= 0)
+            {
+                const Mat3 dc = ECx * SO3::LeftJacobian(half) * (S(0.5) * dt);             // E dc/db_g
+                Phi.template block<3, 3>(iPhi, bg) = SO3::LeftJacobian(Vec3(-wh)) * (-dt); // E J_l(w dt) = J_l(-w dt)
+                Phi.template block<3, 3>(iNu, bg) = dc * dt;
+                Phi.template block<3, 3>(iRho, bg) = dc * dt22;
+            }
+            if (ba >= 0)
+            {
+                const Mat3 EE = E * Ehalf;
+                Phi.template block<3, 3>(iNu, ba) = EE * (-dt);
+                Phi.template block<3, 3>(iRho, ba) = EE * (-dt22);
+            }
+            return Phi;
+        }
+
         /// Propagate x over one IMU step and return the discrete error transition
-        /// Phi and process noise Qd for convention C (trapezoidal F, G; see the
-        /// header comment). P propagates as Phi P Phi^T + Qd.
+        /// Phi and process noise Qd for convention C (see the header comment).
+        /// P propagates as Phi P Phi^T + Qd.
         template <ErrorConvention C>
         [[nodiscard]] State step(const Configuration& cfg,
             const State& x,
@@ -258,15 +322,24 @@ namespace Aetherion::Estimation {
         {
             const State x1 = propagate(x, u, dt);
 
-            MatX F0, G0, F1, G1;
-            errorJacobians<C>(cfg, x, u, F0, G0);
-            errorJacobians<C>(cfg, x1, u, F1, G1);
-            const MatX F = S(0.5) * (F0 + F1);
-            const MatX G = S(0.5) * (G0 + G1);
+            if constexpr (C == ErrorConvention::LeftInvariant)
+            {
+                MatX F, G; // G does not depend on the state
+                errorJacobians<C>(cfg, x, u, F, G);
+                Phi = leftInvariantTransition(cfg, x, u, dt);
+                Qd = G * Qc * G.transpose() * dt;
+            } else
+            {
+                MatX F0, G0, F1, G1;
+                errorJacobians<C>(cfg, x, u, F0, G0);
+                errorJacobians<C>(cfg, x1, u, F1, G1);
+                const MatX F = S(0.5) * (F0 + F1);
+                const MatX G = S(0.5) * (G0 + G1);
 
-            const MatX Fd = F * dt;
-            Phi = MatX::Identity(F.rows(), F.cols()) + Fd + S(0.5) * Fd * Fd;
-            Qd = G * Qc * G.transpose() * dt;
+                const MatX Fd = F * dt;
+                Phi = MatX::Identity(F.rows(), F.cols()) + Fd + S(0.5) * Fd * Fd;
+                Qd = G * Qc * G.transpose() * dt;
+            }
             return x1;
         }
 

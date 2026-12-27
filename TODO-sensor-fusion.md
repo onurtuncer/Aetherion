@@ -221,7 +221,8 @@ Source: [Hemerion sensor-fusion TODO, steps 9–11](https://github.com/onurtunce
       covariance reset is implemented (`CovarianceReset`, off by default,
       hashes unchanged) and makes the two conventions one filter.
 - [ ] **Switch the default to left-invariant with covariance reset**
-      (ADR-0009, proposed). Before it: exact rotational block in the LI Φ;
+      (ADR-0009, proposed). Before it: exact rotational block in the LI Φ
+      (done 2026-12-27, `leftInvariantTransition()`);
       the ascent in the C++ filter with continuous attitude; the reset in the
       generator and golden vectors; regeneration in Hemerion in the same
       change set.

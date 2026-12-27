@@ -377,8 +377,8 @@ TEST_CASE("EkfCodeGen: a perturbed generated output fails the value check", "[es
 }
 
 // The generated Jacobians against CppAD: d/d delta at delta = 0 of the
-// nonlinear error map is Phi (to the discretisation order test_ProcessModel.cpp
-// established), of the innovation fed the measurement predicted at
+// nonlinear error map is Phi (RI to the discretisation order test_ProcessModel.cpp
+// established, LI to round-off and the J2 gravity gradient), of the innovation fed the measurement predicted at
 // retract(x, delta) is H (to round-off). The AD<double> tapes are those of the
 // compatibility fixture, in its frame.
 TEST_CASE("EkfCodeGen: generated Phi and H agree with CppAD::AD<double> derivatives", "[estimation][codegen]")
@@ -397,7 +397,7 @@ TEST_CASE("EkfCodeGen: generated Phi and H agree with CppAD::AD<double> derivati
             const double e =
                 relative(t.data(), adJacobianInDelta(fixtureModel(CGT::Map::ProcessError, api->convention), a, n));
             INFO(api->stem << ": generated Phi vs AD<double> d(error)/d(delta), relative " << e);
-            CHECK(e < 1e-6);
+            CHECK(e < (api == &kLi ? 1e-10 : 1e-6));
         }
         const std::vector<std::pair<CG::Function, CGT::Map>> measurements{ { CG::Function::GnssPosition,
                                                                                CGT::Map::GnssPosition },
