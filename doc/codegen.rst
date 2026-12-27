@@ -476,7 +476,8 @@ and ``li``, default duration 1 s.
 
 **Configuration.** Hash ``0x9eb76d407a6991d9`` (right-invariant, square-root
 covariance, the pinned value of ``test_Configuration.cpp``) and
-``0x24fa884d9f16c890`` (left-invariant, square-root). Until 2026-12-03 the
+``0x157fbdc806038a01`` (left-invariant, square-root, closed-form
+transition; ``0x24fa884d9f16c890`` until 2026-12-27, :ref:`adr-0009`). Until 2026-12-03 the
 descriptor had no covariance line and the hashes were ``0x1e59a990edd19e83``
 and ``0x9055067ccc7acb60``. Header: ``ERROR_DIM 16``, ``NOISE_DIM 13``, block offsets
 nav core 0, gyro bias 9, accel bias 12, baro bias 15.
@@ -502,9 +503,9 @@ nav core 0, gyro bias 9, accel bias 12, baro bias 15.
    * - ``transition``
      - 54
      - 512
-     - 2538 / 2022
-     - 95 / 70
-     - 31045 / 23040
+     - 2538 / 2124
+     - 95 / 60
+     - 31045 / 19343
    * - ``gnss_position``
      - 34
      - 60
@@ -531,7 +532,7 @@ nav core 0, gyro bias 9, accel bias 12, baro bias 15.
      - 3825 / 3858
 
 Files: ``aeth_ekf_ri.c`` 44 246 bytes, ``aeth_ekf_ri.h`` 5 681;
-``aeth_ekf_li.c`` 38 110, ``aeth_ekf_li.h`` 5 678. Running the generator
+``aeth_ekf_li.c`` 34 413, ``aeth_ekf_li.h`` 5 706. Running the generator
 twice gives byte-identical files. The RI ``transition`` is the largest
 because the right-invariant bias coupling :math:`-\mathrm{Ad}_{\hat X}` and
 the :math:`[p]_\times` terms are state-dependent; the LI GNSS functions are
@@ -542,7 +543,7 @@ As a portability check, both C files compile with
 ``arm-none-eabi-gcc`` 14.2.1 (``-std=c99 -Wall -Wextra -Wpedantic
 -Wdouble-promotion -Wconversion -O2 -mcpu=cortex-m7 -mfpu=fpv5-d16
 -mfloat-abi=hard``) without a warning, to 20 384 (RI) and 17 312 (LI) bytes
-of text.
+of text. (The LI figure predates the closed-form transition of 2026-12-27.)
 
 **Generated values against the double reference**
 (``test_EkfCodeGen.cpp``). Every function at two points that between them
@@ -592,10 +593,12 @@ generated measurement functions against ``CppAD::AD<double>`` derivatives
 difference): RI GNSS position and velocity 0, barometer 3.2e-17; LI GNSS
 1.3e-16, barometer 8.8e-17. :math:`\Phi` from ``transition`` against the
 AD derivative of the nonlinear error map over one step: 2.8e-7 (RI) and
-9.1e-7 (LI). That difference is the discretisation of the trapezoidal
+below 1e-10 (LI). The RI difference is the discretisation of the trapezoidal
 :math:`\Phi`, not round-off: it is the same order the reference model has
 against the same derivative (``test_ProcessModel.cpp`` establishes it as a
-convergence order, :math:`O(dt^3)`).
+convergence order, :math:`O(dt^3)`). The LI :math:`\Phi` is the closed-form
+derivative of the step since 2026-12-27 (9.1e-7 before), so only the J2 part
+of the gravity gradient is left.
 
 **Golden vectors.** 155 records per convention over 1 s: 110 predicts (20 of
 them partial, around the 10 GNSS epochs), 10 GNSS position, 10 GNSS velocity

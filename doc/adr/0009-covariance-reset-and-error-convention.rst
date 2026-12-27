@@ -61,8 +61,9 @@ Evidence
 
 ``scripts/iekf_reset_mc.py``, 20 paired seeds per row, float32 square-root
 factor, second half of each run. Entries are the mean NEES of the 16-state
-error, LI / RI; 16 is consistent. "Order 2" is the filter's own
-:math:`\Phi`.
+error, LI / RI; 16 is consistent. "Order 2" is the second-order
+:math:`\Phi` that the C++ filter used in both conventions when the experiment
+was run; it is still the RI one.
 
 .. list-table::
    :header-rows: 1
@@ -122,8 +123,15 @@ the same discretisation, the RI filter reproduces the LI one to
 :math:`10^{-4}` degrees in yaw over 300 s on all four seeds tried. A failure
 here means that the :math:`P` formed for the NEES has no Cholesky factor.
 
+The C++ left-invariant filter now uses the closed-form derivative of its own
+step in place of the series. The same change in the prototype
+(``--phi=step``, 20 seeds, LI, no reset / reset) gives 15.6 / 15.5 (nominal),
+15.9 / 16.0 (outage), 15.6 / 15.9 (45°), 9 930 / 19.8 (120°), 15.3 / 15.3
+(ascent) and 95 / 123 (150 km out): the exact-:math:`\Phi` columns again, to
+within the scatter of the inconsistent cases.
+
 The C++ filter agrees (``tests/Estimation/test_CovarianceReset.cpp``, smooth
-truth, second-order :math:`\Phi`). From 45° of heading error the two
+truth). From 45° of heading error the two
 conventions with reset agree to 0.01 σ in the state and 0.1 % in the
 covariance after 60 s. In float32 at 100 km from the origin, the yaw σ of
 the left-invariant filter is within 0.5 % of the double-precision one; that
@@ -145,7 +153,7 @@ Decision
 
 2. **The reset is part of the configuration contract.** The descriptor gains
    a line ``reset=full``, only when the reset is on. A descriptor without the
-   line means no reset, so every hash issued so far stays valid, and
+   line means no reset, so every hash issued without it stays valid, and
    a consumer built without the reset rejects vectors made with it.
 
 3. **Both conventions stay available** as a template parameter. This takes
@@ -163,13 +171,16 @@ Decision
 Conditions for the switch
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-* The left-invariant :math:`\Phi` has an exact rotational block
-  (:math:`\exp(-[\omega]_\times h)` and the integrals that go with it), or a
-  documented bound on :math:`\lVert\omega\rVert h` that the target
-  configuration respects. At 100 Hz the truncation costs :math:`2\times
-  10^{-7}` per step at 1 rad/s and :math:`2\times 10^{-4}` at 10 rad/s, so
-  this matters for spinning or tumbling vehicles and at staging, not in
-  ordinary flight.
+* **Met (2026-12-27).** The left-invariant :math:`\Phi` is exact in the
+  rotation within a step: ``leftInvariantTransition()``, the closed-form
+  derivative of the nonlinear step (:ref:`sensor-fusion-discretisation`). At
+  100 Hz the truncation it removes cost :math:`2\times 10^{-7}` per step at
+  1 rad/s and :math:`2\times 10^{-4}` at 10 rad/s, so it matters for spinning
+  or tumbling vehicles and at staging, not in ordinary flight. The
+  left-invariant descriptor names it (``transition=closed-form``), so that
+  filter has a new hash and its golden vectors were regenerated. The
+  right-invariant descriptor, hash, golden vectors and generated C are
+  unchanged.
 * The ascent is run in the C++ filter, with truth whose attitude is
   continuous.
 * The generator emits the reset, and the golden vectors cover it.
@@ -211,6 +222,9 @@ Acceptance and enforcement
   not; RI and LI agree with the reset and disagree without it; the two
   covariance forms agree; default, hashes and rejected updates are unchanged;
   float32 at 100 km.
+* ``tests/Estimation/test_ProcessModel.cpp``: the left-invariant :math:`\Phi`
+  equals CppAD's derivative of the step for rotations from 0 to 2.3 rad; the
+  second-order series fails the same comparison.
 * ``tests/Math/test_LieJacobians.cpp``: ``SE23::LeftJacobian`` against the
   independent series, on both sides of its small-angle switches.
 * ``tests/Estimation/test_Configuration.cpp`` (pinned hash) and
