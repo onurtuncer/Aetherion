@@ -127,6 +127,40 @@ namespace Aetherion::Math::Lie {
             Ad.template block<3, 3>(6, 6) = X.R;
             return Ad;
         }
+
+        /// Left Jacobian of the group, J_l(xi) = sum_k ad_xi^k / (k+1)!, in closed form:
+        ///   [ J        0  0 ]
+        ///   [ Q(nu)    J  0 ]      J = SO3::LeftJacobian(phi),
+        ///   [ Q(rho)   0  J ]      Q the SE(3) coupling block (Math::so3_Qcoeffs)
+        /// so that Exp(xi + e) = Exp(J_l(xi) e) Exp(xi) to first order in e. The right
+        /// Jacobian is J_r(xi) = LeftJacobian(-xi) (ADR-0003); there is no separate function.
+        [[nodiscard]] static Mat9 LeftJacobian(const Tangent& xi)
+        {
+            const Vec3 phi = xi.template segment<3>(0);
+            const S theta2 = phi.dot(phi);
+            S A{}, B{}, C{}, q2{}, q3{};
+            ::Aetherion::Math::so3_ABC(theta2, A, B, C);
+            (void)A;
+            ::Aetherion::Math::so3_Qcoeffs(theta2, B, C, q2, q3);
+
+            const Mat3 W = Spatial::skew(phi);
+            const auto coupling = [&](const Vec3& t) {
+                const Mat3 V = Spatial::skew(t);
+                const Mat3 WV = W * V;
+                const Mat3 VW = V * W;
+                const Mat3 WVW = WV * W;
+                return Mat3(S(0.5) * V + C * (WV + VW + WVW) + q2 * (W * WV + VW * W - S(3) * WVW) + q3 * (WVW * W + W * WVW));
+            };
+
+            const Mat3 J = SO3::LeftJacobian(phi);
+            Mat9 out = Mat9::Zero();
+            out.template block<3, 3>(0, 0) = J;
+            out.template block<3, 3>(3, 0) = coupling(xi.template segment<3>(3));
+            out.template block<3, 3>(3, 3) = J;
+            out.template block<3, 3>(6, 0) = coupling(xi.template segment<3>(6));
+            out.template block<3, 3>(6, 6) = J;
+            return out;
+        }
     };
 
 } // namespace Aetherion::Math::Lie

@@ -38,9 +38,12 @@
 // covariance given in physical coordinates (world attitude error, dv, dp,
 // biases) into them, so both conventions can be started equivalently.
 //
-// No covariance reset after updates (standard IEKF practice; the reset is
-// one of the open experiments). No delayed-measurement handling here: the
-// replay harness owns time and feeds measurements in order.
+// Covariance reset: the fourth template parameter (CovarianceReset, default
+// kCovarianceReset = None, standard IEKF practice). Full re-expresses P about
+// the corrected estimate, P <- J P J^T, after every applied update; the two
+// conventions are then one filter in exact arithmetic (ADR-0009;
+// doc/sensor_fusion.rst, "Covariance reset"). No delayed-measurement handling
+// here: the replay harness owns time and feeds measurements in order.
 //
 // Consistency: nis of each update is returned; nees(truth) evaluates
 // e^T P^-1 e with e = x.error<C>(truth), i.e. the true error in the filter's
@@ -65,6 +68,7 @@
 #include <Aetherion/Estimation/LCIFrame.h>
 #include <Aetherion/Estimation/MeasurementModels.h>
 #include <Aetherion/Estimation/ProcessModel.h>
+#include <Aetherion/Math/SE23.h>
 #include <Aetherion/Spatial/Skew.h>
 
 namespace Aetherion::Estimation {
@@ -141,7 +145,26 @@ namespace Aetherion::Estimation {
 
     } // namespace covariance_detail
 
-    template <class S, ErrorConvention C, CovarianceForm Form = kCovarianceForm>
+    /// Jacobian of the covariance reset for the correction delta: to first order in the residual error e, the
+    /// error about the corrected estimate is J e. Exact in delta.
+    ///   RI: Log(Exp(delta + e) Exp(-delta)) = J_l(delta) e;   LI: Log(Exp(-delta) Exp(delta + e)) = J_r(delta) e = J_l(-delta) e.
+    /// The bias blocks are additive: identity.
+    template <ErrorConvention C, class S>
+    [[nodiscard]] Eigen::Matrix<S, Eigen::Dynamic, Eigen::Dynamic>
+    covarianceResetJacobian(const Configuration& cfg, const Eigen::Matrix<S, Eigen::Dynamic, 1>& delta)
+    {
+        using Group = Math::Lie::SE23<S>;
+        const int n = cfg.dimension();
+        const int nav = cfg.offset(BlockId::NavCore);
+        typename Group::Tangent d = delta.template segment<9>(nav);
+        if constexpr (C == ErrorConvention::LeftInvariant)
+            d = -d;
+        Eigen::Matrix<S, Eigen::Dynamic, Eigen::Dynamic> J = Eigen::Matrix<S, Eigen::Dynamic, Eigen::Dynamic>::Identity(n, n);
+        J.template block<9, 9>(nav, nav) = Group::LeftJacobian(d);
+        return J;
+    }
+
+    template <class S, ErrorConvention C, CovarianceForm Form = kCovarianceForm, CovarianceReset Reset = kCovarianceReset>
     class InvariantEKF
     {
     public:
@@ -153,6 +176,7 @@ namespace Aetherion::Estimation {
 
         static constexpr ErrorConvention kConvention = C;
         static constexpr CovarianceForm kForm = Form;
+        static constexpr CovarianceReset kReset = Reset;
 
         InvariantEKF(Configuration cfg, LCIFrame<S> frame, ProcessNoise<S> noise)
             : cfg_(cfg)
@@ -370,8 +394,11 @@ namespace Aetherion::Estimation {
 
             r.applied = true;
             r.nis = w.squaredNorm();
-            x_ = x_.template retract<C>(cfg_, K * z);
+            const VecX delta = K * z;
+            x_ = x_.template retract<C>(cfg_, delta);
             F_ = L.bottomRightCorner(n, n);
+            if constexpr (Reset == CovarianceReset::Full)
+                F_ = (covarianceResetJacobian<C, S>(cfg_, delta) * F_).eval(); // P <- J P J^T on the factor
             P_ = F_ * F_.transpose();
             return r;
         }
@@ -397,6 +424,11 @@ namespace Aetherion::Estimation {
 
             const MatX IKH = MatX::Identity(n, n) - K * H;
             P_ = IKH * P_ * IKH.transpose() + K * R * K.transpose();
+            if constexpr (Reset == CovarianceReset::Full)
+            {
+                const MatX J = covarianceResetJacobian<C, S>(cfg_, delta);
+                P_ = (J * P_ * J.transpose()).eval();
+            }
             symmetrise();
             return r;
         }

@@ -224,6 +224,12 @@ Two things break the property in this filter, both mildly:
 Error convention (open)
 ^^^^^^^^^^^^^^^^^^^^^^^
 
+.. note::
+
+   :ref:`adr-0009` (proposed, 2026-12-27) settles this in favour of
+   left-invariant with a covariance reset, subject to conditions that are not
+   met yet. The code default is still ``right-invariant`` without reset.
+
 .. important::
 
    **Not yet decided, and deliberately not blocking.** Step 5 is written
@@ -580,6 +586,19 @@ truth, with body x along the specific force, pad-surveyed initial attitude
 * RI is still worse in long, non-accelerating flight far from the origin
   (the 150 km row), so LI remains the better choice for coast phases.
 
+.. warning::
+
+   **Correction (2026-12-27).** The LI figures for the ascent and for the 45°
+   and 120° heading errors, here and in the first study, are not a property of
+   the convention. The prototype's truth jumps in attitude within single 20 ms
+   steps (0.81 rad at the first turn, up to 2.3 rad at staging), where the
+   second-order :math:`\Phi` of the left-invariant filter is invalid; the
+   right-invariant :math:`F` does not contain :math:`\omega` and does not
+   notice. With an exact :math:`\Phi` the ascent gives 15.4 (LI) against 15.3
+   (RI) and the 45° case 15.5 against 18.4. The findings and the decision below
+   are kept as the record of what was concluded at the time. See
+   :ref:`sensor-fusion-covariance-reset-evidence`.
+
 **Decision (2026-12-03).** The convention stays a template parameter. The
 default for the rocket is right-invariant with a square-root covariance; the
 covariance form is part of the configuration descriptor. Caveats: NumPy
@@ -604,14 +623,36 @@ single-precision robustness (LI)**:
 * If the flight computer runs the filter in float32, RI needs a
   square-root or UD covariance at least, and that is unproven; LI works with
   the Joseph form.
-* Remaining experiments, in order: covariance reset in both conventions; RI
-  with UD / square-root covariance in float32; a sweep of initial heading
+* Remaining experiments, in order: covariance reset in both conventions
+  (done 2026-12-27, next section); RI
+  with UD / square-root covariance in float32 (done 2026-12-03); a sweep of initial heading
   error (5°, 10°, 20°) to find where LI stops being consistent, since a
   heading initialiser only needs to beat that bound; a second trajectory
   family (the rocket ascent).
 
 Step 5 keeps both conventions behind the template parameter until these are
 done.
+
+.. _sensor-fusion-covariance-reset-evidence:
+
+Evidence: covariance reset (2026-12-27)
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``scripts/iekf_reset_mc.py`` repeats the paired runs of the follow-up study
+(float32 square-root factor, 20 seeds) with two switches: the covariance
+reset, and an exact :math:`\Phi = \exp(\bar F h)` in place of the
+second-order one. The full table is in :ref:`adr-0009`. In short:
+
+* With an exact :math:`\Phi` and the reset, the two conventions give the same
+  NEES to within 0.1 in every scenario but the last.
+* With an exact :math:`\Phi` alone they already agree on the ascent. The
+  factor of twenty reported on 2026-12-03 came from the truncated
+  :math:`\Phi`, not from the convention and not from the missing reset.
+* The reset is what large corrections need. With 120° of heading error and no
+  reset, the mean NEES is 9 470 (LI) and 150 (RI); with it, 19.9 and 19.8.
+* The last scenario (150 km out, straight, yaw unobservable) is inconsistent
+  in both conventions, and the reset does not help. RI is much worse than LI
+  there, because of numerics and discretisation at a long lever arm.
 
 .. _sensor-fusion-step5:
 
@@ -914,6 +955,10 @@ reject a mismatch. The hash of the first configuration is pinned in
 ``tests/Estimation/test_Configuration.cpp``: changing a block, a measurement
 or the filter form fails that test until the pin is updated together with
 the generated artefacts.
+
+A filter with the covariance reset has the extra line ``reset=full`` after
+``covariance=``, and so its own hash. A descriptor without a ``reset=`` line
+means no reset, which leaves every earlier hash valid.
 
 
 Measurement models
@@ -1338,8 +1383,8 @@ The correction is applied through the group, not added. For RI it
 multiplies on the left, :math:`\hat X^+ = \Exp(\delta_{\mathrm{nav}})\hat
 X`. A large correction (a heading error tens of degrees wide becoming
 observable) is therefore applied as a rotation of the whole extended pose,
-which carries velocity and position with it. This, together with the
-missing covariance reset below, is where the two conventions part company
+which carries velocity and position with it. Without the covariance reset
+below, this is where the two conventions part company
 (:ref:`sensor-fusion-convention-evidence`).
 
 .. _sensor-fusion-sqrt-covariance:
@@ -1347,7 +1392,7 @@ missing covariance reset below, is where the two conventions part company
 Square-root covariance
 ^^^^^^^^^^^^^^^^^^^^^^
 
-``InvariantEKF<S, C, Form>`` carries the covariance in one of two forms,
+``InvariantEKF<S, C, Form, Reset>`` carries the covariance in one of two forms,
 selected by the third template parameter ``CovarianceForm`` (default
 ``kCovarianceForm`` in ``Configuration.h``, currently ``SquareRoot``). The
 form is part of the configuration descriptor (``covariance=square-root`` or
@@ -1510,22 +1555,30 @@ At the origin of LCI with :math:`\hat v = 0`, :math:`J_R = I`. At
 turns 1 mrad of attitude uncertainty into 100 m of :math:`\rho`
 uncertainty. That is the conditioning cost of RI in single precision.
 
-Covariance reset (not applied)
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. _sensor-fusion-covariance-reset:
+
+Covariance reset (optional, off by default)
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 After an update the estimate moves by :math:`\delta`, but :math:`P^+` still
 describes the error about the *prior* estimate's linearisation. The
-error about the new estimate is, to first order in :math:`\delta` and in
-the residual error :math:`e`,
+error about the new estimate is, to first order in the residual error
+:math:`e`,
 
 .. math::
 
    \text{RI:}\quad \xi^+ = \Log\big(\Exp(\delta + e)\Exp(-\delta)\big)
-                  \approx \big(I + \tfrac12\ad_\delta\big)\,e,
-   \qquad
-   \text{LI:}\quad \xi^+ \approx \big(I - \tfrac12\ad_\delta\big)\,e,
+                  \approx J_l(\delta)\,e
+                  = \big(I + \tfrac12\ad_\delta + \dots\big)\,e,
 
-with the adjoint of :math:`\Lie{se}_2(3)` (from the bracket given under
+.. math::
+
+   \text{LI:}\quad \xi^+ = \Log\big(\Exp(-\delta)\Exp(\delta + e)\big)
+                  \approx J_l(-\delta)\,e
+                  = \big(I - \tfrac12\ad_\delta + \dots\big)\,e,
+
+with :math:`J_l(\delta) = \sum_k \ad_\delta^k/(k+1)!` the left Jacobian of
+:math:`\Lie{SE}_2(3)` (``SE23::LeftJacobian``, closed form) and the adjoint of :math:`\Lie{se}_2(3)` (from the bracket given under
 :ref:`sensor-fusion-filter-form`)
 
 .. math::
@@ -1538,13 +1591,27 @@ with the adjoint of :math:`\Lie{se}_2(3)` (from the bracket given under
    \end{bmatrix}
 
 acting on the navigation block. The bias blocks need no reset, because
-their correction is additive. A reset would apply
-:math:`P^+ \leftarrow J_\delta P^+ J_\delta^{\mathsf T}`. The two
-conventions' resets differ by :math:`\ad_\delta`, the same second-order
-difference found under :ref:`sensor-fusion-convention-evidence`.
-``EKF.h`` does not reset (standard IEKF practice), so the difference
-stays in the filters. Testing the reset is the first of the remaining
-experiments listed there.
+their correction is additive. The reset is
+:math:`P^+ \leftarrow J_\delta P^+ J_\delta^{\mathsf T}`, applied to the factor
+as :math:`F^+ \leftarrow J_\delta F^+` in the square-root form.
+
+Since :math:`J_l(\delta) = \Ad_{\Exp(\delta)} J_l(-\delta)`, the reset keeps
+:math:`P_R = \Ad_{\hat X} P_L \Ad_{\hat X}^{\mathsf T}` through the update. The
+two conventions are then the same filter in exact arithmetic, and differ only
+by the discretisation of :math:`\Phi` and by rounding.
+
+The reset is the fourth template parameter of the filter:
+
+.. code-block:: cpp
+
+   InvariantEKF<double, ErrorConvention::LeftInvariant,
+                CovarianceForm::SquareRoot, CovarianceReset::Full> ekf(cfg, frame, noise);
+
+``EkfReplay --reset full`` selects it in a replay. The default is
+``CovarianceReset::None`` (standard IEKF practice), which is the filter that
+the golden vectors and the generated C describe. The generator does not emit
+the reset yet. Reasons and the conditions for changing the default are in
+:ref:`adr-0009`.
 
 .. _sensor-fusion-consistency:
 
@@ -1883,12 +1950,13 @@ Reference filter (step 6)
 -------------------------
 
 ``Aetherion/Estimation/EKF.h`` is the reference filter,
-``InvariantEKF<S, C>``: ``predict()`` through ``ProcessModel::step<C>``,
+``InvariantEKF<S, C, Form, Reset>``: ``predict()`` through ``ProcessModel::step<C>``,
 ``updateGnssPosition()``, ``updateGnssVelocity()``, ``updateBarometer()``
 through the measurement models, with the covariance carried in the form
 chosen by the ``Form`` template parameter (square-root by default, Joseph
-available; :ref:`sensor-fusion-sqrt-covariance`) and the state corrected by
-``retract<C>``. A measurement the configuration does
+available; :ref:`sensor-fusion-sqrt-covariance`), the state corrected by
+``retract<C>`` and the covariance reset off unless ``Reset`` asks for it
+(:ref:`sensor-fusion-covariance-reset`). A measurement the configuration does
 not carry is skipped and the result says so. An update whose ``R`` is not
 finite, symmetric and positive semi-definite is refused
 (``UpdateResult::rejected``) and changes nothing; a singular ``R`` -- a
@@ -1898,7 +1966,7 @@ the innovation covariance :math:`S = H P H^T + R` was checked, so
 to -1 -- second audit, N06.) The covariance lives in the
 convention's error coordinates; ``covarianceFromPhysical()`` maps an
 initial covariance given in physical coordinates into them, so both
-conventions start equivalently. No covariance reset after updates, no
+conventions start equivalently. No
 delayed-measurement handling: the replay harness owns time.
 
 ``tests/Estimation/test_EKF.cpp`` runs both conventions on an analytic

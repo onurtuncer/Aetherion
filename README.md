@@ -59,7 +59,7 @@ Through the first-stage burn and the coast, altitude and speed stay within 0.2 %
 
 ### State Estimation
 - **Reference invariant EKF** (`InvariantEKF<S, C>`) on SE₂(3) × ℝ⁷: attitude, velocity and position as one SE₂(3) element, with gyro, accelerometer and barometer biases kept Euclidean
-- **Left- or right-invariant error convention** chosen by template parameter, so both filters run on the same models
+- **Left- or right-invariant error convention** chosen by template parameter, so both filters run on the same models; optional covariance reset after updates (off by default, [ADR-0009](doc/adr/0009-covariance-reset-and-error-convention.rst))
 - **Launch-centred inertial (LCI) navigation frame** with WGS-84 J2 gravity; strapdown process model with a trapezoidal transition matrix
 - **GNSS position, GNSS velocity and barometer** measurement models; Joseph-form updates; NEES/NIS consistency metrics
 - **Composable state blocks** and a hashed vehicle configuration (`kNavBaroGnss16`), plus a log contract for replaying co-simulation logs

@@ -88,6 +88,9 @@ namespace Aetherion::Estimation {
     // needs a square-root covariance in float32. Default form of the filter and
     // of the hash; Joseph stays available (e.g. a double-precision target).
     inline constexpr CovarianceForm kCovarianceForm = CovarianceForm::SquareRoot;
+    // Covariance reset after updates (ADR-0009). None is the filter the committed golden vectors and
+    // Hemerion's generated code describe; changing it changes the default configuration hash.
+    inline constexpr CovarianceReset kCovarianceReset = CovarianceReset::None;
     inline constexpr std::string_view kNavigationFrame = "LCI";
 
     class Configuration
@@ -150,9 +153,12 @@ namespace Aetherion::Estimation {
         /// Canonical descriptor; the hash input. One line per item, blocks in
         /// rank order, measurements in library order. The error convention is
         /// named explicitly because the same block set linearised the other way
-        /// is a different filter (different F, H and corrected state).
+        /// is a different filter (different F, H and corrected state). The
+        /// covariance reset adds a line only when it is on: "no line" means no
+        /// reset, so every hash issued before the option existed stays valid.
         [[nodiscard]] std::string descriptor(ErrorConvention convention = kErrorConvention,
-            CovarianceForm form = kCovarianceForm) const
+            CovarianceForm form = kCovarianceForm,
+            CovarianceReset reset = kCovarianceReset) const
         {
             std::string d;
             auto line = [&d](std::initializer_list<std::string_view> parts) {
@@ -164,6 +170,8 @@ namespace Aetherion::Estimation {
             line({ "group=", kGroup });
             line({ "error=", toString(convention) });
             line({ "covariance=", toString(form) });
+            if (reset != CovarianceReset::None)
+                line({ "reset=", toString(reset) });
             line({ "frame=", kNavigationFrame });
             for (const BlockSpec& s : kBlockLibrary)
             {
@@ -191,12 +199,13 @@ namespace Aetherion::Estimation {
             return d;
         }
 
-        /// FNV-1a 64 of descriptor(convention, form).
+        /// FNV-1a 64 of descriptor(convention, form, reset).
         [[nodiscard]] std::uint64_t hash(ErrorConvention convention = kErrorConvention,
-            CovarianceForm form = kCovarianceForm) const
+            CovarianceForm form = kCovarianceForm,
+            CovarianceReset reset = kCovarianceReset) const
         {
             std::uint64_t h = 0xcbf29ce484222325ULL;
-            for (unsigned char c : descriptor(convention, form))
+            for (unsigned char c : descriptor(convention, form, reset))
             {
                 h ^= c;
                 h *= 0x100000001b3ULL;

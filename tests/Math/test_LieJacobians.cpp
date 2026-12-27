@@ -506,12 +506,13 @@ TEST_CASE("SE23: Exp equals the oracle exponential and Log inverts it", "[math][
 TEST_CASE("SE23: J_l of the group, including the translational blocks, equals the oracle on both sides",
     "[math][adr0003][se23][dexp]")
 {
-    // The library does not expose a 9x9 J_l. Its Exp is (Exp(phi), J_l(phi) nu, J_l(phi) rho); the 9x9 differential of
-    // that map, trivialised on the left, must equal the series of the SE_2(3) ad matrix. This is the SE_2(3)
-    // translational-block check that ADR-0003 asks for. The differential of the library's Exp is taken by central
-    // difference of the library itself and compared with the oracle's series.
+    // SE23::Exp is (Exp(phi), J_l(phi) nu, J_l(phi) rho); the 9x9 differential of that map, trivialised on the left,
+    // must equal the series of the SE_2(3) ad matrix. This is the SE_2(3) translational-block check that ADR-0003 asks
+    // for. The differential of the library's Exp is taken by central difference of the library itself and compared with
+    // the oracle's series; the closed form SE23::LeftJacobian (used by the covariance reset, ADR-0009) is compared
+    // with that series directly, on both sides of its switches at 1e-4 and 0.1.
     using SE23d = Lie::SE23<double>;
-    for (double th : { 1e-9, 5e-5, 9.9e-5, 1.01e-4, 0.3, 1.0, 2.0, 3.0 }) {
+    for (double th : { 1e-9, 5e-5, 9.9e-5, 1.01e-4, 0.099, 0.101, 0.3, 1.0, 2.0, 3.0 }) {
         const VectorXd a = Direction(se23Kind, th);
         const double h = 1e-6;
         MatrixXd Jl(9, 9), Jr(9, 9);
@@ -533,6 +534,8 @@ TEST_CASE("SE23: J_l of the group, including the translational blocks, equals th
         INFO("theta = " << th);
         CHECK((Jl - SeriesJl(se23Kind, a)).norm() < 1e-7);
         CHECK((Jr - SeriesJl(se23Kind, -a)).norm() < 1e-7);
+        CHECK((SE23d::LeftJacobian(SE23d::Tangent(a)) - SeriesJl(se23Kind, a)).norm() < 1e-11);
+        CHECK((SE23d::LeftJacobian(SE23d::Tangent(-a)) - SeriesJl(se23Kind, -a)).norm() < 1e-11);
         // The lower-left blocks are nonzero for nonzero v, p: a rotation-only Jacobian would fail here.
         CHECK(Jl.block<6, 3>(3, 0).norm() > 1e-3);
     }

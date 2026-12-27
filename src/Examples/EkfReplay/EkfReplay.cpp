@@ -13,7 +13,7 @@
 // doc/sensor_fusion.rst "Replay and log contract").
 //
 //   EkfReplay --logs <dir> --truth <truth.csv> [--sidecar <truth.config>]
-//             [--convention ri|li] [--config nav-baro-gnss16|nav-baro-gnss]
+//             [--convention ri|li] [--reset none|full] [--config nav-baro-gnss16|nav-baro-gnss]
 //             [--output <prefix>] [--every <s>]
 //             [--gyro-density <rad/s/sqrt(Hz)>] [--accel-density <m/s^2/sqrt(Hz)>]
 //             [--baro-sigma <m>] [--min-fix-type <n>]
@@ -38,6 +38,7 @@
 #include <iostream>
 #include <numbers>
 #include <optional>
+#include <stdexcept>
 #include <string>
 
 #include <Aetherion/Estimation/Replay/Replay.h>
@@ -52,7 +53,7 @@ namespace {
 
 int main(int argc, char** argv)
 {
-    std::string logsDir, truthFile, sidecarFile, conventionName = "ri", configName = "nav-baro-gnss";
+    std::string logsDir, truthFile, sidecarFile, conventionName = "ri", resetName = "none", configName = "nav-baro-gnss";
     std::string outputPrefix = "ekf_replay";
     Replay::ReplayOptions opt;
     bool writeCsv = true;
@@ -70,6 +71,9 @@ int main(int argc, char** argv)
     });
     parser.addArgument(
         "--convention", "Error convention: ri (default) or li", [&](const std::string& v) { conventionName = v; });
+    parser.addArgument("--reset", "Covariance reset after updates: none (default) or full (ADR-0009)", [&](const std::string& v) {
+        resetName = v;
+    });
     parser.addArgument("--config",
         "nav-baro-gnss (default; no GNSS velocity) or nav-baro-gnss16",
         [&](const std::string& v) { configName = v; });
@@ -146,6 +150,9 @@ int main(int argc, char** argv)
             return 2;
         }
         const Configuration& cfg = (configName == "nav-baro-gnss16") ? kNavBaroGnss16 : kNavBaroGnss;
+        if (resetName != "none" && resetName != "full")
+            throw std::runtime_error("--reset must be none or full, not '" + resetName + "'");
+        const CovarianceReset reset = (resetName == "full") ? CovarianceReset::Full : CovarianceReset::None;
         const ErrorConvention conv =
             (conventionName == "li") ? ErrorConvention::LeftInvariant : ErrorConvention::RightInvariant;
 
@@ -169,7 +176,7 @@ int main(int argc, char** argv)
         }
 
         const Replay::LogSet logs = Replay::loadLogs(logsDir, truthFile, cfg, sidecarFile);
-        const Replay::ReplayResult result = Replay::replay(conv, logs, cfg, opt);
+        const Replay::ReplayResult result = Replay::replay(conv, logs, cfg, opt, reset);
 
         Replay::writeSummary(std::cout, result.summary);
         if (!writeCsv)
