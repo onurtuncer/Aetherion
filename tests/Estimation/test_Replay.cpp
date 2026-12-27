@@ -262,7 +262,8 @@ namespace {
         "imu::accel_misalignment_z_rad[REAL], imu::gyro_misalignment_x_rad[REAL], imu::gyro_misalignment_y_rad[REAL], "
         "imu::gyro_misalignment_z_rad[REAL], baro::pressure_bias_pa[REAL], baro::temperature_bias_c[REAL]";
 
-    SyntheticLogs writeSyntheticLogs(double T, unsigned seed, const DrawnSpec* drawn = nullptr)
+    /// Tests run in parallel, one process each: every test case needs a directory of its own.
+    SyntheticLogs writeSyntheticLogs(double T, unsigned seed, const DrawnSpec* drawn = nullptr, const char* dirName = "aetherion_replay_test")
     {
         using Aetherion::Estimation::Testing::SyntheticTruth;
         const double lat0 = 36.0192 * kDeg, lon0 = -75.6744 * kDeg, alt0_ft = 10013.0;
@@ -274,7 +275,7 @@ namespace {
 
         SyntheticLogs out;
         // Separate directories: CTest runs the test cases as separate processes, possibly at once.
-        out.dir = std::filesystem::temp_directory_path() / (drawn ? drawn->dirName : "aetherion_replay_test");
+        out.dir = std::filesystem::temp_directory_path() / (drawn ? drawn->dirName : dirName);
         std::filesystem::create_directories(out.dir);
         out.truth = out.dir / "f16_truth.csv";
 
@@ -468,7 +469,7 @@ TEST_CASE("Replay: synthetic Hemerion logs through the harness, both conventions
 
 TEST_CASE("Replay: the covariance reset makes the two conventions report the same run", "[estimation][replay][e2e][reset]")
 {
-    const SyntheticLogs files = writeSyntheticLogs(60.0, 3);
+    const SyntheticLogs files = writeSyntheticLogs(60.0, 3, nullptr, "aetherion_replay_reset_test");
     const LogSet logs = loadLogs(files.dir, files.truth, kNavBaroGnss16);
     ReplayOptions opt;
     opt.noise = ProcessNoise<double>{ 5e-5, 7e-4, 2e-6, 2e-5, 0.05 };
