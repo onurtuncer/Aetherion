@@ -11,7 +11,7 @@
 Examples
 ========
 
-Each example runs one check case from NASA TM-2015-218675 (the NESC
+Each check-case example runs one check case from NASA TM-2015-218675 (the NESC
 atmospheric and space flight vehicle check cases) and compares the result with
 the published reference runs. A case page gives the physics model, the initial
 conditions, how to build and run it, the output format, the validation
@@ -48,3 +48,9 @@ run is used.
    f16_scenario_15
    f16_scenario_16
    two_stage_rocket
+
+.. toctree::
+   :maxdepth: 1
+   :caption: State estimation on a check case
+
+   rocket_ascent_ekf

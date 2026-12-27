@@ -203,6 +203,13 @@ namespace Aetherion::Estimation {
 
         [[nodiscard]] const State& state() const { return x_; }
         [[nodiscard]] const MatX& covariance() const { return P_; }
+        /// F with P = F F^T, square-root form only. Use it instead of covariance() where P is too ill-conditioned to
+        /// factorise again: in right-invariant coordinates that is the case a few hundred kilometres from the origin.
+        [[nodiscard]] const MatX& covarianceFactor() const
+            requires(Form == CovarianceForm::SquareRoot)
+        {
+            return F_;
+        }
         [[nodiscard]] const Configuration& configuration() const { return cfg_; }
         [[nodiscard]] const StrapdownProcessModel<S>& processModel() const { return model_; }
         [[nodiscard]] const MeasurementModels<S>& measurementModels() const { return measurements_; }
