@@ -59,13 +59,13 @@ Through the first-stage burn and the coast, altitude and speed stay within 0.2 %
 
 ### State Estimation
 - **Reference invariant EKF** (`InvariantEKF<S, C>`) on SE₂(3) × ℝ⁷: attitude, velocity and position as one SE₂(3) element, with gyro, accelerometer and barometer biases kept Euclidean
-- **Left- or right-invariant error convention** chosen by template parameter, so both filters run on the same models; optional covariance reset after updates (off by default, [ADR-0009](doc/adr/0009-covariance-reset-and-error-convention.rst))
+- **Left- or right-invariant error convention** chosen by template parameter, so both filters run on the same models; the default is left-invariant with a covariance reset after updates ([ADR-0009](doc/adr/0009-covariance-reset-and-error-convention.rst))
 - **Launch-centred inertial (LCI) navigation frame** with WGS-84 J2 gravity; strapdown process model with a trapezoidal (right-invariant) or closed-form (left-invariant) transition matrix
 - **GNSS position, GNSS velocity and barometer** measurement models; Joseph-form updates; NEES/NIS consistency metrics
 - **Composable state blocks** and a hashed vehicle configuration (`kNavBaroGnss16`), plus a log contract for replaying co-simulation logs
 - **Replay harness** (`Aetherion::Replay`, `EkfReplay` example) that runs the reference filter over Hemerion's co-simulation logs
 - **Rocket ascent study** (`RocketAscentEkf`): the reference filter on the NASA Scenario 17 two-stage rocket, both conventions, double and float32 ([results](https://onurtuncer.github.io/Aetherion/examples/rocket_ascent_ekf.html))
-- **C code generation** of the filter's f, h and their Jacobians (`generate_ekf_c`, see [`doc/codegen.rst`](doc/codegen.rst)), with golden vectors and a configuration hash for embedded implementations. Generated C is delivered to Hemerion and is never published from this repository
+- **C code generation** of the filter's f, h and their Jacobians (`generate_ekf_c`, see [`doc/codegen.rst`](doc/codegen.rst)), optionally of the covariance reset, with golden vectors and a configuration hash for embedded implementations. Generated C is delivered to Hemerion and is never published from this repository
 - *(In progress)* tuning and consistency work on the F-16 check cases, and long float32 reference runs
 
 See [`doc/sensor_fusion.rst`](doc/sensor_fusion.rst) and [`TODO-sensor-fusion.md`](TODO-sensor-fusion.md) for the design and roadmap.

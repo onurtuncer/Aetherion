@@ -31,6 +31,10 @@ namespace Golden = Aetherion::Estimation::Golden;
 using Est::ErrorConvention;
 
 namespace {
+    constexpr auto None = Est::CovarianceReset::None; // the filter of the files without "_reset"
+} // namespace
+
+namespace {
     const Est::Configuration& kCfg = Est::kNavBaroGnss16;
 
     constexpr const char* kFirst = "nav-baro-gnss16";
@@ -49,8 +53,8 @@ namespace {
     Golden::File reference(
         ErrorConvention c, const Golden::File& f, const Est::Configuration& cfg = Est::kNavBaroGnss16)
     {
-        return c == ErrorConvention::RightInvariant ? Golden::runReference<ErrorConvention::RightInvariant>(cfg, f)
-                                                    : Golden::runReference<ErrorConvention::LeftInvariant>(cfg, f);
+        return c == ErrorConvention::RightInvariant ? Golden::runReference<ErrorConvention::RightInvariant, None>(cfg, f)
+                                                    : Golden::runReference<ErrorConvention::LeftInvariant, None>(cfg, f);
     }
 
     std::size_t count(const Golden::File& f, std::string_view kind)
@@ -67,7 +71,7 @@ TEST_CASE("GoldenVectors: the committed files carry the configuration and its ha
         const Golden::File f = load(c);
         CHECK(f.configuration == "nav-baro-gnss16");
         CHECK(f.convention == Est::toString(c));
-        CHECK(f.hash == kCfg.hash(c));
+        CHECK(f.hash == kCfg.hash(c, Est::kCovarianceForm, None));
         CHECK(f.errorDim == kCfg.dimension());
         CHECK(f.noiseDim == Est::noiseDimension(kCfg));
         REQUIRE(f.tolerances.count("float64") == 1);
@@ -83,8 +87,8 @@ TEST_CASE("GoldenVectors: the committed files carry the configuration and its ha
         for (const Golden::Record& r : f.records) partial += (r.kind == "predict" && r.input[6] < 0.009) ? 1 : 0;
         CHECK(partial == 2 * count(f, "gnss_position"));
     }
-    // The default convention's hash is the one test_Configuration.cpp pins.
-    CHECK(load(Est::kErrorConvention).hash == kCfg.hash());
+    // Neither is the default filter; that one's file is checked with the reset files below.
+    CHECK(load(Est::kErrorConvention).hash != kCfg.hash());
 }
 
 TEST_CASE("GoldenVectors: the reference filter reproduces the committed outputs", "[estimation][golden]")
@@ -161,7 +165,7 @@ TEST_CASE("GoldenVectors: the magnetometer configuration has its own files", "[e
     for (const ErrorConvention c : { ErrorConvention::RightInvariant, ErrorConvention::LeftInvariant }) {
         const Golden::File golden = load(c, kMag);
         CHECK(golden.configuration == "nav-baro-gnss-mag19");
-        CHECK(golden.hash == cfg.hash(c));
+        CHECK(golden.hash == cfg.hash(c, Est::kCovarianceForm, None));
         CHECK(golden.hash != load(c).hash);
         CHECK(golden.errorDim == 19);
         CHECK(golden.stateDim == 25);
@@ -182,4 +186,51 @@ TEST_CASE("GoldenVectors: the magnetometer configuration has its own files", "[e
     }
     // The filter without the block refuses the file.
     CHECK_THROWS(reference(ErrorConvention::RightInvariant, load(ErrorConvention::RightInvariant, kMag)));
+}
+
+TEST_CASE("GoldenVectors: the filter with the covariance reset has its own files", "[estimation][golden][reset]")
+{
+    constexpr Est::CovarianceReset Full = Est::CovarianceReset::Full;
+    constexpr ErrorConvention RI = ErrorConvention::RightInvariant;
+    constexpr ErrorConvention LI = ErrorConvention::LeftInvariant;
+    const auto loadReset = [](ErrorConvention c, const std::string& name) {
+        const std::string path = std::string(AETHERION_GOLDEN_VECTORS_DIR) + "/" + name + "_" + std::string(Est::toString(c)) + "_reset.txt";
+        std::ifstream in(path);
+        INFO(path);
+        REQUIRE(in.good());
+        return Golden::read(in);
+    };
+    const auto check = [](const Golden::File& golden, const Golden::File& run) {
+        const Golden::Comparison result = Golden::compare(golden, run);
+        INFO(golden.configuration << ", " << golden.convention << ": " << result.summary());
+        CHECK(result.passed());
+    };
+
+    const Golden::File ri = loadReset(RI, kFirst);
+    const Golden::File li = loadReset(LI, kFirst);
+    const Golden::File mag = loadReset(LI, kMag);
+    CHECK(ri.hash == kCfg.hash(RI, Est::kCovarianceForm, Full));
+    CHECK(li.hash == kCfg.hash(LI, Est::kCovarianceForm, Full));
+    CHECK(li.hash == kCfg.hash()); // the default filter, whose hash test_Configuration.cpp pins
+    CHECK(mag.hash == Est::kNavBaroGnssMag19.hash(LI, Est::kCovarianceForm, Full));
+    for (const Golden::File* f : { &ri, &li, &mag })
+        CHECK(f->reset == Full);
+    check(ri, Golden::runReference<RI, Full>(kCfg, ri));
+    check(li, Golden::runReference<LI, Full>(kCfg, li));
+    check(mag, Golden::runReference<LI, Full>(Est::kNavBaroGnssMag19, mag));
+
+    // The filter without the reset refuses the file, and fails it if made to run it.
+    CHECK_THROWS(Golden::runReference<LI, None>(kCfg, li));
+    Golden::File disguised = li;
+    disguised.reset = Est::CovarianceReset::None;
+    CHECK_FALSE(Golden::compare(li, Golden::runReference<LI, None>(kCfg, disguised)).passed());
+
+    // The line survives a round trip, and a value the reader does not know is refused.
+    std::stringstream s;
+    Golden::write(s, li);
+    CHECK(Golden::read(s).reset == Full);
+    std::string text = s.str();
+    text.replace(text.find("reset,full"), 10, "reset,half");
+    std::istringstream unknown(text);
+    CHECK_THROWS(Golden::read(unknown));
 }

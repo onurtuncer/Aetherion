@@ -105,15 +105,15 @@ TEST_CASE("Charts - declarations agree with the libraries and with the documente
     REQUIRE(innovationFrame(MeasurementId::GnssPosition, kLI) == ComponentFrame::Body);
     REQUIRE(innovationFrame(MeasurementId::Barometer, kLI) == ComponentFrame::None);
 
-    // The hashed BlockSpec::frame of nav_core is the right-invariant (default) frame only.
-    REQUIRE(toString(errorFrame(BlockId::NavCore, kErrorConvention)) == blockSpec(BlockId::NavCore).frame);
+    // The hashed BlockSpec::frame of nav_core is the frame of the state, which is that of the right-invariant error only.
+    REQUIRE(toString(errorFrame(BlockId::NavCore, ErrorConvention::RightInvariant)) == blockSpec(BlockId::NavCore).frame);
     REQUIRE(toString(errorFrame(BlockId::NavCore, kLI)) != blockSpec(BlockId::NavCore).frame);
     for (BlockId b : { BlockId::GyroBias, BlockId::AccelBias, BlockId::BaroBias, BlockId::MagBias })
         REQUIRE(toString(errorFrame(b, kErrorConvention)) == blockSpec(b).frame);
 
     // Declaring charts must not have changed the configuration hash (generated code and
     // Hemerion's golden vectors carry it).
-    REQUIRE(kNavBaroGnss16.hash() == 0x9eb76d407a6991d9ULL);
+    REQUIRE(kNavBaroGnss16.hash() == 0x60a772da6d2f6872ULL);
 }
 
 TEST_CASE("Charts - the declared conversion reproduces the models' own (z, H, R)", "[adr0002][charts][jacobian]")

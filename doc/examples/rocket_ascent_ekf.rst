@@ -23,6 +23,7 @@ Running it
    cmake --build --preset=gcc-release --target RocketAscentEkf
    RocketAscentEkf --seeds 100 --output ascent
    RocketAscentEkf --seeds 100 --truth ascent_truth.csv --heading-error-deg 45 --output ascent45
+   RocketAscentEkf --seeds 100 --truth ascent_truth.csv --gnss-outage 100:160 --output outage
    python3 scripts/plot_rocket_ascent_ekf.py ascent rocket_ascent_ekf.png
 
 The first run takes several minutes, nearly all of it to integrate the rocket
@@ -53,7 +54,8 @@ Set-up
   :math:`7\times10^{-4}` m/s²/√Hz and 0.03 m/s²), no scale factor error, no
   range limit. The vehicle reaches 26.8 g.
 * **GNSS.** Position (1.5 m horizontal, 3 m vertical) and velocity (0.1 m/s) at
-  10 Hz, no outage, no latency.
+  10 Hz, no latency, and no outage unless ``--gnss-outage`` sets one. The
+  measurements before and after an outage are the same as without it.
 * **No barometer.** The barometer bias state is carried and stays at its prior.
 * **Start.** On the pad: 1° heading, 0.2° tilt, 0.1 m/s, 2 m (one sigma), or
   exactly ±45° of heading with ``--heading-error-deg 45``.
@@ -167,9 +169,66 @@ What it shows
    resolution of 3 to 6 cm, and adding the increments of ten IMU steps at that
    resolution gives an error of 6 cm RMS between two fixes along the track.
 
+Loss of GNSS
+------------
+
+The same 100 seeds, 1° heading, with GNSS missing for part of the flight, and
+again the second half of each run (100 to 200 s). State and covariance in double:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 14 10 26 26 24
+
+   * - Convention
+     - Reset
+     - 37.4 to 67.4 s (coast)
+     - 100 to 160 s
+     - 100 to 200 s (to the end)
+   * - RI
+     - none
+     - 16.8 / 16.3
+     - 97.1 / 37.1
+     - 75.5 / 26.2
+   * - LI
+     - none
+     - 16.8 / 16.3
+     - 18.4 / 16.8
+     - 75.3 / 26.2
+   * - RI
+     - full
+     - 16.6 / 16.1
+     - 45.1 / 23.2
+     - 75.4 / 26.2
+   * - LI
+     - full
+     - 16.6 / 16.1
+     - 45.1 / 23.2
+     - 75.4 / 26.2
+
+(NEES mean / median.) A float32 covariance leaves both LI rows unchanged to the
+digits shown, and RI is worse than in double in all three outages.
+
+* **A 30 s outage on the coast costs nothing.** The filters are as consistent
+  afterwards as without it.
+* **A 60 s outage across stage-2 ignition is where the filters part, and the
+  reset is not what helps.** By 160 s the position error is hundreds of metres.
+  The first fix removes it in one step of :math:`\delta\rho`, together with an
+  attitude correction. A single linearisation of that update neglects
+  :math:`\tfrac12\,\delta\phi\times\delta\rho`, which is far more than the
+  fix's own 1.5 m. The reset then carries a posterior that is already wrong. LI
+  without reset comes out best because two errors nearly cancel.
+* **Relinearising the update once removes it.** In a prototype that iterates the
+  GNSS updates (Gauss-Newton, two passes), the filters with reset are
+  consistent, and those without it are not: see :ref:`adr-0009`. The library
+  does not have this update yet.
+* **Without GNSS to the end all four are equally overconfident**, so neither
+  convention nor reset is the cause. A likely one is the attitude error of a few
+  degrees carried through the second burn (up to 26.8 g), further than a linear
+  covariance propagation describes. It has not been studied.
+
 Limits
 ------
 
 One trajectory, one sensor grade, simulated sensors that match the filter's
-noise model, no lever arm, no GNSS loss, no sensor saturation. The covariance
+noise model, no lever arm, no sensor saturation. The covariance
 in float32 was run on a PC, not on a flight computer.

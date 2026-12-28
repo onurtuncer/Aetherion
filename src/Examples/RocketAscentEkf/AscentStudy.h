@@ -48,6 +48,7 @@ namespace Aetherion::Examples::RocketAscentEkf {
         double gnssHorizontal = 1.5, gnssVertical = 3.0, gnssVelocity = 0.1;
         int gnssEvery = 10; ///< IMU samples per fix
         int recordEvery = 20;
+        double outageStart = 0.0, outageEnd = 0.0; ///< no GNSS for outageStart < t <= outageEnd [s]; none if equal
     };
 
     struct Row
@@ -290,8 +291,13 @@ namespace Aetherion::Examples::RocketAscentEkf {
             {
                 const Vec3 yp = truth.x[k + 1].X.p + draw.vector(s.gnssHorizontal, s.gnssHorizontal, s.gnssVertical);
                 const Vec3 yv = truth.x[k + 1].X.v + draw.vector(s.gnssVelocity, s.gnssVelocity, s.gnssVelocity);
-                ekf.updateGnssPosition(yp.cast<S>(), Rp);
-                ekf.updateGnssVelocity(yv.cast<S>(), Rv);
+                // Drawn even when not used, so that a run with an outage sees the same data before and after it.
+                const double t = static_cast<double>(at) * dt;
+                if (!(t > s.outageStart && t <= s.outageEnd))
+                {
+                    ekf.updateGnssPosition(yp.cast<S>(), Rp);
+                    ekf.updateGnssVelocity(yv.cast<S>(), Rv);
+                }
             }
             if (at % s.recordEvery == 0)
                 record(k + 1);

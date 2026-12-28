@@ -249,16 +249,17 @@ TEST_CASE("Covariance reset: the square-root and Joseph forms agree", "[estimati
     CHECK(s.P.ldlt().isPositive());
 }
 
-TEST_CASE("Covariance reset: off by default, and existing hashes do not change", "[estimation][ekf][reset][configuration]")
+TEST_CASE("Covariance reset: on by default, and the hashes without it do not change", "[estimation][ekf][reset][configuration]")
 {
-    static_assert(kCovarianceReset == None);
-    static_assert(InvariantEKF<double, RI>::kReset == None);
-    static_assert(InvariantEKF<double, RI, SqrtForm, Full>::kReset == Full);
+    static_assert(kErrorConvention == LI);
+    static_assert(kCovarianceReset == Full);
+    static_assert(InvariantEKF<double, LI>::kReset == Full);
+    static_assert(InvariantEKF<double, RI, SqrtForm, None>::kReset == None);
     for (const ErrorConvention c : { RI, LI })
         for (const CovarianceForm f : { SqrtForm, JosephForm })
         {
-            CHECK(cfg.descriptor(c, f).find("reset=") == std::string::npos);
-            CHECK(cfg.hash(c, f, None) == cfg.hash(c, f));
+            CHECK(cfg.descriptor(c, f, None).find("reset=") == std::string::npos);
+            CHECK(cfg.hash(c, f, Full) == cfg.hash(c, f));
             CHECK(cfg.descriptor(c, f, Full).find("reset=full\n") != std::string::npos);
             CHECK(cfg.hash(c, f, Full) != cfg.hash(c, f, None));
         }

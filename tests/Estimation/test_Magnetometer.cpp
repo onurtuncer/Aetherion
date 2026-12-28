@@ -102,8 +102,8 @@ TEST_CASE("Magnetometer: the block is appended and the first configuration is un
     REQUIRE(noiseOffset(kCfg, BlockId::MagBias) == 13);
     for (const BlockId b : { BlockId::NavCore, BlockId::GyroBias, BlockId::AccelBias, BlockId::BaroBias })
         REQUIRE(kCfg.offset(b) == kNavBaroGnss16.offset(b));
-    REQUIRE(kNavBaroGnss16.hash() == 0x9eb76d407a6991d9ULL);
-    REQUIRE(kCfg.hash() == 0x2a3fc7a1274420d5ULL);
+    REQUIRE(kNavBaroGnss16.hash() == 0x60a772da6d2f6872ULL);
+    REQUIRE(kCfg.hash() == 0xe5a7dd8bcdee373eULL);
     REQUIRE(kCfg.descriptor().find("block=mag_bias,3,uT[3],body,random_walk\n") != std::string::npos);
     REQUIRE(kCfg.descriptor().find("meas=magnetometer,3,nav_core+mag_bias\n") != std::string::npos);
     // The measurement needs its block.

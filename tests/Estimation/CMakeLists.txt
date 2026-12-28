@@ -71,23 +71,38 @@ if(AETHERION_WITH_CPPADCG)
       OUTPUT "${_aetherion_ekf_dir}/aeth_ekf_${_convention}.c" "${_aetherion_ekf_dir}/aeth_ekf_${_convention}.h"
       COMMAND
         generate_ekf_c --out "${_aetherion_ekf_dir}" --stem "aeth_ekf_${_convention}" --config nav-baro-gnss16
-        --convention ${_convention} --banner "${_aetherion_ekf_banner}" --generator-commit "${_aetherion_ekf_commit}"
-        --cppadcg-version "${_aetherion_cppadcg_version}"
+        --convention ${_convention} --reset none --banner "${_aetherion_ekf_banner}" --generator-commit
+        "${_aetherion_ekf_commit}" --cppadcg-version "${_aetherion_cppadcg_version}"
       DEPENDS generate_ekf_c "${_aetherion_ekf_banner}"
       COMMENT "Generating the ${_convention} filter C for nav-baro-gnss16"
       VERBATIM)
-    list(APPEND _aetherion_ekf_sources "${_aetherion_ekf_dir}/aeth_ekf_${_convention}.c")
+    # The same filter with the covariance reset (ADR-0009).
+    add_custom_command(
+      OUTPUT "${_aetherion_ekf_dir}/aeth_ekf_${_convention}_reset.c"
+             "${_aetherion_ekf_dir}/aeth_ekf_${_convention}_reset.h"
+      COMMAND
+        generate_ekf_c --out "${_aetherion_ekf_dir}" --stem "aeth_ekf_${_convention}_reset" --config nav-baro-gnss16
+        --convention ${_convention} --reset full --banner "${_aetherion_ekf_banner}" --generator-commit
+        "${_aetherion_ekf_commit}" --cppadcg-version "${_aetherion_cppadcg_version}"
+      DEPENDS generate_ekf_c "${_aetherion_ekf_banner}"
+      COMMENT "Generating the ${_convention} filter C with covariance reset for nav-baro-gnss16"
+      VERBATIM)
+    list(
+      APPEND
+      _aetherion_ekf_sources
+      "${_aetherion_ekf_dir}/aeth_ekf_${_convention}.c"
+      "${_aetherion_ekf_dir}/aeth_ekf_${_convention}_reset.c")
   endforeach()
 
-  # The configuration with a magnetometer, in the default convention: what Hemerion compiles.
+  # The configuration with a magnetometer, with the tool's default convention and reset: what Hemerion compiles.
   add_custom_command(
     OUTPUT "${_aetherion_ekf_dir}/aeth_ekf_mag.c" "${_aetherion_ekf_dir}/aeth_ekf_mag.h"
     COMMAND
-      generate_ekf_c --out "${_aetherion_ekf_dir}" --stem aeth_ekf_mag --config nav-baro-gnss-mag19 --convention ri
-      --banner "${_aetherion_ekf_banner}" --generator-commit "${_aetherion_ekf_commit}" --cppadcg-version
+      generate_ekf_c --out "${_aetherion_ekf_dir}" --stem aeth_ekf_mag --config nav-baro-gnss-mag19 --banner
+      "${_aetherion_ekf_banner}" --generator-commit "${_aetherion_ekf_commit}" --cppadcg-version
       "${_aetherion_cppadcg_version}"
     DEPENDS generate_ekf_c "${_aetherion_ekf_banner}"
-    COMMENT "Generating the ri filter C for nav-baro-gnss-mag19"
+    COMMENT "Generating the default filter C for nav-baro-gnss-mag19"
     VERBATIM)
   list(APPEND _aetherion_ekf_sources "${_aetherion_ekf_dir}/aeth_ekf_mag.c")
 

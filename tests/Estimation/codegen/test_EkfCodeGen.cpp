@@ -26,6 +26,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -43,7 +44,9 @@
 #include "CodeGenModels.h"
 #include "EkfMaps.h"
 #include "aeth_ekf_li.h"
+#include "aeth_ekf_li_reset.h"
 #include "aeth_ekf_ri.h"
+#include "aeth_ekf_ri_reset.h"
 
 namespace Est = Aetherion::Estimation;
 namespace CG = Aetherion::Estimation::CodeGen;
@@ -62,6 +65,12 @@ namespace {
         ErrorConvention convention;
         std::string stem;
         Fn propagate, transition, gnssPosition, gnssVelocity, barometer, retract;
+        Fn covarianceReset = nullptr; ///< nullptr: a filter without reset
+
+        [[nodiscard]] Est::CovarianceReset reset() const
+        {
+            return covarianceReset != nullptr ? Est::CovarianceReset::Full : Est::CovarianceReset::None;
+        }
 
         [[nodiscard]] Fn function(CG::Function f) const
         {
@@ -76,6 +85,8 @@ namespace {
                     return gnssVelocity;
                 case CG::Function::Barometer:
                     return barometer;
+                case CG::Function::CovarianceReset:
+                    return covarianceReset;
                 default:
                     return retract;
             }
@@ -94,6 +105,13 @@ namespace {
         aeth_ekf_ri_gnss_position, aeth_ekf_ri_gnss_velocity, aeth_ekf_ri_barometer, aeth_ekf_ri_retract };
     const Api kLi{ ErrorConvention::LeftInvariant, "aeth_ekf_li", aeth_ekf_li_propagate, aeth_ekf_li_transition,
         aeth_ekf_li_gnss_position, aeth_ekf_li_gnss_velocity, aeth_ekf_li_barometer, aeth_ekf_li_retract };
+    // The same filters with the covariance reset (generate_ekf_c --reset full).
+    const Api kRiReset{ ErrorConvention::RightInvariant, "aeth_ekf_ri_reset", aeth_ekf_ri_reset_propagate,
+        aeth_ekf_ri_reset_transition, aeth_ekf_ri_reset_gnss_position, aeth_ekf_ri_reset_gnss_velocity,
+        aeth_ekf_ri_reset_barometer, aeth_ekf_ri_reset_retract, aeth_ekf_ri_reset_covariance_reset };
+    const Api kLiReset{ ErrorConvention::LeftInvariant, "aeth_ekf_li_reset", aeth_ekf_li_reset_propagate,
+        aeth_ekf_li_reset_transition, aeth_ekf_li_reset_gnss_position, aeth_ekf_li_reset_gnss_velocity,
+        aeth_ekf_li_reset_barometer, aeth_ekf_li_reset_retract, aeth_ekf_li_reset_covariance_reset };
 
     /// The inputs of function f at a point of the compatibility fixture, in the
     /// given frame. A measurement is the one predicted at retract(x, delta), so
@@ -193,10 +211,11 @@ namespace {
         return s.str();
     }
 
-    Golden::File loadGolden(ErrorConvention c)
+    Golden::File loadGolden(const Api& api)
     {
-        const std::string path =
-            std::string(AETHERION_GOLDEN_VECTORS_DIR) + "/nav-baro-gnss16_" + std::string(Est::toString(c)) + ".txt";
+        const std::string path = std::string(AETHERION_GOLDEN_VECTORS_DIR) + "/nav-baro-gnss16_" +
+                                 std::string(Est::toString(api.convention)) +
+                                 (api.reset() == Est::CovarianceReset::Full ? "_reset" : "") + ".txt";
         std::ifstream in(path);
         REQUIRE(in.good());
         return Golden::read(in);
@@ -252,6 +271,12 @@ namespace {
                 x = api.call(CG::Function::Retract, rin);
                 const Eigen::MatrixXd IKH = Eigen::MatrixXd::Identity(n, n) - K * H;
                 P = IKH * P * IKH.transpose() + K * R * K.transpose();
+                if (api.covarianceReset != nullptr) {
+                    const std::vector<double> j =
+                        api.call(CG::Function::CovarianceReset, std::vector<double>(delta.data(), delta.data() + n));
+                    const Eigen::Map<const RowMatrix> J(j.data(), n, n);
+                    P = J * P * J.transpose();
+                }
                 r.nis = z.dot(Sinv * z);
                 r.z.assign(z.data(), z.data() + m);
             }
@@ -313,8 +338,8 @@ TEST_CASE("EkfCodeGen: the generated header carries dimension, block offsets and
     STATIC_REQUIRE(AETH_EKF_RI_ERROR_CONVENTION_RIGHT_INVARIANT == 1);
     STATIC_REQUIRE(AETH_EKF_LI_ERROR_CONVENTION_RIGHT_INVARIANT == 0);
 
-    CHECK(AETH_EKF_RI_CONFIG_HASH == kCfg.hash(ErrorConvention::RightInvariant));
-    CHECK(AETH_EKF_LI_CONFIG_HASH == kCfg.hash(ErrorConvention::LeftInvariant));
+    CHECK(AETH_EKF_RI_CONFIG_HASH == kCfg.hash(ErrorConvention::RightInvariant, Est::kCovarianceForm, Est::CovarianceReset::None));
+    CHECK(AETH_EKF_LI_CONFIG_HASH == kCfg.hash(ErrorConvention::LeftInvariant, Est::kCovarianceForm, Est::CovarianceReset::None));
     CHECK(AETH_EKF_RI_CONFIG_HASH != AETH_EKF_LI_CONFIG_HASH);
     CHECK(std::string(AETH_EKF_RI_CONFIG_NAME) == "nav-baro-gnss16");
     CHECK(std::string(AETH_EKF_RI_ERROR_CONVENTION) == Est::toString(ErrorConvention::RightInvariant));
@@ -345,9 +370,9 @@ TEST_CASE("EkfCodeGen: every generated function reproduces the double reference"
 {
     const std::vector<CGT::Point> points{ CGT::pointA(), CGT::pointB() };
     const std::vector<Est::LCIFrame<double>> frames{ CGT::testFrame(), otherFrame() };
-    for (const Api* api : { &kRi, &kLi })
+    for (const Api* api : { &kRi, &kLi, &kRiReset, &kLiReset })
         for (const CG::Function f : CG::kFunctions) {
-            if (!CG::carried(kCfg, f)) continue; // the magnetometer: test_EkfCodeGenMag.cpp
+            if (!CG::carried(kCfg, f, api->reset())) continue; // the magnetometer: test_EkfCodeGenMag.cpp
             double worst = 0.0;
             for (const CGT::Point& p : points)
                 for (const Est::LCIFrame<double>& frame : frames) {
@@ -416,7 +441,7 @@ TEST_CASE("EkfCodeGen: generated Phi and H agree with CppAD::AD<double> derivati
 TEST_CASE("EkfCodeGen: a filter built from the generated C replays the golden vectors", "[estimation][codegen][golden]")
 {
     for (const Api* api : { &kRi, &kLi }) {
-        const Golden::File golden = loadGolden(api->convention);
+        const Golden::File golden = loadGolden(*api);
         // The contract: refuse a file whose hash is not the generated code's.
         REQUIRE(golden.hash == (api == &kRi ? AETH_EKF_RI_CONFIG_HASH : AETH_EKF_LI_CONFIG_HASH));
         REQUIRE(golden.errorDim == AETH_EKF_RI_ERROR_DIM);
@@ -459,4 +484,31 @@ TEST_CASE("EkfCodeGen: the generated files carry the banner and the provenance l
             // tool adds none of its own.
             CHECK(text.find("SPDX-License-Identifier", text.find("SPDX-License-Identifier") + 1) == std::string::npos);
         }
+}
+
+TEST_CASE("EkfCodeGen: with --reset full the generated filter carries and passes the covariance reset", "[estimation][codegen][golden][reset]")
+{
+    constexpr Est::CovarianceReset Full = Est::CovarianceReset::Full;
+    STATIC_REQUIRE(AETH_EKF_LI_RESET_COVARIANCE_RESET == 1);
+    STATIC_REQUIRE(AETH_EKF_LI_RESET_COVARIANCE_RESET_N_IN == Est::kNavBaroGnss16.dimension());
+    STATIC_REQUIRE(AETH_EKF_LI_RESET_COVARIANCE_RESET_N_OUT == Est::kNavBaroGnss16.dimension() * Est::kNavBaroGnss16.dimension());
+    CHECK(AETH_EKF_RI_RESET_CONFIG_HASH == kCfg.hash(ErrorConvention::RightInvariant, Est::kCovarianceForm, Full));
+    CHECK(AETH_EKF_LI_RESET_CONFIG_HASH == kCfg.hash(ErrorConvention::LeftInvariant, Est::kCovarianceForm, Full));
+    // A filter without the reset does not mention one.
+    for (const char* file : { "/aeth_ekf_ri.h", "/aeth_ekf_ri.c", "/aeth_ekf_li.h", "/aeth_ekf_li.c" }) {
+        std::string text = slurp(std::string(AETHERION_EKF_GENERATED_DIR) + file);
+        std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        INFO(file);
+        CHECK(text.find("reset") == std::string::npos);
+    }
+
+    for (const auto& [with, without] : { std::pair{ &kRiReset, &kRi }, std::pair{ &kLiReset, &kLi } }) {
+        const Golden::File golden = loadGolden(*with);
+        REQUIRE(golden.hash == (with == &kRiReset ? AETH_EKF_RI_RESET_CONFIG_HASH : AETH_EKF_LI_RESET_CONFIG_HASH));
+        const Golden::Comparison c = Golden::compare(golden, runGenerated(*with, golden));
+        INFO(with->stem << ": " << c.summary());
+        CHECK(c.passed());
+        // The generated filter without the reset fails the same vectors.
+        CHECK_FALSE(Golden::compare(golden, runGenerated(*without, golden)).passed());
+    }
 }
