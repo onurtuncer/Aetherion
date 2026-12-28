@@ -1679,7 +1679,7 @@ reset. Reasons and numbers are in :ref:`adr-0009`.
 .. _sensor-fusion-relinearised:
 
 Relinearised GNSS update
-~~~~~~~~~~~~~~~~~~~~~~~~
+^^^^^^^^^^^^^^^^^^^^^^^^
 
 The reset is as right as the correction it is given. When a fix moves the
 estimate far, as the first one after an outage does, a linearisation at the
