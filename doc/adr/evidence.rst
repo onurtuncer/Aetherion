@@ -212,7 +212,7 @@ ADR-0005: Numerical precision
   factorization. These are historical experiments, not fresh runs.
 * Aetherion/Estimation/EKF.h:41 explicitly documents omitted
   covariance reset; issue #139 remains open. (Since 2026-12-27 the reset is
-  an option, off by default: :ref:`adr-0009`.)
+  an option, and since 2026-12-28 the default: :ref:`adr-0009`.)
 
 Open: threshold inventory by purpose, units and scale; qualified
 floating-point modes; rank/reconstruction across scales; longer

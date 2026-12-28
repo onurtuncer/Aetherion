@@ -79,18 +79,18 @@ namespace Aetherion::Estimation {
     // Fixed parts of the filter form; part of the hash.
     inline constexpr std::string_view kDescriptorVersion = "aetherion.estimation/1";
     inline constexpr std::string_view kGroup = "SE2(3)";
-    // Provisional: left- vs right-invariant is still open (doc/sensor_fusion.rst).
-    // descriptor() and hash() take the convention, so both filters have a hash;
-    // this is only the default, i.e. the one generated code carries until the
-    // decision is taken. Changing it changes the default configuration hash.
-    inline constexpr ErrorConvention kErrorConvention = ErrorConvention::RightInvariant;
+    // Decided 2026-12-28 (ADR-0009): left-invariant, with the covariance reset
+    // below. descriptor() and hash() take the convention, so both filters have a
+    // hash; this is the default, i.e. the one generated code carries. Changing
+    // it changes the default configuration hash.
+    inline constexpr ErrorConvention kErrorConvention = ErrorConvention::LeftInvariant;
     // Decided 2026-12-03 (doc/sensor_fusion.rst, rocket ascent): right-invariant
     // needs a square-root covariance in float32. Default form of the filter and
     // of the hash; Joseph stays available (e.g. a double-precision target).
     inline constexpr CovarianceForm kCovarianceForm = CovarianceForm::SquareRoot;
-    // Covariance reset after updates (ADR-0009). None is the filter the committed golden vectors and
-    // Hemerion's generated code describe; changing it changes the default configuration hash.
-    inline constexpr CovarianceReset kCovarianceReset = CovarianceReset::None;
+    // Covariance reset after updates (ADR-0009). None is the filter without it, whose descriptor has no reset
+    // line. Changing it changes the default configuration hash.
+    inline constexpr CovarianceReset kCovarianceReset = CovarianceReset::Full;
     inline constexpr std::string_view kNavigationFrame = "LCI";
 
     class Configuration

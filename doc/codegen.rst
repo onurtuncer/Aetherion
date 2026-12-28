@@ -206,8 +206,8 @@ tree:
   (``kNavBaroGnssMag19``, with a magnetometer: the packed state has 25 entries
   instead of 22, the magnetometer bias last).
 * ``--convention`` defaults to ``kErrorConvention`` in ``Configuration.h``,
-  the one the pinned hash names (right-invariant, provisional).
-* ``--reset`` defaults to ``kCovarianceReset`` (``none``). ``full`` adds the
+  the one the pinned hash names (left-invariant, :ref:`adr-0009`).
+* ``--reset`` defaults to ``kCovarianceReset`` (``full``). It adds the
   ``covariance_reset`` function and the ``COVARIANCE_RESET`` macro, and the
   descriptor line ``reset=full``, so the hash changes. With ``none`` the
   files are what they were before the option existed.
@@ -488,22 +488,23 @@ GNSS velocity and barometer, in both error conventions.
 .. code-block:: console
 
    generate_ekf_c --out generated_ekf --stem aeth_ekf_ri --config nav-baro-gnss16 \
-                  --convention ri --banner tests/Estimation/codegen/test_banner.txt \
+                  --convention ri --reset none --banner tests/Estimation/codegen/test_banner.txt \
                   --generator-commit build-tree-test --cppadcg-version 2.5.0
 
 and the same with ``li``; the golden vectors by
-``generate_golden_vectors --out data/Estimation/GoldenVectors --convention ri``
+``generate_golden_vectors --out data/Estimation/GoldenVectors --convention ri --reset none``
 and ``li``, default duration 1 s.
 
-**Configuration.** Hash ``0x9eb76d407a6991d9`` (right-invariant, square-root
-covariance, the pinned value of ``test_Configuration.cpp``) and
+**Configuration.** Without reset: hash ``0x9eb76d407a6991d9`` (right-invariant,
+square-root covariance, the default until 2026-12-28) and
 ``0x157fbdc806038a01`` (left-invariant, square-root, closed-form
 transition; ``0x24fa884d9f16c890`` until 2026-12-27, :ref:`adr-0009`). Until 2026-12-03 the
 descriptor had no covariance line and the hashes were ``0x1e59a990edd19e83``
 and ``0x9055067ccc7acb60``. Header: ``ERROR_DIM 16``, ``NOISE_DIM 13``, block offsets
 nav core 0, gyro bias 9, accel bias 12, baro bias 15. With the covariance
 reset the hashes are ``0x2ceb135ff9388e1a`` (right-invariant) and
-``0x60a772da6d2f6872`` (left-invariant), and ``0xe5a7dd8bcdee373e`` for the
+``0x60a772da6d2f6872`` (left-invariant, the default, pinned in
+``test_Configuration.cpp``), and ``0xe5a7dd8bcdee373e`` for the
 left-invariant filter with a magnetometer.
 
 **Generated sizes.** Generation takes 0.06–0.21 s per convention.
