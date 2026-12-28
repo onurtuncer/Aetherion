@@ -15,7 +15,7 @@
 // (ADR-0009; doc/examples/rocket_ascent_ekf.rst).
 //
 //   RocketAscentEkf [--seeds <n>] [--first-seed <k>] [--heading-error-deg <x>]
-//                   [--imu-dt <s>] [--duration <s>] [--threads <n>]
+//                   [--gnss-outage <start:end>] [--imu-dt <s>] [--duration <s>] [--threads <n>]
 //                   [--output <prefix>] [--truth <file>]
 //
 // Flying the ascent at the 1 ms step the TM asks for takes minutes; --truth
@@ -194,6 +194,15 @@ int main(int argc, char** argv)
             settings.heading_deg = std::stod(v);
             settings.headingFixed = true;
         });
+    parser.addArgument("--gnss-outage", "No GNSS between these times, as start:end [s] (default: none)", [&](const std::string& v) {
+        const std::size_t colon = v.find(':');
+        if (colon == std::string::npos)
+            throw std::invalid_argument("--gnss-outage takes start:end");
+        settings.outageStart = std::stod(v.substr(0, colon));
+        settings.outageEnd = std::stod(v.substr(colon + 1));
+        if (!(settings.outageEnd > settings.outageStart))
+            throw std::invalid_argument("--gnss-outage: the end must be after the start");
+    });
     parser.addArgument("--imu-dt", "IMU sample interval [s], a multiple of 0.001 (default 0.01)", [&](const std::string& v) { imuDt = std::stod(v); });
     parser.addArgument("--duration", "Length of the ascent [s] (default 200)", [&](const std::string& v) { duration = std::stod(v); });
     parser.addArgument("--threads", "Worker threads (default: all)", [&](const std::string& v) { threads = std::stoi(v); });
