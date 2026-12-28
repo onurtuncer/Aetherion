@@ -77,6 +77,7 @@ Flight Dynamics with Spatial Vector Algebra
    group_exp_log
    rkmk
    sensor_fusion
+   fmu_signal_paths
    px4_sitl
    adr/index
 
