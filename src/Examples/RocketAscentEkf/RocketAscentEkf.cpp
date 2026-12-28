@@ -16,7 +16,7 @@
 //
 //   RocketAscentEkf [--seeds <n>] [--first-seed <k>] [--heading-error-deg <x>]
 //                   [--gnss-outage <start:end>] [--imu-dt <s>] [--duration <s>] [--threads <n>]
-//                   [--output <prefix>] [--truth <file>]
+//                   [--gnss-update relinearised|single-pass] [--output <prefix>] [--truth <file>]
 //
 // Flying the ascent at the 1 ms step the TM asks for takes minutes; --truth
 // reuses a <prefix>_truth.csv written before instead.
@@ -53,6 +53,7 @@ namespace {
     using namespace Aetherion::Examples::RocketAscentEkf;
     using Aetherion::Estimation::CovarianceReset;
     using Aetherion::Estimation::ErrorConvention;
+    using Aetherion::Estimation::GnssUpdate;
 
     struct Variant
     {
@@ -68,19 +69,20 @@ namespace {
     constexpr auto Full = CovarianceReset::Full;
 
     /// "mixed": state in double, covariance in float32.
+    template <GnssUpdate U>
     constexpr std::array kVariants{
-        Variant{ "double", "RI", "none", &flyFilter<double, double, RI, None> },
-        Variant{ "double", "LI", "none", &flyFilter<double, double, LI, None> },
-        Variant{ "double", "RI", "full", &flyFilter<double, double, RI, Full> },
-        Variant{ "double", "LI", "full", &flyFilter<double, double, LI, Full> },
-        Variant{ "mixed", "RI", "none", &flyFilter<double, float, RI, None> },
-        Variant{ "mixed", "LI", "none", &flyFilter<double, float, LI, None> },
-        Variant{ "mixed", "RI", "full", &flyFilter<double, float, RI, Full> },
-        Variant{ "mixed", "LI", "full", &flyFilter<double, float, LI, Full> },
-        Variant{ "float", "RI", "none", &flyFilter<float, float, RI, None> },
-        Variant{ "float", "LI", "none", &flyFilter<float, float, LI, None> },
-        Variant{ "float", "RI", "full", &flyFilter<float, float, RI, Full> },
-        Variant{ "float", "LI", "full", &flyFilter<float, float, LI, Full> },
+        Variant{ "double", "RI", "none", &flyFilter<double, double, RI, None, U> },
+        Variant{ "double", "LI", "none", &flyFilter<double, double, LI, None, U> },
+        Variant{ "double", "RI", "full", &flyFilter<double, double, RI, Full, U> },
+        Variant{ "double", "LI", "full", &flyFilter<double, double, LI, Full, U> },
+        Variant{ "mixed", "RI", "none", &flyFilter<double, float, RI, None, U> },
+        Variant{ "mixed", "LI", "none", &flyFilter<double, float, LI, None, U> },
+        Variant{ "mixed", "RI", "full", &flyFilter<double, float, RI, Full, U> },
+        Variant{ "mixed", "LI", "full", &flyFilter<double, float, LI, Full, U> },
+        Variant{ "float", "RI", "none", &flyFilter<float, float, RI, None, U> },
+        Variant{ "float", "LI", "none", &flyFilter<float, float, LI, None, U> },
+        Variant{ "float", "RI", "full", &flyFilter<float, float, RI, Full, U> },
+        Variant{ "float", "LI", "full", &flyFilter<float, float, LI, Full, U> },
     };
 
     /// Mean or RMS over the second half of a run.
@@ -184,6 +186,7 @@ int main(int argc, char** argv)
     int seeds = 20, firstSeed = 1, threads = static_cast<int>(std::max(1U, std::thread::hardware_concurrency()));
     double duration = 200.0, imuDt = 0.01;
     std::string prefix = "rocket_ascent_ekf", truthFile;
+    bool singlePass = false;
 
     Aetherion::Simulation::ArgumentParser parser("RocketAscentEkf", [](int code) { std::exit(code); });
     parser.addArgument("--seeds", "Number of paired seeds (default 20)", [&](const std::string& v) { seeds = std::stoi(v); });
@@ -202,6 +205,11 @@ int main(int argc, char** argv)
         settings.outageEnd = std::stod(v.substr(colon + 1));
         if (!(settings.outageEnd > settings.outageStart))
             throw std::invalid_argument("--gnss-outage: the end must be after the start");
+    });
+    parser.addArgument("--gnss-update", "relinearised (default) or single-pass (ADR-0010)", [&](const std::string& v) {
+        if (v != toString(GnssUpdate::SinglePass) && v != toString(GnssUpdate::Relinearised))
+            throw std::invalid_argument("--gnss-update must be relinearised or single-pass");
+        singlePass = v == toString(GnssUpdate::SinglePass);
     });
     parser.addArgument("--imu-dt", "IMU sample interval [s], a multiple of 0.001 (default 0.01)", [&](const std::string& v) { imuDt = std::stod(v); });
     parser.addArgument("--duration", "Length of the ascent [s] (default 200)", [&](const std::string& v) { duration = std::stod(v); });
@@ -239,7 +247,8 @@ int main(int argc, char** argv)
                       << (x.X.v - truth.x.back().X.v).norm() << " m/s\n";
         }
 
-        const std::size_t nv = kVariants.size();
+        const auto& variants = singlePass ? kVariants<GnssUpdate::SinglePass> : kVariants<GnssUpdate::Relinearised>;
+        const std::size_t nv = variants.size();
         const auto total = nv * static_cast<std::size_t>(seeds);
         std::vector<Run> runs(total);
         std::atomic<std::size_t> next{ 0 };
@@ -252,7 +261,7 @@ int main(int argc, char** argv)
                     try
                     {
                         for (std::size_t j = next++; j < total; j = next++)
-                            runs[j] = kVariants[j % nv].fly(truth, settings, static_cast<std::uint64_t>(firstSeed) + j / nv);
+                            runs[j] = variants[j % nv].fly(truth, settings, static_cast<std::uint64_t>(firstSeed) + j / nv);
                     } catch (...)
                     {
                         failures[static_cast<std::size_t>(w)] = std::current_exception();
@@ -268,11 +277,12 @@ int main(int argc, char** argv)
                << std::setprecision(10);
         series << "scalar,convention,reset,seed,t_s,nees,nees_nav,heading_deg,tilt_deg,velocity_m_s,position_m,sigma_heading_deg,sigma_tilt_deg\n"
                << std::setprecision(8);
-        std::cout << std::fixed << "\nSecond half of each run, " << seeds << " seeds. NEES of 16 states: 16 is consistent.\n"
+        std::cout << std::fixed << "\nSecond half of each run, " << seeds << " seeds, GNSS update " << (singlePass ? "single-pass" : "relinearised")
+                  << ". NEES of 16 states: 16 is consistent.\n"
                   << "scalar  conv  reset  finite   NEES mean  NEES median   nav NEES  heading RMS  tilt RMS  pos RMS\n";
         for (std::size_t v = 0; v < nv; ++v)
         {
-            const Variant& var = kVariants[v];
+            const Variant& var = variants[v];
             std::vector<double> nees;
             double nav = 0.0, heading = 0.0, tilt = 0.0, position = 0.0;
             for (int i = 0; i < seeds; ++i)

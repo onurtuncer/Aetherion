@@ -103,7 +103,7 @@ namespace Aetherion::Examples::RocketAscentEkf {
     /// and measurement models and its square-root algorithm, with everything that touches the factor done in CovS. It
     /// separates what float32 does to the covariance from what it does to a position of hundreds of kilometres. With
     /// CovS = double it reproduces InvariantEKF<double> (test_RocketAscentEkf.cpp).
-    template <class CovS, Estimation::ErrorConvention C, Estimation::CovarianceReset Reset>
+    template <class CovS, Estimation::ErrorConvention C, Estimation::CovarianceReset Reset, Estimation::GnssUpdate Gnss>
     class MixedPrecisionEkf
     {
     public:
@@ -143,21 +143,36 @@ namespace Aetherion::Examples::RocketAscentEkf {
 
         void updateGnssPosition(const Eigen::Vector3d& y, const Eigen::Matrix3d& Sigma)
         {
-            Eigen::VectorXd z;
-            MatD H, R;
-            measurements_.template gnssPosition<C>(cfg_, x_, y, Sigma, z, H, R);
-            update(z, H, R);
+            updateGnss([&](const Estimation::EstimationState<double>& x, Eigen::VectorXd& z, MatD& H, MatD& R) {
+                measurements_.template gnssPosition<C>(cfg_, x, y, Sigma, z, H, R);
+            });
         }
 
         void updateGnssVelocity(const Eigen::Vector3d& y, const Eigen::Matrix3d& Sigma)
         {
-            Eigen::VectorXd z;
-            MatD H, R;
-            measurements_.template gnssVelocity<C>(cfg_, x_, y, Sigma, z, H, R);
-            update(z, H, R);
+            updateGnss([&](const Estimation::EstimationState<double>& x, Eigen::VectorXd& z, MatD& H, MatD& R) {
+                measurements_.template gnssVelocity<C>(cfg_, x, y, Sigma, z, H, R);
+            });
         }
 
     private:
+        template <class Linearise>
+        void updateGnss(const Linearise& linearise)
+        {
+            Eigen::VectorXd z;
+            MatD H, R;
+            linearise(x_, z, H, R);
+            if constexpr (Gnss == Estimation::GnssUpdate::Relinearised)
+            {
+                const MatC HF = H.template cast<CovS>() * F_;
+                const MatC innovation = HF * HF.transpose() + R.template cast<CovS>();
+                const VecC w = innovation.ldlt().solve(VecC(z.template cast<CovS>()));
+                const Eigen::VectorXd delta = VecC(F_ * (HF.transpose() * w)).template cast<double>();
+                Estimation::relinearise<C, double>(cfg_, x_, delta, linearise, z, H, R);
+            }
+            update(z, H, R);
+        }
+
         void update(const Eigen::VectorXd& z, const MatD& H, const MatD& R)
         {
             const Eigen::Index n = F_.rows(), m = z.size();
@@ -185,7 +200,7 @@ namespace Aetherion::Examples::RocketAscentEkf {
     };
 
     /// S is the scalar of the state, CovS that of the covariance arithmetic. S = CovS runs the library's InvariantEKF.
-    template <class S, class CovS, Estimation::ErrorConvention C, Estimation::CovarianceReset Reset, bool Mixed = !std::is_same_v<S, CovS>>
+    template <class S, class CovS, Estimation::ErrorConvention C, Estimation::CovarianceReset Reset, Estimation::GnssUpdate Gnss = Estimation::kGnssUpdate, bool Mixed = !std::is_same_v<S, CovS>>
     [[nodiscard]] Run flyFilter(const AscentTruth& truth, const Settings& s, std::uint64_t seed)
     {
         using namespace Estimation;
@@ -228,8 +243,8 @@ namespace Aetherion::Examples::RocketAscentEkf {
         frame.R_WL = truth.frame.R_WL.cast<S>();
         frame.era0_rad = static_cast<S>(truth.frame.era0_rad);
         static_assert(!Mixed || std::is_same_v<S, double>, "the mixed filter carries its state in double");
-        using Reference = InvariantEKF<S, C, CovarianceForm::SquareRoot, Reset>;
-        using Filter = std::conditional_t<Mixed, MixedPrecisionEkf<CovS, C, Reset>, Reference>;
+        using Reference = InvariantEKF<S, C, CovarianceForm::SquareRoot, Reset, Gnss>;
+        using Filter = std::conditional_t<Mixed, MixedPrecisionEkf<CovS, C, Reset, Gnss>, Reference>;
         const ProcessNoise<S> noise{ static_cast<S>(s.gyroNoise), static_cast<S>(s.accelNoise), static_cast<S>(s.gyroWalk), static_cast<S>(s.accelWalk), static_cast<S>(s.baroWalk) };
         Filter ekf(cfg, frame, noise);
         const EstimationState<S> x0 = cast(start);

@@ -91,6 +91,9 @@ namespace Aetherion::Estimation {
     // Covariance reset after updates (ADR-0009). None is the filter without it, whose descriptor has no reset
     // line. Changing it changes the default configuration hash.
     inline constexpr CovarianceReset kCovarianceReset = CovarianceReset::Full;
+    // GNSS updates linearised twice (ADR-0010). SinglePass is the filter without it, whose descriptor has no
+    // gnss_update line. Changing it changes the default configuration hash.
+    inline constexpr GnssUpdate kGnssUpdate = GnssUpdate::Relinearised;
     inline constexpr std::string_view kNavigationFrame = "LCI";
 
     class Configuration
@@ -156,12 +159,14 @@ namespace Aetherion::Estimation {
         /// is a different filter (different F, H and corrected state). The
         /// covariance reset adds a line only when it is on: "no line" means no
         /// reset, so every hash issued before the option existed stays valid.
+        /// The same holds for the relinearised GNSS update (ADR-0010).
         /// In the same way the left-invariant filter names its closed-form
         /// transition matrix (ADR-0009): a left-invariant descriptor without the
         /// line is the earlier filter with a second-order one.
         [[nodiscard]] std::string descriptor(ErrorConvention convention = kErrorConvention,
             CovarianceForm form = kCovarianceForm,
-            CovarianceReset reset = kCovarianceReset) const
+            CovarianceReset reset = kCovarianceReset,
+            GnssUpdate gnssUpdate = kGnssUpdate) const
         {
             std::string d;
             auto line = [&d](std::initializer_list<std::string_view> parts) {
@@ -177,6 +182,8 @@ namespace Aetherion::Estimation {
                 line({ "transition=closed-form" });
             if (reset != CovarianceReset::None)
                 line({ "reset=", toString(reset) });
+            if (gnssUpdate != GnssUpdate::SinglePass)
+                line({ "gnss_update=", toString(gnssUpdate) });
             line({ "frame=", kNavigationFrame });
             for (const BlockSpec& s : kBlockLibrary)
             {
@@ -204,13 +211,14 @@ namespace Aetherion::Estimation {
             return d;
         }
 
-        /// FNV-1a 64 of descriptor(convention, form, reset).
+        /// FNV-1a 64 of descriptor(convention, form, reset, gnssUpdate).
         [[nodiscard]] std::uint64_t hash(ErrorConvention convention = kErrorConvention,
             CovarianceForm form = kCovarianceForm,
-            CovarianceReset reset = kCovarianceReset) const
+            CovarianceReset reset = kCovarianceReset,
+            GnssUpdate gnssUpdate = kGnssUpdate) const
         {
             std::uint64_t h = 0xcbf29ce484222325ULL;
-            for (unsigned char c : descriptor(convention, form, reset))
+            for (unsigned char c : descriptor(convention, form, reset, gnssUpdate))
             {
                 h ^= c;
                 h *= 0x100000001b3ULL;

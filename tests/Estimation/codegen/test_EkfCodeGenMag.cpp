@@ -63,7 +63,7 @@ namespace {
 
     Golden::File load()
     {
-        std::ifstream in(std::string(AETHERION_GOLDEN_VECTORS_DIR) + "/nav-baro-gnss-mag19_left-invariant_reset.txt");
+        std::ifstream in(std::string(AETHERION_GOLDEN_VECTORS_DIR) + "/nav-baro-gnss-mag19_left-invariant_reset_relinearised.txt");
         REQUIRE(in.good());
         return Golden::read(in);
     }
@@ -100,19 +100,34 @@ namespace {
                 const Eigen::Map<const RowMatrix> H(out.data() + m, m, n);
                 const Eigen::Map<const RowMatrix> R(out.data() + m + m * n, m, m);
                 const Eigen::MatrixXd Sinv = (H * P * H.transpose() + R).inverse();
-                const Eigen::MatrixXd K = P * H.transpose() * Sinv;
-                const Eigen::VectorXd delta = K * z;
+                r.nis = z.dot(Sinv * z);
+                r.z.assign(z.data(), z.data() + m);
+                Eigen::MatrixXd K = P * H.transpose() * Sinv;
+                Eigen::VectorXd delta = K * z;
+                Eigen::MatrixXd Hu = H, Ru = R;
+                if (f == CG::Function::GnssPosition || f == CG::Function::GnssVelocity) { // the second pass (ADR-0010)
+                    std::vector<double> first = x;
+                    first.insert(first.end(), delta.data(), delta.data() + n);
+                    std::vector<double> again = call(CG::Function::Retract, first);
+                    again.insert(again.end(), r.input.begin(), r.input.end());
+                    const std::vector<double> at = call(f, again);
+                    const std::vector<double> jac =
+                        call(CG::Function::CovarianceReset, std::vector<double>(delta.data(), delta.data() + n));
+                    Hu = Eigen::Map<const RowMatrix>(at.data() + m, m, n) * Eigen::Map<const RowMatrix>(jac.data(), n, n);
+                    Ru = Eigen::Map<const RowMatrix>(at.data() + m + m * n, m, m);
+                    const Eigen::VectorXd zu = Eigen::Map<const Eigen::VectorXd>(at.data(), m) + Hu * delta;
+                    K = P * Hu.transpose() * (Hu * P * Hu.transpose() + Ru).inverse();
+                    delta = K * zu;
+                }
                 std::vector<double> rin = x;
                 rin.insert(rin.end(), delta.data(), delta.data() + n);
                 x = call(CG::Function::Retract, rin);
-                const Eigen::MatrixXd IKH = Eigen::MatrixXd::Identity(n, n) - K * H;
-                P = IKH * P * IKH.transpose() + K * R * K.transpose();
+                const Eigen::MatrixXd IKH = Eigen::MatrixXd::Identity(n, n) - K * Hu;
+                P = IKH * P * IKH.transpose() + K * Ru * K.transpose();
                 const std::vector<double> j =
                     call(CG::Function::CovarianceReset, std::vector<double>(delta.data(), delta.data() + n));
                 const Eigen::Map<const RowMatrix> J(j.data(), n, n);
                 P = (J * P * J.transpose()).eval();
-                r.nis = z.dot(Sinv * z);
-                r.z.assign(z.data(), z.data() + m);
             }
             P = (0.5 * (P + P.transpose())).eval();
             r.state = x;
@@ -130,6 +145,8 @@ TEST_CASE("EkfCodeGen: the magnetometer configuration's header", "[estimation][c
     STATIC_REQUIRE(AETH_EKF_MAG_STATE_MAG_BIAS == CG::StateLayout::kMagBias);
     STATIC_REQUIRE(AETH_EKF_MAG_BLOCK_MAG_BIAS_OFFSET == Est::kNavBaroGnssMag19.offset(Est::BlockId::MagBias));
     CHECK(AETH_EKF_MAG_CONFIG_HASH == kCfg.hash());
+    STATIC_REQUIRE(AETH_EKF_MAG_COVARIANCE_RESET == 1);
+    STATIC_REQUIRE(AETH_EKF_MAG_GNSS_UPDATE_RELINEARISED == 1);
     CHECK(std::string(AETH_EKF_MAG_CONFIG_NAME) == "nav-baro-gnss-mag19");
     const auto in = CG::inputSegments(kCfg, CG::Function::Magnetometer);
     CHECK(AETH_EKF_MAG_MAGNETOMETER_N_IN == 32);

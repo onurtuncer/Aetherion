@@ -24,6 +24,7 @@ Running it
    RocketAscentEkf --seeds 100 --output ascent
    RocketAscentEkf --seeds 100 --truth ascent_truth.csv --heading-error-deg 45 --output ascent45
    RocketAscentEkf --seeds 100 --truth ascent_truth.csv --gnss-outage 100:160 --output outage
+   RocketAscentEkf --seeds 100 --truth ascent_truth.csv --gnss-update single-pass --output once
    python3 scripts/plot_rocket_ascent_ekf.py ascent rocket_ascent_ekf.png
 
 The first run takes several minutes, nearly all of it to integrate the rocket
@@ -70,7 +71,9 @@ Results
 -------
 
 100 paired seeds, second half of each run (100 to 200 s). NEES of 16 states, so
-16 is consistent.
+16 is consistent. The table and the figure were made with GNSS updates linearised
+once. With the default, twice (:ref:`adr-0010`), the double and mixed rows with
+reset change by at most 1.5 in the mean, and the conclusions are the same.
 
 .. list-table::
    :header-rows: 1
@@ -173,7 +176,8 @@ Loss of GNSS
 ------------
 
 The same 100 seeds, 1° heading, with GNSS missing for part of the flight, and
-again the second half of each run (100 to 200 s). State and covariance in double:
+again the second half of each run (100 to 200 s). State and covariance in double,
+and GNSS updates linearised once (``--gnss-update single-pass``):
 
 .. list-table::
    :header-rows: 1
@@ -217,10 +221,10 @@ digits shown, and RI is worse than in double in all three outages.
   :math:`\tfrac12\,\delta\phi\times\delta\rho`, which is far more than the
   fix's own 1.5 m. The reset then carries a posterior that is already wrong. LI
   without reset comes out best because two errors nearly cancel.
-* **Relinearising the update once removes it.** In a prototype that iterates the
-  GNSS updates (Gauss-Newton, two passes), the filters with reset are
-  consistent, and those without it are not: see :ref:`adr-0009`. The library
-  does not have this update yet.
+* **Relinearising the update once removes it.** This is the library's default
+  (:ref:`adr-0010`). In the 60 s outage the filters with reset then give
+  18.7 / 16.9 and are consistent; those without it give 36 to 38 / 23 and are
+  not. The other two columns do not change by more than 0.1 in the mean.
 * **Without GNSS to the end all four are equally overconfident**, so neither
   convention nor reset is the cause. A likely one is the attitude error of a few
   degrees carried through the second burn (up to 26.8 g), further than a linear

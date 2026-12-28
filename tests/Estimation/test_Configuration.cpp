@@ -66,6 +66,7 @@ TEST_CASE("First configuration descriptor and hash are pinned", "[estimation][co
                                            "covariance=square-root\n"
                                            "transition=closed-form\n"
                                            "reset=full\n"
+                                           "gnss_update=relinearised\n"
                                            "frame=LCI\n"
                                            "block=nav_core,9,rad[3],m/s[3],m[3],LCI,strapdown\n"
                                            "block=gyro_bias,3,rad/s[3],body,random_walk\n"
@@ -74,11 +75,14 @@ TEST_CASE("First configuration descriptor and hash are pinned", "[estimation][co
                                            "meas=gnss_position,3,nav_core\n"
                                            "meas=gnss_velocity,3,nav_core\n"
                                            "meas=barometer,1,nav_core+baro_bias\n");
-    REQUIRE(kNavBaroGnss16.hash() == 0x60a772da6d2f6872ULL);
-    REQUIRE(kNavBaroGnss16.hash(ErrorConvention::LeftInvariant, CovarianceForm::SquareRoot, CovarianceReset::Full) == kNavBaroGnss16.hash());
-    REQUIRE(kNavBaroGnssMag19.hash() == 0xe5a7dd8bcdee373eULL);
+    REQUIRE(kNavBaroGnss16.hash() == 0x6492fbd0440d464dULL);
+    REQUIRE(kNavBaroGnss16.hash(ErrorConvention::LeftInvariant, CovarianceForm::SquareRoot, CovarianceReset::Full, GnssUpdate::Relinearised) == kNavBaroGnss16.hash());
+    REQUIRE(kNavBaroGnssMag19.hash() == 0x1e66518a95f456f1ULL);
+    // The same filters with GNSS updates linearised once (ADR-0010).
+    REQUIRE(kNavBaroGnss16.hash(ErrorConvention::LeftInvariant, CovarianceForm::SquareRoot, CovarianceReset::Full, GnssUpdate::SinglePass) == 0x60a772da6d2f6872ULL);
+    REQUIRE(kNavBaroGnssMag19.hash(ErrorConvention::LeftInvariant, CovarianceForm::SquareRoot, CovarianceReset::Full, GnssUpdate::SinglePass) == 0xe5a7dd8bcdee373eULL);
     // The default until 2026-12-28 (ADR-0009): still a filter one can name, with the hash it always had.
-    REQUIRE(kNavBaroGnss16.hash(ErrorConvention::RightInvariant, CovarianceForm::SquareRoot, CovarianceReset::None) == 0x9eb76d407a6991d9ULL);
+    REQUIRE(kNavBaroGnss16.hash(ErrorConvention::RightInvariant, CovarianceForm::SquareRoot, CovarianceReset::None, GnssUpdate::SinglePass) == 0x9eb76d407a6991d9ULL);
 }
 
 // Same blocks, other covariance form: a different filter implementation contract, so a different hash.
