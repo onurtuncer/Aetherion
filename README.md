@@ -64,6 +64,7 @@ Through the first-stage burn and the coast, altitude and speed stay within 0.2 %
 - **GNSS position, GNSS velocity and barometer** measurement models; Joseph-form updates; NEES/NIS consistency metrics
 - **Composable state blocks** and a hashed vehicle configuration (`kNavBaroGnss16`), plus a log contract for replaying co-simulation logs
 - **Replay harness** (`Aetherion::Replay`, `EkfReplay` example) that runs the reference filter over Hemerion's co-simulation logs
+- **Rocket ascent study** (`RocketAscentEkf`): the reference filter on the NASA Scenario 17 two-stage rocket, both conventions, double and float32 ([results](https://onurtuncer.github.io/Aetherion/examples/rocket_ascent_ekf.html))
 - **C code generation** of the filter's f, h and their Jacobians (`generate_ekf_c`, see [`doc/codegen.rst`](doc/codegen.rst)), with golden vectors and a configuration hash for embedded implementations. Generated C is delivered to Hemerion and is never published from this repository
 - *(In progress)* tuning and consistency work on the F-16 check cases, and long float32 reference runs
 

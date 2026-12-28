@@ -181,8 +181,17 @@ Conditions for the switch
   filter has a new hash and its golden vectors were regenerated. The
   right-invariant descriptor, hash, golden vectors and generated C are
   unchanged.
-* The ascent is run in the C++ filter, with truth whose attitude is
-  continuous.
+* **Met (2026-12-27).** The ascent is run in the C++ filter, with truth whose
+  attitude is continuous: the NASA Scenario 17 rocket, 100 paired seeds
+  (:doc:`../examples/rocket_ascent_ekf`). In double, all four combinations of
+  convention and reset are consistent (mean NEES 16.3 to 16.7), and with the
+  reset the two conventions agree within 0.2 % in every run. With a float32
+  covariance LI is unchanged and RI is not consistent (45.7).
+* **The state stays in double**, whatever the covariance uses. This condition
+  comes out of the same runs: with the state in float32 both conventions fail
+  on the ascent (mean NEES above 4 800), from a position resolution of 3 to
+  6 cm at several hundred kilometres. A target that must carry the state in
+  float32 needs a nearer origin, which is a separate decision.
 * The generator emits the reset, and the golden vectors cover it.
 * Hemerion regenerates and requalifies its artefacts in the same change set
   (:ref:`adr-0001`).
@@ -231,7 +240,11 @@ Acceptance and enforcement
   ``test_GoldenVectors.cpp`` pass without any change to pins or data.
 * ``tests/Estimation/test_Replay.cpp``: with the reset, both conventions
   report the same replay.
-* ``scripts/iekf_reset_mc.py`` reproduces the table above.
+* ``tests/Examples/test_RocketAscentEkf.cpp``: the rocket through staging, 0 to
+  45 s: continuous attitude, RI and LI equal with the reset, LI unchanged by a
+  float32 covariance.
+* ``scripts/iekf_reset_mc.py`` reproduces the table above, and
+  ``RocketAscentEkf`` the ascent figures.
 
 Not covered: Earth rotation, delayed measurements, flight data, and float32
 on the target processor.

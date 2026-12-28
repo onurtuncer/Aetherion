@@ -195,6 +195,20 @@ reset and convention. About 12 s of CPU per seed, scenario and variant.
 
 ---
 
+# plot_rocket_ascent_ekf.py
+
+## Purpose
+
+Draws the figure of `doc/examples/rocket_ascent_ekf.rst` from the CSVs that the
+`RocketAscentEkf` example writes.
+
+## Usage
+
+    RocketAscentEkf --seeds 100 --output ascent
+    python scripts/plot_rocket_ascent_ekf.py ascent doc/_static/sensor_fusion/rocket_ascent_ekf.png
+
+---
+
 # step7_replay_batch.py
 
 ## Purpose

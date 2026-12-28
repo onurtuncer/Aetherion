@@ -657,6 +657,14 @@ second-order one. The full table is in :ref:`adr-0009`. In short:
   in both conventions, and the reset does not help. RI is much worse than LI
   there, because of numerics and discretisation at a long lever arm.
 
+**The ascent in the C++ filter (2026-12-27).** ``RocketAscentEkf`` runs the
+reference filter on the NASA Scenario 17 rocket itself, not on an attitude
+reconstructed from its velocity. In double both conventions are consistent,
+and with the reset they agree within 0.2 % in every run. A float32 covariance
+leaves LI unchanged and makes RI report about a quarter of its true attitude
+uncertainty at burnout. A float32 *state* fails in both conventions. Set-up,
+table and figure: :doc:`examples/rocket_ascent_ekf`.
+
 .. _sensor-fusion-step5:
 
 Implementation (step 5)

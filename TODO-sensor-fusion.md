@@ -196,7 +196,9 @@ Source: [Hemerion sensor-fusion TODO, steps 9–11](https://github.com/onurtunce
       accel-bias-z variance is 6.476091e-7 in square-root, Joseph and quad
       alike (different trajectory, so not comparable with the numbers
       above). **Done 2026-12-07:** Hemerion reran its float32 skeleton against the new
-      60 s reference; covariance difference 2.03% (see cross-repo status). Also open: a long float32 C++ run (the ascent, 200 s).
+      60 s reference; covariance difference 2.03% (see cross-repo status). The long float32 C++ run (the ascent, 200 s) is done 2026-12-27
+      (`RocketAscentEkf`): fine for LI with a float32 covariance, not for RI, and not for a float32 state in
+      either convention.
       The 2026-10-13 "evidence" from the C++ filter on synthetic logs (RI
       0.9° tilt RMS against LI 0.11°, `test_Replay.cpp`) is **retracted**
       (2026-10-14): it was one noise seed. Over seeds 1–20 (float64, Joseph
@@ -223,7 +225,8 @@ Source: [Hemerion sensor-fusion TODO, steps 9–11](https://github.com/onurtunce
 - [ ] **Switch the default to left-invariant with covariance reset**
       (ADR-0009, proposed). Before it: exact rotational block in the LI Φ
       (done 2026-12-27, `leftInvariantTransition()`);
-      the ascent in the C++ filter with continuous attitude; the reset in the
+      the ascent in the C++ filter with continuous attitude (done 2026-12-27,
+      `RocketAscentEkf`, `doc/examples/rocket_ascent_ekf.rst`); the reset in the
       generator and golden vectors; regeneration in Hemerion in the same
       change set.
 - [x] **Rates.** Decided by Hemerion (its step 4, 2026-10-19, Hemerion
