@@ -14,7 +14,7 @@
 //                           [--convention ri|li] [--reset none|full]
 //                           [--duration <seconds>]
 //
-// writes <dir>/<config>_<convention>.txt, with _reset before the extension for
+// writes <dir>/<config>_<convention>.txt, with _reset, then _relinearised, before the extension for
 // a filter with the covariance reset, e.g.
 // data/Estimation/GoldenVectors/nav-baro-gnss16_right-invariant.txt.
 //
@@ -109,7 +109,7 @@ namespace {
         return r;
     }
 
-    template <Est::ErrorConvention C, Est::CovarianceReset Reset>
+    template <Est::ErrorConvention C, Est::CovarianceReset Reset, Est::GnssUpdate Gnss>
     Golden::File build(const Est::Configuration& cfg, const std::string& configName, double duration)
     {
         namespace SO3 = Aetherion::Math::Lie::SO3;
@@ -128,7 +128,8 @@ namespace {
         f.configuration = configName;
         f.convention = std::string(Est::toString(C));
         f.reset = Reset;
-        f.hash = cfg.hash(C, Est::kCovarianceForm, Reset);
+        f.gnssUpdate = Gnss;
+        f.hash = cfg.hash(C, Est::kCovarianceForm, Reset, Gnss);
         f.errorDim = cfg.dimension();
         f.noiseDim = Est::noiseDimension(cfg);
         f.stateDim = Est::CodeGen::StateLayout::dim(cfg);
@@ -197,14 +198,19 @@ namespace {
                 f.records.push_back(r);
             }
         }
-        return Golden::runReference<C, Reset>(cfg, f);
+        return Golden::runReference<C, Reset, Gnss>(cfg, f);
     }
 
     template <Est::ErrorConvention C>
-    Golden::File build(const Est::Configuration& cfg, const std::string& configName, double duration, bool reset)
+    Golden::File build(const Est::Configuration& cfg, const std::string& configName, double duration, bool reset, bool relinearised)
     {
-        return reset ? build<C, Est::CovarianceReset::Full>(cfg, configName, duration)
-                     : build<C, Est::CovarianceReset::None>(cfg, configName, duration);
+        constexpr auto Twice = Est::GnssUpdate::Relinearised;
+        constexpr auto Once = Est::GnssUpdate::SinglePass;
+        constexpr auto Full = Est::CovarianceReset::Full;
+        constexpr auto None = Est::CovarianceReset::None;
+        if (relinearised)
+            return reset ? build<C, Full, Twice>(cfg, configName, duration) : build<C, None, Twice>(cfg, configName, duration);
+        return reset ? build<C, Full, Once>(cfg, configName, duration) : build<C, None, Once>(cfg, configName, duration);
     }
 
     int run(const std::map<std::string, std::string>& args)
@@ -222,15 +228,19 @@ namespace {
         const std::string convention =
             get("convention", Est::kErrorConvention == Est::ErrorConvention::RightInvariant ? "ri" : "li");
         const std::string reset = get("reset", std::string(Est::toString(Est::kCovarianceReset)));
+        const std::string gnssUpdate = get("gnss-update", std::string(Est::toString(Est::kGnssUpdate)));
+        if (gnssUpdate != "relinearised" && gnssUpdate != "single-pass")
+            throw std::invalid_argument("--gnss-update must be relinearised or single-pass");
+        const bool relinearised = gnssUpdate == "relinearised";
         if (args.find("out") == args.end() || (reset != "none" && reset != "full") || (convention != "ri" && convention != "li") || !(duration > 0.0))
             throw std::invalid_argument("bad or missing arguments");
 
         const Golden::File f = convention == "ri"
-                                   ? build<Est::ErrorConvention::RightInvariant>(cfg, configName, duration, reset == "full")
-                                   : build<Est::ErrorConvention::LeftInvariant>(cfg, configName, duration, reset == "full");
+                                   ? build<Est::ErrorConvention::RightInvariant>(cfg, configName, duration, reset == "full", relinearised)
+                                   : build<Est::ErrorConvention::LeftInvariant>(cfg, configName, duration, reset == "full", relinearised);
         const std::filesystem::path dir(args.at("out"));
         std::filesystem::create_directories(dir);
-        const std::filesystem::path file = dir / (configName + "_" + f.convention + (reset == "full" ? "_reset" : "") + ".txt");
+        const std::filesystem::path file = dir / (configName + "_" + f.convention + (reset == "full" ? "_reset" : "") + (relinearised ? "_relinearised" : "") + ".txt");
         std::ofstream os(file, std::ios::binary);
         Golden::write(os, f);
         if (!os) throw std::runtime_error("cannot write " + file.string());

@@ -267,6 +267,7 @@ namespace Aetherion::Estimation::Replay {
     {
         ErrorConvention convention{};
         CovarianceReset covarianceReset{};
+        GnssUpdate gnssUpdate{};
         TimeBaseFit timeBase;
         std::size_t imuSamples = 0, gnssPositionUpdates = 0, gnssVelocityUpdates = 0, baroUpdates = 0, skippedFixes = 0;
         // Records that never reached the filter. None of them can influence the estimate.
@@ -711,8 +712,8 @@ namespace Aetherion::Estimation::Replay {
         /// One output row at t: estimate, truth (with the drawn biases where the
         /// log has them), errors in filter coordinates and every NEES the truth
         /// allows. `u` is the IMU reading held over the interval that ended at t.
-        template <ErrorConvention C, CovarianceReset Reset>
-        [[nodiscard]] StateRow recordRow(const InvariantEKF<double, C, kCovarianceForm, Reset>& ekf,
+        template <ErrorConvention C, CovarianceReset Reset, GnssUpdate Gnss>
+        [[nodiscard]] StateRow recordRow(const InvariantEKF<double, C, kCovarianceForm, Reset, Gnss>& ekf,
             const Configuration& cfg,
             const std::vector<TruthRecord>& truth,
             const LCIFrame<double>& frame,
@@ -759,8 +760,9 @@ namespace Aetherion::Estimation::Replay {
         }
     } // namespace detail
 
-    /// Reset selects the covariance reset after updates (ADR-0009); the default is the library's.
-    template <ErrorConvention C, CovarianceReset Reset = kCovarianceReset>
+    /// Reset selects the covariance reset after updates (ADR-0009), Gnss how a GNSS update is linearised (ADR-0010);
+    /// the defaults are the library's.
+    template <ErrorConvention C, CovarianceReset Reset = kCovarianceReset, GnssUpdate Gnss = kGnssUpdate>
     [[nodiscard]] ReplayResult replay(const LogSet& logs, const Configuration& cfg, const ReplayOptions& opt)
     {
         constexpr double kDeg = std::numbers::pi / 180.0;
@@ -774,6 +776,7 @@ namespace Aetherion::Estimation::Replay {
         ReplayResult res;
         res.summary.convention = C;
         res.summary.covarianceReset = Reset;
+        res.summary.gnssUpdate = Gnss;
 
         const detail::ValidInputs valid = detail::validInputs(logs, res.summary);
         const std::vector<ImuRecord>& imu = valid.imu;
@@ -786,7 +789,7 @@ namespace Aetherion::Estimation::Replay {
         const LCIFrame<double> frame =
             LCIFrame<double>::FromGeodetic(logs.run.lat0_deg * kDeg, logs.run.lon0_deg * kDeg, logs.run.alt0_m, 0.0);
         const MeasurementModels<double> meas(frame);
-        InvariantEKF<double, C, kCovarianceForm, Reset> ekf(cfg, frame, opt.noise);
+        InvariantEKF<double, C, kCovarianceForm, Reset, Gnss> ekf(cfg, frame, opt.noise);
         const int n = cfg.dimension();
 
         // Initial state from the truth at the first IMU sample.
@@ -939,14 +942,18 @@ namespace Aetherion::Estimation::Replay {
         return res;
     }
 
-    /// Dispatch on a run-time convention and covariance reset.
+    /// Dispatch on a run-time convention, covariance reset and GNSS update.
     [[nodiscard]] inline ReplayResult
-    replay(ErrorConvention c, const LogSet& logs, const Configuration& cfg, const ReplayOptions& opt, CovarianceReset reset = kCovarianceReset)
+    replay(ErrorConvention c, const LogSet& logs, const Configuration& cfg, const ReplayOptions& opt, CovarianceReset reset = kCovarianceReset, GnssUpdate gnss = kGnssUpdate)
     {
         constexpr auto RI = ErrorConvention::RightInvariant, LI = ErrorConvention::LeftInvariant;
+        const auto withUpdate = [&]<ErrorConvention C, CovarianceReset Reset>() {
+            return gnss == GnssUpdate::Relinearised ? replay<C, Reset, GnssUpdate::Relinearised>(logs, cfg, opt)
+                                                    : replay<C, Reset, GnssUpdate::SinglePass>(logs, cfg, opt);
+        };
         if (reset == CovarianceReset::Full)
-            return c == RI ? replay<RI, CovarianceReset::Full>(logs, cfg, opt) : replay<LI, CovarianceReset::Full>(logs, cfg, opt);
-        return c == RI ? replay<RI, CovarianceReset::None>(logs, cfg, opt) : replay<LI, CovarianceReset::None>(logs, cfg, opt);
+            return c == RI ? withUpdate.template operator()<RI, CovarianceReset::Full>() : withUpdate.template operator()<LI, CovarianceReset::Full>();
+        return c == RI ? withUpdate.template operator()<RI, CovarianceReset::None>() : withUpdate.template operator()<LI, CovarianceReset::None>();
     }
 
     // ---- output -----------------------------------------------------------------
@@ -1132,6 +1139,7 @@ namespace Aetherion::Estimation::Replay {
     {
         out << "convention: " << toString(s.convention) << '\n'
             << "covariance reset: " << toString(s.covarianceReset) << '\n'
+            << "gnss update: " << toString(s.gnssUpdate) << '\n'
             << "time base: host = " << s.timeBase.offset << " + " << s.timeBase.scale << " * part over " << s.timeBase.samples
             << " IMU samples, residual rms " << s.timeBase.rmsResidual * 1e3 << " ms, max " << s.timeBase.maxResidual * 1e3
             << " ms\n"

@@ -229,9 +229,10 @@ Source: [Hemerion sensor-fusion TODO, steps 9–11](https://github.com/onurtunce
       `RocketAscentEkf`, `doc/examples/rocket_ascent_ekf.rst`); the reset in the
       generator and golden vectors (done 2026-12-28, `--reset full`); regeneration in Hemerion (its PR #101,
       2026-12-28; its Monte Carlo is still to be flown again).
-- [ ] **Iterated GNSS update.** After a 60 s outage on the rocket one linearisation of the first fix leaves the
-      filter with reset at a mean NEES of 45; two Gauss-Newton passes bring it to 18.7 (prototype, 100 seeds,
-      ADR-0009, "Known limit"). Put it into `EKF.h` and the generator.
+- [x] **Relinearised GNSS update** (ADR-0010, 2026-12-28; hash `0x6492fbd0440d464d`, with a magnetometer
+      `0x1e66518a95f456f1`). Two Gauss-Newton passes bring the 60 s outage on the rocket from a mean NEES of 45 to
+      18.7, and a start with 45° of heading sigma on the aircraft from 74.9 to 18.4. In the default filter, the
+      generator, the golden vectors and Hemerion.
 - [x] **Rates.** Decided by Hemerion (its step 4, 2026-10-19, Hemerion
       `main` be5a19a): **IMU 100 Hz, GNSS 10 Hz**, barometer at its programmed
       ODR; the READMEs moved to the examples, not the other way round. The
@@ -731,7 +732,9 @@ prior):
 **Waiting on Hemerion, then to do here:**
 - [ ] A batch flown with the corrected IMU stamp (and after its #76): redo
       the direct check (residual minimum at zero shift), then tables A and B
-      without `--imu-time-shift`.
+      without `--imu-time-shift`. *Table B is done (2026-12-28, 250 Hz, 20 seeds,
+      default filter): nav /9 is 0.95, 0.93, 1.00 and 1.00 on cases 11, 13.1, 13.3
+      and 13.4, no seed above 2, tilt 0.10 to 0.11 degrees.*
 - [ ] The case-12 log that loses GNSS after 60–100 s, 20 seeds.
 - [ ] If table B holds on the new batch: make barometer sigma 0.34 m and
       the bias priors 1 mrad/s and 0.02 m/s² the defaults in `Replay.h`,

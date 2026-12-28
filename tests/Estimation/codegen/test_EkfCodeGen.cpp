@@ -211,11 +211,11 @@ namespace {
         return s.str();
     }
 
-    Golden::File loadGolden(const Api& api)
+    Golden::File loadGolden(const Api& api, bool relinearised = false)
     {
         const std::string path = std::string(AETHERION_GOLDEN_VECTORS_DIR) + "/nav-baro-gnss16_" +
                                  std::string(Est::toString(api.convention)) +
-                                 (api.reset() == Est::CovarianceReset::Full ? "_reset" : "") + ".txt";
+                                 (api.reset() == Est::CovarianceReset::Full ? "_reset" : "") + (relinearised ? "_relinearised" : "") + ".txt";
         std::ifstream in(path);
         REQUIRE(in.good());
         return Golden::read(in);
@@ -227,7 +227,8 @@ namespace {
     /// filter: what a consumer of the generated code writes. The covariance
     /// algebra is deliberately not the reference's (explicit inverse of the
     /// innovation covariance instead of an LDLT solve). `dtScale` perturbs
-    /// every predict, to show that the comparison can fail.
+    /// every predict, to show that the comparison can fail. A file of a filter
+    /// with the relinearised GNSS update (ADR-0010) gets the second pass.
     Golden::File runGenerated(const Api& api, Golden::File file, double dtScale = 1.0)
     {
         const int n = kCfg.dimension();
@@ -264,21 +265,36 @@ namespace {
                 const Eigen::Map<const RowMatrix> H(out.data() + seg(f, "h"), m, n);
                 const Eigen::Map<const RowMatrix> R(out.data() + seg(f, "r"), m, m);
                 const Eigen::MatrixXd Sinv = (H * P * H.transpose() + R).inverse();
-                const Eigen::MatrixXd K = P * H.transpose() * Sinv;
-                const Eigen::VectorXd delta = K * z;
+                r.nis = z.dot(Sinv * z);
+                r.z.assign(z.data(), z.data() + m);
+                Eigen::MatrixXd K = P * H.transpose() * Sinv;
+                Eigen::VectorXd delta = K * z;
+                Eigen::MatrixXd Hu = H, Ru = R;
+                if (file.gnssUpdate == Est::GnssUpdate::Relinearised && f != CG::Function::Barometer) {
+                    std::vector<double> first = x;
+                    first.insert(first.end(), delta.data(), delta.data() + n);
+                    std::vector<double> again = api.call(CG::Function::Retract, first);
+                    again.insert(again.end(), r.input.begin(), r.input.end());
+                    const std::vector<double> at = api.call(f, again);
+                    const std::vector<double> j =
+                        api.call(CG::Function::CovarianceReset, std::vector<double>(delta.data(), delta.data() + n));
+                    Hu = Eigen::Map<const RowMatrix>(at.data() + seg(f, "h"), m, n) * Eigen::Map<const RowMatrix>(j.data(), n, n);
+                    Ru = Eigen::Map<const RowMatrix>(at.data() + seg(f, "r"), m, m);
+                    const Eigen::VectorXd zu = Eigen::Map<const Eigen::VectorXd>(at.data() + seg(f, "z"), m) + Hu * delta;
+                    K = P * Hu.transpose() * (Hu * P * Hu.transpose() + Ru).inverse();
+                    delta = K * zu;
+                }
                 std::vector<double> rin = x;
                 rin.insert(rin.end(), delta.data(), delta.data() + n);
                 x = api.call(CG::Function::Retract, rin);
-                const Eigen::MatrixXd IKH = Eigen::MatrixXd::Identity(n, n) - K * H;
-                P = IKH * P * IKH.transpose() + K * R * K.transpose();
+                const Eigen::MatrixXd IKH = Eigen::MatrixXd::Identity(n, n) - K * Hu;
+                P = IKH * P * IKH.transpose() + K * Ru * K.transpose();
                 if (api.covarianceReset != nullptr) {
                     const std::vector<double> j =
                         api.call(CG::Function::CovarianceReset, std::vector<double>(delta.data(), delta.data() + n));
                     const Eigen::Map<const RowMatrix> J(j.data(), n, n);
                     P = J * P * J.transpose();
                 }
-                r.nis = z.dot(Sinv * z);
-                r.z.assign(z.data(), z.data() + m);
             }
             P = (0.5 * (P + P.transpose())).eval();
             r.state = x;
@@ -338,8 +354,8 @@ TEST_CASE("EkfCodeGen: the generated header carries dimension, block offsets and
     STATIC_REQUIRE(AETH_EKF_RI_ERROR_CONVENTION_RIGHT_INVARIANT == 1);
     STATIC_REQUIRE(AETH_EKF_LI_ERROR_CONVENTION_RIGHT_INVARIANT == 0);
 
-    CHECK(AETH_EKF_RI_CONFIG_HASH == kCfg.hash(ErrorConvention::RightInvariant, Est::kCovarianceForm, Est::CovarianceReset::None));
-    CHECK(AETH_EKF_LI_CONFIG_HASH == kCfg.hash(ErrorConvention::LeftInvariant, Est::kCovarianceForm, Est::CovarianceReset::None));
+    CHECK(AETH_EKF_RI_CONFIG_HASH == kCfg.hash(ErrorConvention::RightInvariant, Est::kCovarianceForm, Est::CovarianceReset::None, Est::GnssUpdate::SinglePass));
+    CHECK(AETH_EKF_LI_CONFIG_HASH == kCfg.hash(ErrorConvention::LeftInvariant, Est::kCovarianceForm, Est::CovarianceReset::None, Est::GnssUpdate::SinglePass));
     CHECK(AETH_EKF_RI_CONFIG_HASH != AETH_EKF_LI_CONFIG_HASH);
     CHECK(std::string(AETH_EKF_RI_CONFIG_NAME) == "nav-baro-gnss16");
     CHECK(std::string(AETH_EKF_RI_ERROR_CONVENTION) == Est::toString(ErrorConvention::RightInvariant));
@@ -492,8 +508,8 @@ TEST_CASE("EkfCodeGen: with --reset full the generated filter carries and passes
     STATIC_REQUIRE(AETH_EKF_LI_RESET_COVARIANCE_RESET == 1);
     STATIC_REQUIRE(AETH_EKF_LI_RESET_COVARIANCE_RESET_N_IN == Est::kNavBaroGnss16.dimension());
     STATIC_REQUIRE(AETH_EKF_LI_RESET_COVARIANCE_RESET_N_OUT == Est::kNavBaroGnss16.dimension() * Est::kNavBaroGnss16.dimension());
-    CHECK(AETH_EKF_RI_RESET_CONFIG_HASH == kCfg.hash(ErrorConvention::RightInvariant, Est::kCovarianceForm, Full));
-    CHECK(AETH_EKF_LI_RESET_CONFIG_HASH == kCfg.hash(ErrorConvention::LeftInvariant, Est::kCovarianceForm, Full));
+    CHECK(AETH_EKF_RI_RESET_CONFIG_HASH == kCfg.hash(ErrorConvention::RightInvariant, Est::kCovarianceForm, Full, Est::GnssUpdate::SinglePass));
+    CHECK(AETH_EKF_LI_RESET_CONFIG_HASH == kCfg.hash(ErrorConvention::LeftInvariant, Est::kCovarianceForm, Full, Est::GnssUpdate::SinglePass));
     // A filter without the reset does not mention one.
     for (const char* file : { "/aeth_ekf_ri.h", "/aeth_ekf_ri.c", "/aeth_ekf_li.h", "/aeth_ekf_li.c" }) {
         std::string text = slurp(std::string(AETHERION_EKF_GENERATED_DIR) + file);
@@ -510,5 +526,19 @@ TEST_CASE("EkfCodeGen: with --reset full the generated filter carries and passes
         CHECK(c.passed());
         // The generated filter without the reset fails the same vectors.
         CHECK_FALSE(Golden::compare(golden, runGenerated(*without, golden)).passed());
+    }
+}
+
+TEST_CASE("EkfCodeGen: the relinearised GNSS update is composed of the generated functions", "[estimation][codegen][golden][relinearised]")
+{
+    // The functions are those of the single-pass filter: only the hash and the macro tell the two apart.
+    for (const Api* api : { &kRiReset, &kLiReset }) {
+        const Golden::File golden = loadGolden(*api, true);
+        const Golden::Comparison c = Golden::compare(golden, runGenerated(*api, golden));
+        INFO(api->stem << ": " << c.summary());
+        CHECK(c.passed());
+        Golden::File once = golden;
+        once.gnssUpdate = Est::GnssUpdate::SinglePass;
+        CHECK_FALSE(Golden::compare(golden, runGenerated(*api, once)).passed());
     }
 }

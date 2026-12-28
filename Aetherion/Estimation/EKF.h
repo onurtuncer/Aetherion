@@ -38,6 +38,10 @@
 // covariance given in physical coordinates (world attitude error, dv, dp,
 // biases) into them, so both conventions can be started equivalently.
 //
+// GNSS updates: the fifth template parameter (GnssUpdate, default kGnssUpdate
+// = Relinearised, ADR-0010) linearises a position or velocity update a second
+// time at the estimate the first pass gives.
+//
 // Covariance reset: the fourth template parameter (CovarianceReset, default
 // kCovarianceReset = Full). Full re-expresses P about the corrected estimate,
 // P <- J P J^T, after every applied update; None leaves P as it is; the two
@@ -164,7 +168,30 @@ namespace Aetherion::Estimation {
         return J;
     }
 
-    template <class S, ErrorConvention C, CovarianceForm Form = kCovarianceForm, CovarianceReset Reset = kCovarianceReset>
+    /// The second linearisation of a relinearised update (GnssUpdate::Relinearised): z, H and R for an update about x,
+    /// from the measurement linearised at xi = x [+] delta, delta being the first pass's correction. With d the unknown
+    /// correction of x, the error about xi is J (d - delta), J the reset Jacobian at delta, so the innovation at xi,
+    /// zi = Hi J (d - delta) + noise, reads zi + H delta = H d + noise with H = Hi J. One more Gauss-Newton step of the
+    /// posterior mode; the prior stays the one at x.
+    template <ErrorConvention C, class S, class Linearise>
+    void relinearise(const Configuration& cfg,
+        const EstimationState<S>& x,
+        const Eigen::Matrix<S, Eigen::Dynamic, 1>& delta,
+        const Linearise& linearise,
+        Eigen::Matrix<S, Eigen::Dynamic, 1>& z,
+        Eigen::Matrix<S, Eigen::Dynamic, Eigen::Dynamic>& H,
+        Eigen::Matrix<S, Eigen::Dynamic, Eigen::Dynamic>& R)
+    {
+        linearise(x.template retract<C>(cfg, delta), z, H, R);
+        H = (H * covarianceResetJacobian<C, S>(cfg, delta)).eval();
+        z = (z + H * delta).eval();
+    }
+
+    template <class S,
+        ErrorConvention C,
+        CovarianceForm Form = kCovarianceForm,
+        CovarianceReset Reset = kCovarianceReset,
+        GnssUpdate Gnss = kGnssUpdate>
     class InvariantEKF
     {
     public:
@@ -177,6 +204,7 @@ namespace Aetherion::Estimation {
         static constexpr ErrorConvention kConvention = C;
         static constexpr CovarianceForm kForm = Form;
         static constexpr CovarianceReset kReset = Reset;
+        static constexpr GnssUpdate kGnss = Gnss;
 
         InvariantEKF(Configuration cfg, LCIFrame<S> frame, ProcessNoise<S> noise)
             : cfg_(cfg)
@@ -268,20 +296,18 @@ namespace Aetherion::Estimation {
         {
             if (!cfg_.has(MeasurementId::GnssPosition))
                 return {};
-            VecX z;
-            MatX H, R;
-            measurements_.template gnssPosition<C>(cfg_, x_, y_L, Sigma_L, z, H, R);
-            return update(z, H, R);
+            return updateGnss([&](const State& x, VecX& z, MatX& H, MatX& R) {
+                measurements_.template gnssPosition<C>(cfg_, x, y_L, Sigma_L, z, H, R);
+            });
         }
 
         UpdateResult<S> updateGnssVelocity(const Vec3& y_L, const Mat3& Sigma_L)
         {
             if (!cfg_.has(MeasurementId::GnssVelocity))
                 return {};
-            VecX z;
-            MatX H, R;
-            measurements_.template gnssVelocity<C>(cfg_, x_, y_L, Sigma_L, z, H, R);
-            return update(z, H, R);
+            return updateGnss([&](const State& x, VecX& z, MatX& H, MatX& R) {
+                measurements_.template gnssVelocity<C>(cfg_, x, y_L, Sigma_L, z, H, R);
+            });
         }
 
         /// Pressure altitude [m] (MeasurementModels::pressureAltitude_m of the sample) and its sigma.
@@ -321,6 +347,34 @@ namespace Aetherion::Estimation {
         State x_;
         MatX P_; ///< the covariance; in square-root form always F_ F_^T
         MatX F_; ///< square-root form only: P = F_ F_^T
+
+        /// A GNSS update, linearised once or twice. The NIS reported is the first pass's in both cases: it is the
+        /// innovation the filter predicted, which is what a consistency test or a gate is about.
+        template <class Linearise>
+        UpdateResult<S> updateGnss(const Linearise& linearise)
+        {
+            VecX z;
+            MatX H, R;
+            linearise(x_, z, H, R);
+            if constexpr (Gnss == GnssUpdate::Relinearised)
+            {
+                const MatX PHt = P_ * H.transpose();
+                const auto ldlt = MatX(H * PHt + R).ldlt();
+                const VecX w = ldlt.solve(z);
+                const VecX delta = PHt * w;
+                const S nis = z.dot(w);
+                // Anything wrong here is wrong in update() too, which refuses it and says so.
+                if (ldlt.info() == Eigen::Success && ldlt.isPositive() && delta.allFinite())
+                {
+                    relinearise<C, S>(cfg_, x_, delta, linearise, z, H, R);
+                    UpdateResult<S> r = update(z, H, R);
+                    if (r.applied)
+                        r.nis = nis;
+                    return r;
+                }
+            }
+            return update(z, H, R);
+        }
 
         UpdateResult<S> update(const VecX& z, const MatX& H, const MatX& R)
         {

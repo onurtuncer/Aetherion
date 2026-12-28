@@ -166,7 +166,8 @@ Decision
    ``kCovarianceReset`` is ``Full``, and ``EkfReplay`` follows. The default
    hash of ``nav-baro-gnss16`` changes from ``0x9eb76d407a6991d9`` to
    ``0x60a772da6d2f6872``. The old default keeps its hash and its golden
-   vectors when named explicitly.
+   vectors when named explicitly. (:ref:`adr-0010` has changed the default
+   hash again since.)
 
 Conditions for the switch
 ~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -197,9 +198,9 @@ Conditions for the switch
   ``generate_golden_vectors``, with three new vector files. A filter built from
   the generated C alone replays them, and one without the reset fails them.
   Output without the option is byte for byte what it was.
-* **Met in part (2026-12-28).** Hemerion has regenerated its C and golden
-  vectors (its PR #101), and replays them. Its Monte Carlo over the
-  co-simulation has still to be flown again.
+* **Met (2026-12-28).** Hemerion has regenerated its C and golden vectors (its
+  PRs #101 and #102), and replays them. Its Monte Carlo over the co-simulation
+  was flown again with ten paired seeds per case: see :ref:`adr-0010`.
 
 Known limit: the first fix after a long GNSS outage
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -213,7 +214,7 @@ second half:
    :widths: 40 30 30
 
    * - Filter
-     - One pass (the library)
+     - One pass (the library at the time)
      - Two passes (prototype)
    * - RI, no reset (the default until now)
      - 97.1 / 37.1
@@ -239,8 +240,8 @@ does well in one pass because two errors nearly cancel, not because it is
 right.
 
 The new default is better than the old one in this case, and at least as good
-in every other one above, so the switch does not wait for the iteration. Adding the iterated
-GNSS update to the filter and to the generator is the follow-up.
+in every other one above, so the switch did not wait for the iteration. It was
+added the same day: :ref:`adr-0010`, now part of the default filter.
 
 Alternatives and consequences
 -----------------------------
@@ -255,7 +256,8 @@ Alternatives and consequences
   if the left-invariant form is used.
 * **Left-invariant without reset.** Cheaper by one 9×9 product per update,
   but inconsistent under large corrections (120° row). It is the better filter
-  for the first fix after an outage as long as the update is not iterated.
+  for the first fix after an outage only while the update is not iterated
+  (:ref:`adr-0010`).
 * **Switch the default before the artefacts exist.** Rejected on 2026-12-27: it
   would have broken the hash contract silently, which issue #139 rules out.
 

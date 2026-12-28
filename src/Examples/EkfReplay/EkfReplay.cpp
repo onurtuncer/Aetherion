@@ -53,7 +53,7 @@ namespace {
 
 int main(int argc, char** argv)
 {
-    std::string logsDir, truthFile, sidecarFile, conventionName = "li", resetName = "full", configName = "nav-baro-gnss";
+    std::string logsDir, truthFile, sidecarFile, conventionName = "li", resetName = "full", gnssUpdateName = "relinearised", configName = "nav-baro-gnss";
     std::string outputPrefix = "ekf_replay";
     Replay::ReplayOptions opt;
     bool writeCsv = true;
@@ -73,6 +73,9 @@ int main(int argc, char** argv)
         "--convention", "Error convention: li (default) or ri", [&](const std::string& v) { conventionName = v; });
     parser.addArgument("--reset", "Covariance reset after updates: full (default) or none (ADR-0009)", [&](const std::string& v) {
         resetName = v;
+    });
+    parser.addArgument("--gnss-update", "GNSS updates: relinearised (default) or single-pass (ADR-0010)", [&](const std::string& v) {
+        gnssUpdateName = v;
     });
     parser.addArgument("--config",
         "nav-baro-gnss (default; no GNSS velocity) or nav-baro-gnss16",
@@ -153,6 +156,10 @@ int main(int argc, char** argv)
         if (resetName != "none" && resetName != "full")
             throw std::runtime_error("--reset must be none or full, not '" + resetName + "'");
         const CovarianceReset reset = (resetName == "full") ? CovarianceReset::Full : CovarianceReset::None;
+        if (gnssUpdateName != toString(GnssUpdate::SinglePass) && gnssUpdateName != toString(GnssUpdate::Relinearised))
+            throw std::runtime_error("--gnss-update must be relinearised or single-pass, not '" + gnssUpdateName + "'");
+        const GnssUpdate gnssUpdate =
+            gnssUpdateName == toString(GnssUpdate::SinglePass) ? GnssUpdate::SinglePass : GnssUpdate::Relinearised;
         const ErrorConvention conv =
             (conventionName == "li") ? ErrorConvention::LeftInvariant : ErrorConvention::RightInvariant;
 
@@ -176,7 +183,7 @@ int main(int argc, char** argv)
         }
 
         const Replay::LogSet logs = Replay::loadLogs(logsDir, truthFile, cfg, sidecarFile);
-        const Replay::ReplayResult result = Replay::replay(conv, logs, cfg, opt, reset);
+        const Replay::ReplayResult result = Replay::replay(conv, logs, cfg, opt, reset, gnssUpdate);
 
         Replay::writeSummary(std::cout, result.summary);
         if (!writeCsv)

@@ -117,7 +117,7 @@ def seed_dirs(root: Path, cases: list[str]) -> list[tuple[str, int, Path]]:
 
 def run_one(exe: Path, case: str, seed: int, d: Path, convention: str, extra: list[str]) -> dict:
     cmd = [str(exe), "--logs", str(d), "--truth", str(d / "f16_truth.csv"), "--config", "nav-baro-gnss16",
-           "--convention", convention, "--reset", "none", "--csv", "off", *extra]  # fmt: skip
+           "--convention", convention, "--reset", "none", "--gnss-update", "single-pass", "--csv", "off", *extra]  # fmt: skip
     p = subprocess.run(cmd, capture_output=True, text=True, check=False)
     row: dict = {"case": case, "seed": seed, "convention": convention}
     if p.returncode != 0:
@@ -202,7 +202,7 @@ def main() -> int:
         w = csv.DictWriter(f, fieldnames=COLUMNS, extrasaction="ignore")
         w.writeheader()
         w.writerows(rows)
-    command = "EkfReplay --config nav-baro-gnss16 --convention <ri|li> --reset none " + " ".join(args.extra)
+    command = "EkfReplay --config nav-baro-gnss16 --convention <ri|li> --reset none --gnss-update single-pass " + " ".join(args.extra)
     md = markdown(rows, cases, conventions, command.strip())
     (args.out / f"{args.label}.md").write_text(md + "\n", encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
