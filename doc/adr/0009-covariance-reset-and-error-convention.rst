@@ -192,7 +192,11 @@ Conditions for the switch
   on the ascent (mean NEES above 4 800), from a position resolution of 3 to
   6 cm at several hundred kilometres. A target that must carry the state in
   float32 needs a nearer origin, which is a separate decision.
-* The generator emits the reset, and the golden vectors cover it.
+* **Met (2026-12-28).** The generator emits the reset, and the golden vectors
+  cover it: ``--reset full`` on ``generate_ekf_c`` and
+  ``generate_golden_vectors``, with three new vector files. A filter built from
+  the generated C alone replays them, and one without the reset fails them.
+  Output without the option is byte for byte what it was.
 * Hemerion regenerates and requalifies its artefacts in the same change set
   (:ref:`adr-0001`).
 
@@ -237,7 +241,8 @@ Acceptance and enforcement
 * ``tests/Math/test_LieJacobians.cpp``: ``SE23::LeftJacobian`` against the
   independent series, on both sides of its small-angle switches.
 * ``tests/Estimation/test_Configuration.cpp`` (pinned hash) and
-  ``test_GoldenVectors.cpp`` pass without any change to pins or data.
+  ``test_GoldenVectors.cpp`` pass without any change to the pins or data of the
+  filters without reset; ``test_EkfCodeGen.cpp`` checks the generated reset.
 * ``tests/Estimation/test_Replay.cpp``: with the reset, both conventions
   report the same replay.
 * ``tests/Examples/test_RocketAscentEkf.cpp``: the rocket through staging, 0 to

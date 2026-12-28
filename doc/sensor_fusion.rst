@@ -1667,8 +1667,10 @@ The reset is the fourth template parameter of the filter:
 
 ``EkfReplay --reset full`` selects it in a replay. The default is
 ``CovarianceReset::None`` (standard IEKF practice), which is the filter that
-the golden vectors and the generated C describe. The generator does not emit
-the reset yet. Reasons and the conditions for changing the default are in
+the committed right- and left-invariant golden vectors and the C that Hemerion
+uses describe. ``generate_ekf_c --reset full`` and
+``generate_golden_vectors --reset full`` produce both for the filter with the
+reset (:doc:`codegen`). Reasons and the conditions for changing the default are in
 :ref:`adr-0009`.
 
 .. _sensor-fusion-consistency:
