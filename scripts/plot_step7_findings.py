@@ -85,7 +85,7 @@ def case12_figure(exe: Path, d: Path, tmp: Path, out: Path) -> None:
     tr = read_truth(d)
     v = float(tr["f16::out.vt_m_s"].iloc[0])
     kappa = 2.0 * v / EARTH_RADIUS_M  # vertical acceleration per m/s of along-track velocity error
-    s = replay(exe, d, tmp, "c12", ["--convention", "li", "--imu-time-shift", "-0.01"])
+    s = replay(exe, d, tmp, "c12", ["--convention", "li", "--reset", "none", "--imu-time-shift", "-0.01"])
     tilt = np.hypot(s.err_pitch_deg, s.err_roll_deg)
     sig = np.degrees(np.hypot(s.sigma_0, s.sigma_1))
 

@@ -62,8 +62,10 @@ TEST_CASE("First configuration descriptor and hash are pinned", "[estimation][co
 {
     REQUIRE(kNavBaroGnss16.descriptor() == "aetherion.estimation/1\n"
                                            "group=SE2(3)\n"
-                                           "error=right-invariant\n"
+                                           "error=left-invariant\n"
                                            "covariance=square-root\n"
+                                           "transition=closed-form\n"
+                                           "reset=full\n"
                                            "frame=LCI\n"
                                            "block=nav_core,9,rad[3],m/s[3],m[3],LCI,strapdown\n"
                                            "block=gyro_bias,3,rad/s[3],body,random_walk\n"
@@ -72,8 +74,11 @@ TEST_CASE("First configuration descriptor and hash are pinned", "[estimation][co
                                            "meas=gnss_position,3,nav_core\n"
                                            "meas=gnss_velocity,3,nav_core\n"
                                            "meas=barometer,1,nav_core+baro_bias\n");
-    REQUIRE(kNavBaroGnss16.hash() == 0x9eb76d407a6991d9ULL);
-    REQUIRE(kNavBaroGnss16.hash(ErrorConvention::RightInvariant) == kNavBaroGnss16.hash());
+    REQUIRE(kNavBaroGnss16.hash() == 0x60a772da6d2f6872ULL);
+    REQUIRE(kNavBaroGnss16.hash(ErrorConvention::LeftInvariant, CovarianceForm::SquareRoot, CovarianceReset::Full) == kNavBaroGnss16.hash());
+    REQUIRE(kNavBaroGnssMag19.hash() == 0xe5a7dd8bcdee373eULL);
+    // The default until 2026-12-28 (ADR-0009): still a filter one can name, with the hash it always had.
+    REQUIRE(kNavBaroGnss16.hash(ErrorConvention::RightInvariant, CovarianceForm::SquareRoot, CovarianceReset::None) == 0x9eb76d407a6991d9ULL);
 }
 
 // Same blocks, other covariance form: a different filter implementation contract, so a different hash.
@@ -93,7 +98,7 @@ TEST_CASE("Error convention is part of the hash", "[estimation][configuration]")
     REQUIRE(li.find("error=left-invariant\n") != std::string::npos);
     // The left-invariant filter names its closed-form transition matrix (ADR-0009); the right-invariant one has no such line.
     REQUIRE(li.find("transition=closed-form\n") != std::string::npos);
-    REQUIRE(kNavBaroGnss16.descriptor().find("transition=") == std::string::npos);
+    REQUIRE(kNavBaroGnss16.descriptor(ErrorConvention::RightInvariant).find("transition=") == std::string::npos);
     REQUIRE(kNavBaroGnss16.hash(ErrorConvention::LeftInvariant) != kNavBaroGnss16.hash(ErrorConvention::RightInvariant));
 }
 

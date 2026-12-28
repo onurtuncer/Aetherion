@@ -71,7 +71,9 @@ namespace {
         const MeasurementModels<S> meas(frame);
         const ProcessNoise<S> q{ S(5e-5), S(7e-4), S(2e-6), S(2e-5), S(0.05) };
         const Truth truth;
-        InvariantEKF<S, C, F> ekf(cfg, frame, q);
+        // Without the covariance reset: the bounds below were set for that filter. test_CovarianceReset.cpp compares the
+        // forms with it.
+        InvariantEKF<S, C, F, CovarianceReset::None> ekf(cfg, frame, q);
 
         EstimationState<double> x0 = truth.at(0.0);
         x0.X.R = SO3::Exp_R(Eigen::Vector3d(1.0 * kDeg, -0.5 * kDeg, 5.0 * kDeg)) * x0.X.R;

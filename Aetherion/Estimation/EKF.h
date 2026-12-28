@@ -39,8 +39,8 @@
 // biases) into them, so both conventions can be started equivalently.
 //
 // Covariance reset: the fourth template parameter (CovarianceReset, default
-// kCovarianceReset = None, standard IEKF practice). Full re-expresses P about
-// the corrected estimate, P <- J P J^T, after every applied update; the two
+// kCovarianceReset = Full). Full re-expresses P about the corrected estimate,
+// P <- J P J^T, after every applied update; None leaves P as it is; the two
 // conventions are then one filter in exact arithmetic (ADR-0009;
 // doc/sensor_fusion.rst, "Covariance reset"). No delayed-measurement handling
 // here: the replay harness owns time and feeds measurements in order.

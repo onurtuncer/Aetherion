@@ -221,25 +221,25 @@ Two things break the property in this filter, both mildly:
   and their coupling into the navigation error is where the two error
   conventions differ (below).
 
-Error convention (open)
-^^^^^^^^^^^^^^^^^^^^^^^
+Error convention
+^^^^^^^^^^^^^^^^
 
 .. note::
 
-   :ref:`adr-0009` (proposed, 2026-12-27) settles this in favour of
-   left-invariant with a covariance reset, subject to conditions that are not
-   met yet. The code default is still ``right-invariant`` without reset.
+   The default is **left-invariant with a covariance reset** since 2026-12-28
+   (:ref:`adr-0009`), before that right-invariant without reset. Both stay
+   available. The rest of this section is how the question was approached.
 
 .. important::
 
-   **Not yet decided, and deliberately not blocking.** Step 5 is written
+   **The choice never blocked the implementation.** Step 5 is written
    with the convention as a *template parameter* of the process and
    measurement models, so both filters exist from the first commit and the
    decision is taken on evidence (:ref:`sensor-fusion-convention-evidence`),
    not in advance. The configuration descriptor of step 2 names the
    convention, so each choice has its own configuration hash; the
-   implementation currently carries ``right-invariant`` as a provisional
-   value. Only the configuration that is generated for the flight computer
+   implementation carried ``right-invariant`` as a provisional value until
+   the decision. Only the configuration that is generated for the flight computer
    (step 8) has to commit to one.
 
 The two candidate errors on the navigation core, with :math:`\hat X` the
@@ -923,7 +923,8 @@ The second, ``kNavBaroGnssMag19``, adds the magnetometer: a bias block
 ``mag_bias`` (3, µT, body axes, random walk) after the barometer bias, and the
 update ``magnetometer`` (3). The rest of the layout, and so the first
 configuration's hash, generated code and golden vectors, is unchanged. The
-hash of the second is ``0x2a3fc7a1274420d5`` (right-invariant, square-root).
+hash of the second is ``0xe5a7dd8bcdee373e`` in the default filter, and ``0x2a3fc7a1274420d5``
+right-invariant without reset.
 
 * The bias is what a calibration leaves of the hard iron, plus the sensor's
   own offset. Without a state for it, a constant error of 1 µT would enter as
@@ -949,8 +950,10 @@ their block dependencies::
 
    aetherion.estimation/1
    group=SE2(3)
-   error=right-invariant
+   error=left-invariant
    covariance=square-root
+   transition=closed-form
+   reset=full
    frame=LCI
    block=nav_core,9,rad[3],m/s[3],m[3],LCI,strapdown
    block=gyro_bias,3,rad/s[3],body,random_walk
@@ -960,8 +963,9 @@ their block dependencies::
    meas=gnss_velocity,3,nav_core
    meas=barometer,1,nav_core+baro_bias
 
-(``error=right-invariant`` is the default; the convention stays a template
-parameter. ``covariance=square-root`` is the covariance form, also a template
+(This is the default filter since 2026-12-28, :ref:`adr-0009`; the convention and
+the reset stay template parameters. A right-invariant filter has no
+``transition`` line, one without reset no ``reset`` line. ``covariance=square-root`` is the covariance form, also a template
 parameter of ``InvariantEKF``; see the follow-up study above. The descriptor
 text and hash changed on 2026-12-03 when this line was added.)
 Generated code and golden vectors carry the hash, so the flight software can
@@ -1332,9 +1336,8 @@ of ``propagate()`` from 0 to 2.3 rad per step; they agree to
 :math:`2\times 10^{-10}` at 50 Hz, which is the J2 part of :math:`G`. The matching noise input :math:`\Gamma` is constant for LI, so
 :math:`\bar\Gamma = \Gamma`.
 
-RI keeps the series because it is the default, on which the golden vectors
-and the generated C rest, and because its :math:`F` does not contain
-:math:`\omega`.
+RI keeps the series: golden vectors rest on it, and its :math:`F` does not
+contain :math:`\omega`.
 
 :math:`Q_d` is the rectangle rule. The exact discrete noise is
 
@@ -1615,8 +1618,8 @@ uncertainty. That is the conditioning cost of RI in single precision.
 
 .. _sensor-fusion-covariance-reset:
 
-Covariance reset (optional, off by default)
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Covariance reset
+^^^^^^^^^^^^^^^^
 
 After an update the estimate moves by :math:`\delta`, but :math:`P^+` still
 describes the error about the *prior* estimate's linearisation. The
@@ -1665,12 +1668,12 @@ The reset is the fourth template parameter of the filter:
    InvariantEKF<double, ErrorConvention::LeftInvariant,
                 CovarianceForm::SquareRoot, CovarianceReset::Full> ekf(cfg, frame, noise);
 
-``EkfReplay --reset full`` selects it in a replay. The default is
-``CovarianceReset::None`` (standard IEKF practice), which is the filter that
-the committed right- and left-invariant golden vectors and the C that Hemerion
-uses describe. ``generate_ekf_c --reset full`` and
-``generate_golden_vectors --reset full`` produce both for the filter with the
-reset (:doc:`codegen`). Reasons and the conditions for changing the default are in
+This is the default since 2026-12-28, in the filter, in ``EkfReplay``, in
+``generate_ekf_c`` and in ``generate_golden_vectors`` (:doc:`codegen`); each
+takes ``--reset none`` or ``CovarianceReset::None`` for the filter without it.
+Golden vector files with ``_reset`` in their name belong to the filter with
+reset. After a long GNSS outage a single linearisation of the first fix is not
+enough for the reset to be right; reasons, numbers and that limit are in
 :ref:`adr-0009`.
 
 .. _sensor-fusion-consistency:

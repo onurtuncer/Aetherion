@@ -33,8 +33,8 @@
 // line that cmake/CheckGeneratedEstimatorCodeNotPublished.cmake searches for.
 //
 // The convention defaults to Configuration.h's kErrorConvention, the one the
-// pinned hash names, and the reset to its kCovarianceReset. Without a reset
-// the output does not mention one. The functions are double precision.
+// pinned hash names, and the reset to its kCovarianceReset. With --reset
+// none the output does not mention one. The functions are double precision.
 // ------------------------------------------------------------------------------
 
 // CppADCodeGen must precede every CppAD include; see generate_estimation_cg.cpp

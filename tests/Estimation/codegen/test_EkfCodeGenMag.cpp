@@ -7,7 +7,7 @@
 // ------------------------------------------------------------------------------
 //
 // The generated C of the configuration with a magnetometer
-// (nav-baro-gnss-mag19, default convention): layout macros, the values of the
+// (nav-baro-gnss-mag19, generated with the tool's defaults, left-invariant with reset): layout macros, the values of the
 // functions the block changes against the maps they were taped from, and the
 // golden vectors replayed by a filter made of the generated functions.
 // test_EkfCodeGen.cpp checks the first configuration in more depth.
@@ -33,7 +33,7 @@ namespace Golden = Aetherion::Estimation::Golden;
 
 namespace {
     const Est::Configuration& kCfg = Est::kNavBaroGnssMag19;
-    constexpr auto kRi = Est::ErrorConvention::RightInvariant;
+    constexpr auto kConvention = Est::kErrorConvention;
     using RowMatrix = Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>;
 
     std::vector<double> call(CG::Function f, const std::vector<double>& in)
@@ -45,13 +45,14 @@ namespace {
             { CG::Function::GnssVelocity, aeth_ekf_mag_gnss_velocity },
             { CG::Function::Barometer, aeth_ekf_mag_barometer },
             { CG::Function::Magnetometer, aeth_ekf_mag_magnetometer },
-            { CG::Function::Retract, aeth_ekf_mag_retract } };
+            { CG::Function::Retract, aeth_ekf_mag_retract },
+            { CG::Function::CovarianceReset, aeth_ekf_mag_covariance_reset } };
         REQUIRE(static_cast<int>(in.size()) == CG::totalSize(CG::inputSegments(kCfg, f)));
         std::vector<double> out(static_cast<std::size_t>(CG::totalSize(CG::outputSegments(kCfg, f))));
         functions.at(f)(in.data(), out.data());
 
         // Every call is also held against the map the code was taped from.
-        const std::vector<double> ref = CG::evaluate<double>(kCfg, kRi, f, in);
+        const std::vector<double> ref = CG::evaluate<double>(kCfg, kConvention, f, in);
         const Eigen::Map<const Eigen::VectorXd> a(out.data(), static_cast<Eigen::Index>(out.size()));
         const Eigen::Map<const Eigen::VectorXd> b(ref.data(), static_cast<Eigen::Index>(ref.size()));
         const Eigen::Map<const Eigen::VectorXd> i(in.data(), static_cast<Eigen::Index>(in.size()));
@@ -62,7 +63,7 @@ namespace {
 
     Golden::File load()
     {
-        std::ifstream in(std::string(AETHERION_GOLDEN_VECTORS_DIR) + "/nav-baro-gnss-mag19_right-invariant.txt");
+        std::ifstream in(std::string(AETHERION_GOLDEN_VECTORS_DIR) + "/nav-baro-gnss-mag19_left-invariant_reset.txt");
         REQUIRE(in.good());
         return Golden::read(in);
     }
@@ -106,6 +107,10 @@ namespace {
                 x = call(CG::Function::Retract, rin);
                 const Eigen::MatrixXd IKH = Eigen::MatrixXd::Identity(n, n) - K * H;
                 P = IKH * P * IKH.transpose() + K * R * K.transpose();
+                const std::vector<double> j =
+                    call(CG::Function::CovarianceReset, std::vector<double>(delta.data(), delta.data() + n));
+                const Eigen::Map<const RowMatrix> J(j.data(), n, n);
+                P = (J * P * J.transpose()).eval();
                 r.nis = z.dot(Sinv * z);
                 r.z.assign(z.data(), z.data() + m);
             }
@@ -124,7 +129,7 @@ TEST_CASE("EkfCodeGen: the magnetometer configuration's header", "[estimation][c
     STATIC_REQUIRE(AETH_EKF_MAG_STATE_DIM == 25);
     STATIC_REQUIRE(AETH_EKF_MAG_STATE_MAG_BIAS == CG::StateLayout::kMagBias);
     STATIC_REQUIRE(AETH_EKF_MAG_BLOCK_MAG_BIAS_OFFSET == Est::kNavBaroGnssMag19.offset(Est::BlockId::MagBias));
-    CHECK(AETH_EKF_MAG_CONFIG_HASH == kCfg.hash(kRi));
+    CHECK(AETH_EKF_MAG_CONFIG_HASH == kCfg.hash());
     CHECK(std::string(AETH_EKF_MAG_CONFIG_NAME) == "nav-baro-gnss-mag19");
     const auto in = CG::inputSegments(kCfg, CG::Function::Magnetometer);
     CHECK(AETH_EKF_MAG_MAGNETOMETER_N_IN == 32);

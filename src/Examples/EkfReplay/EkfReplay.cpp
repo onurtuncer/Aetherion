@@ -53,7 +53,7 @@ namespace {
 
 int main(int argc, char** argv)
 {
-    std::string logsDir, truthFile, sidecarFile, conventionName = "ri", resetName = "none", configName = "nav-baro-gnss";
+    std::string logsDir, truthFile, sidecarFile, conventionName = "li", resetName = "full", configName = "nav-baro-gnss";
     std::string outputPrefix = "ekf_replay";
     Replay::ReplayOptions opt;
     bool writeCsv = true;
@@ -70,8 +70,8 @@ int main(int argc, char** argv)
         sidecarFile = v;
     });
     parser.addArgument(
-        "--convention", "Error convention: ri (default) or li", [&](const std::string& v) { conventionName = v; });
-    parser.addArgument("--reset", "Covariance reset after updates: none (default) or full (ADR-0009)", [&](const std::string& v) {
+        "--convention", "Error convention: li (default) or ri", [&](const std::string& v) { conventionName = v; });
+    parser.addArgument("--reset", "Covariance reset after updates: full (default) or none (ADR-0009)", [&](const std::string& v) {
         resetName = v;
     });
     parser.addArgument("--config",

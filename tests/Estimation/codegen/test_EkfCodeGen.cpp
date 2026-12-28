@@ -338,8 +338,8 @@ TEST_CASE("EkfCodeGen: the generated header carries dimension, block offsets and
     STATIC_REQUIRE(AETH_EKF_RI_ERROR_CONVENTION_RIGHT_INVARIANT == 1);
     STATIC_REQUIRE(AETH_EKF_LI_ERROR_CONVENTION_RIGHT_INVARIANT == 0);
 
-    CHECK(AETH_EKF_RI_CONFIG_HASH == kCfg.hash(ErrorConvention::RightInvariant));
-    CHECK(AETH_EKF_LI_CONFIG_HASH == kCfg.hash(ErrorConvention::LeftInvariant));
+    CHECK(AETH_EKF_RI_CONFIG_HASH == kCfg.hash(ErrorConvention::RightInvariant, Est::kCovarianceForm, Est::CovarianceReset::None));
+    CHECK(AETH_EKF_LI_CONFIG_HASH == kCfg.hash(ErrorConvention::LeftInvariant, Est::kCovarianceForm, Est::CovarianceReset::None));
     CHECK(AETH_EKF_RI_CONFIG_HASH != AETH_EKF_LI_CONFIG_HASH);
     CHECK(std::string(AETH_EKF_RI_CONFIG_NAME) == "nav-baro-gnss16");
     CHECK(std::string(AETH_EKF_RI_ERROR_CONVENTION) == Est::toString(ErrorConvention::RightInvariant));

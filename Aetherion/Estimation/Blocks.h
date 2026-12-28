@@ -20,9 +20,8 @@
 // Filter form: invariant EKF on SE2(3) x R^n, navigation frame
 // launch-centred inertial (LCI): origin at the launch point, axes equal to
 // local NED at t0 and then frozen in inertial space. The error convention
-// (left- or right-invariant) is not decided yet; both exist behind the
-// ErrorConvention parameter of the process and measurement models, and
-// right-invariant is the provisional default of the configuration hash. See
+// is left-invariant (ADR-0009); both conventions exist behind the
+// ErrorConvention parameter of the process and measurement models. See
 // doc/sensor_fusion.rst for the trade-off.
 //
 // The navigation core is one SE2(3) element X = (R, v, p), R body -> LCI,
