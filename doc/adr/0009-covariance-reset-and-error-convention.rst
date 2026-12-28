@@ -198,9 +198,9 @@ Conditions for the switch
   ``generate_golden_vectors``, with three new vector files. A filter built from
   the generated C alone replays them, and one without the reset fails them.
   Output without the option is byte for byte what it was.
-* **Met in part (2026-12-28).** Hemerion has regenerated its C and golden
-  vectors (its PR #101), and replays them. Its Monte Carlo over the
-  co-simulation has still to be flown again.
+* **Met (2026-12-28).** Hemerion has regenerated its C and golden vectors (its
+  PRs #101 and #102), and replays them. Its Monte Carlo over the co-simulation
+  was flown again with ten paired seeds per case: see :ref:`adr-0010`.
 
 Known limit: the first fix after a long GNSS outage
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

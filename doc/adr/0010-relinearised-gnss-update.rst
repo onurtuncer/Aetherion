@@ -128,6 +128,14 @@ seeds:
      - 19.9 / 16.9
      - 278 / 17.8
 
+Hemerion's co-simulated F-16 flights at 250 Hz (cases 11, 13.1, 13.3 and 13.4, 20
+seeds each, ``EkfReplay`` with ``--baro-sigma 0.34 --init-gyro-bias-sigma 1e-3
+--init-accel-bias-sigma 0.02``) give a navigation-core NEES of 0.93 to 1.00 per
+state. LI and RI agree within 0.2 % in every flight, against up to 12 % with one
+pass and no reset. The corrections are small there, so the accuracy is the same
+either way. In Hemerion's own Monte Carlo (ten paired seeds) the default filter flies like the
+earlier one with GNSS, and has a fifth of its tilt error without (case 12).
+
 * **The reset and the second pass belong together.** With one pass and no reset
   LI looks best in the hard cases because two errors nearly cancel. Correcting
   one of them alone makes it worse, whichever it is.
@@ -154,6 +162,6 @@ Alternatives and consequences
 Limits
 ------
 
-One rocket trajectory and one aircraft manoeuvre, with sensors that match the
-filter's noise model. A fix that is wrong is relinearised as faithfully as a
+The cases with large corrections are one rocket trajectory and one aircraft
+manoeuvre, with sensors that match the filter's noise model. A fix that is wrong is relinearised as faithfully as a
 right one: rejecting it is the gate's job.

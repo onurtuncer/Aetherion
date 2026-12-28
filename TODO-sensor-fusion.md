@@ -732,7 +732,9 @@ prior):
 **Waiting on Hemerion, then to do here:**
 - [ ] A batch flown with the corrected IMU stamp (and after its #76): redo
       the direct check (residual minimum at zero shift), then tables A and B
-      without `--imu-time-shift`.
+      without `--imu-time-shift`. *Table B is done (2026-12-28, 250 Hz, 20 seeds,
+      default filter): nav /9 is 0.95, 0.93, 1.00 and 1.00 on cases 11, 13.1, 13.3
+      and 13.4, no seed above 2, tilt 0.10 to 0.11 degrees.*
 - [ ] The case-12 log that loses GNSS after 60–100 s, 20 seeds.
 - [ ] If table B holds on the new batch: make barometer sigma 0.34 m and
       the bias priors 1 mrad/s and 0.02 m/s² the defaults in `Replay.h`,
