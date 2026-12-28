@@ -209,7 +209,7 @@ namespace Aetherion::Examples::RocketAscentEkf {
         using Mat3S = Eigen::Matrix<S, 3, 3>;
         using MatS = Eigen::Matrix<S, Eigen::Dynamic, Eigen::Dynamic>;
         constexpr double kDeg = std::numbers::pi / 180.0;
-        const Configuration& cfg = kNavBaroGnss16;
+        static constexpr const Configuration& cfg = kNavBaroGnss16;
         const auto cast = [](const EstimationState<double>& x) {
             EstimationState<S> y;
             y.X.R = x.X.R.cast<S>();
