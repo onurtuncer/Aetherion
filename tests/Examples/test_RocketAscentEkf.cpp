@@ -16,6 +16,8 @@
 //   3. The mixed-precision filter of the study is InvariantEKF when its
 //      covariance scalar is double, and keeps the covariance in float32 when
 //      it is left-invariant.
+//   4. A GNSS outage changes nothing before it starts, and the filter recovers
+//      after it.
 // ------------------------------------------------------------------------------
 
 #include <catch2/catch_test_macros.hpp>
@@ -102,4 +104,30 @@ TEST_CASE("Rocket ascent: the mixed-precision filter", "[rocket][estimation][flo
     const double d = neesDifference(mixed, reference);
     INFO("float32 covariance, left-invariant: largest relative NEES difference " << d);
     CHECK(d < 1e-3);
+}
+
+TEST_CASE("Rocket ascent: a GNSS outage", "[rocket][estimation][outage]")
+{
+    Settings s;
+    const Run without = flyFilter<double, double, LI, Full>(ascent(), s, 1);
+    s.outageStart = 20.0;
+    s.outageEnd = 40.0;
+    const Run with = flyFilter<double, double, LI, Full>(ascent(), s, 1);
+    REQUIRE(with.finite);
+    REQUIRE(with.rows.size() == without.rows.size());
+
+    double before = 0.0, atTheEnd = 0.0;
+    for (std::size_t i = 0; i < with.rows.size(); ++i)
+    {
+        const Row& a = with.rows[i];
+        const Row& b = without.rows[i];
+        if (a.t <= 20.0)
+            before = std::max(before, std::abs(a.position - b.position)); // the same measurements, so the same filter
+        if (a.t <= 40.0)
+            atTheEnd = a.position;
+    }
+    INFO("position error at the end of the outage " << atTheEnd << " m, at 45 s " << with.rows.back().position << " m");
+    CHECK(before == 0.0);
+    CHECK(atTheEnd > 5.0);
+    CHECK(with.rows.back().position < 1.5);
 }
