@@ -13,7 +13,8 @@
 //   <out>/<stem>.c   plain C (C99, <math.h> only) for f (propagate), its
 //                    Jacobian side (transition: Phi, Qd), h and its Jacobian
 //                    for every measurement the configuration carries
-//                    (z, H, R), and retract;
+//                    (z, H, R), retract, and with --reset full the Jacobian
+//                    of the covariance reset;
 //   <out>/<stem>.h   prototypes, the error-state dimension, the block offsets,
 //                    the input/output layout of every function and the
 //                    configuration hash.
@@ -21,7 +22,7 @@
 //   generate_ekf_c --out <dir> --banner <file> --generator-commit <sha>
 //                  --cppadcg-version <version>
 //                  [--config nav-baro-gnss16|nav-baro-gnss-mag19] [--convention ri|li]
-//                  [--stem aeth_ekf]
+//                  [--reset none|full] [--stem aeth_ekf]
 //
 // The banner (project, copyright, SPDX identifier) is an input, never
 // hard-coded: the generated files are not this project's to license
@@ -32,7 +33,8 @@
 // line that cmake/CheckGeneratedEstimatorCodeNotPublished.cmake searches for.
 //
 // The convention defaults to Configuration.h's kErrorConvention, the one the
-// pinned hash names. The functions are double precision.
+// pinned hash names, and the reset to its kCovarianceReset. Without a reset
+// the output does not mention one. The functions are double precision.
 // ------------------------------------------------------------------------------
 
 // CppADCodeGen must precede every CppAD include; see generate_estimation_cg.cpp
@@ -79,11 +81,22 @@ namespace {
         std::string configName = "nav-baro-gnss16";
         std::string stem = "aeth_ekf";
         Est::ErrorConvention convention = Est::kErrorConvention;
+        Est::CovarianceReset reset = Est::kCovarianceReset;
+
+        [[nodiscard]] std::string descriptor(const Est::Configuration& cfg) const
+        {
+            return cfg.descriptor(convention, Est::kCovarianceForm, reset);
+        }
+        [[nodiscard]] std::uint64_t hash(const Est::Configuration& cfg) const
+        {
+            return cfg.hash(convention, Est::kCovarianceForm, reset);
+        }
     };
 
     constexpr std::string_view kUsage =
         "usage: generate_ekf_c --out <dir> --banner <file> --generator-commit <sha> --cppadcg-version <version>\n"
-        "                      [--config nav-baro-gnss16|nav-baro-gnss-mag19] [--convention ri|li] [--stem aeth_ekf]\n";
+        "                      [--config nav-baro-gnss16|nav-baro-gnss-mag19] [--convention ri|li]\n"
+        "                      [--reset none|full] [--stem aeth_ekf]\n";
 
     /// The configurations the tool knows by name.
     const Est::Configuration& configuration(const std::string& configName)
@@ -134,6 +147,13 @@ namespace {
             o.convention = Est::ErrorConvention::LeftInvariant;
         else if (!convention.empty())
             throw std::invalid_argument("--convention must be ri or li");
+        const std::string reset = take("reset", false);
+        if (reset == "none")
+            o.reset = Est::CovarianceReset::None;
+        else if (reset == "full")
+            o.reset = Est::CovarianceReset::Full;
+        else if (!reset.empty())
+            throw std::invalid_argument("--reset must be none or full");
         if (!args.empty()) throw std::invalid_argument("unknown option --" + args.begin()->first);
         if (!isIdentifier(o.stem)) throw std::invalid_argument("--stem must be a C identifier");
         return o;
@@ -179,8 +199,9 @@ namespace {
           << " * Generated file. Do not edit; change the generator and regenerate.\n"
           << " * Generator: Aetherion generate_ekf_c, commit " << o.generatorCommit << "\n"
           << " * CppADCodeGen: " << o.cppadcgVersion << "\n"
-          << " * Configuration: " << o.configName << ", " << Est::toString(o.convention) << ", hash "
-          << hashString(cfg.hash(o.convention)) << "\n"
+          << " * Configuration: " << o.configName << ", " << Est::toString(o.convention)
+          << (o.reset == Est::CovarianceReset::None ? "" : ", with covariance reset") << ", hash "
+          << hashString(o.hash(cfg)) << "\n"
           << " * Not to be committed to, installed from or released with the Aetherion\n"
           << " * repository.\n"
           << " */\n";
@@ -275,14 +296,16 @@ namespace {
         std::ostream& h, const Options& o, const Est::Configuration& cfg, const std::string& P)
     {
         h << "/* Configuration descriptor (the hash input):\n";
-        std::istringstream descriptor(cfg.descriptor(o.convention));
+        std::istringstream descriptor(o.descriptor(cfg));
         for (std::string line; std::getline(descriptor, line);) h << " *   " << line << "\n";
         h << " */\n";
         define(h, P + "CONFIG_NAME", "\"" + o.configName + "\"");
-        define(h, P + "CONFIG_HASH", hashString(cfg.hash(o.convention)) + "ULL");
-        define(h, P + "CONFIG_HASH_STRING", "\"" + hashString(cfg.hash(o.convention)) + "\"");
+        define(h, P + "CONFIG_HASH", hashString(o.hash(cfg)) + "ULL");
+        define(h, P + "CONFIG_HASH_STRING", "\"" + hashString(o.hash(cfg)) + "\"");
         define(h, P + "ERROR_CONVENTION", "\"" + std::string(Est::toString(o.convention)) + "\"");
         define(h, P + "ERROR_CONVENTION_RIGHT_INVARIANT", o.convention == Est::ErrorConvention::RightInvariant ? 1 : 0);
+        if (o.reset != Est::CovarianceReset::None)
+            define(h, P + "COVARIANCE_RESET", 1);
         define(h, P + "ERROR_DIM", cfg.dimension());
         define(h, P + "NOISE_DIM", Est::noiseDimension(cfg));
 
@@ -358,7 +381,7 @@ namespace {
 
         std::ostringstream prototypes;
         for (const CG::Function f : CG::kFunctions) {
-            if (!CG::carried(cfg, f)) continue;
+            if (!CG::carried(cfg, f, o.reset)) continue;
             const std::string symbol = o.stem + "_" + std::string(CG::name(f));
             const Generated g = generate(o, cfg, f, symbol);
             c << g.source;
@@ -379,7 +402,7 @@ namespace {
         std::ofstream(cFile, std::ios::binary) << c.str();
         std::ofstream(hFile, std::ios::binary) << h.str();
         std::cout << o.configName << ", " << Est::toString(o.convention) << ", hash "
-                  << hashString(cfg.hash(o.convention)) << ": " << cFile.string() << " (" << c.str().size()
+                  << hashString(o.hash(cfg)) << ": " << cFile.string() << " (" << c.str().size()
                   << " bytes), " << hFile.string() << " (" << h.str().size() << " bytes)\n";
     }
 } // namespace

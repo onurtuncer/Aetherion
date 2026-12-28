@@ -28,6 +28,7 @@
 //   format,aetherion.estimation.golden/1
 //   configuration,<name>
 //   convention,<left-invariant|right-invariant>
+//   reset,full                          only for a filter with the covariance reset (ADR-0009)
 //   hash,0x<16 hex digits>              FNV-1a 64 of the configuration descriptor
 //   error_dim,<n>
 //   noise_dim,<m>
@@ -123,6 +124,7 @@ namespace Aetherion::Estimation::Golden {
     {
         std::string configuration;
         std::string convention;
+        CovarianceReset reset = CovarianceReset::None;
         std::uint64_t hash = 0;
         int errorDim = 0;
         int noiseDim = 0;
@@ -236,7 +238,7 @@ namespace Aetherion::Estimation::Golden {
            << "format," << kFormat << "\n"
            << "configuration," << f.configuration << "\n"
            << "convention," << f.convention << "\n"
-           << "hash," << detail::hex(f.hash) << "\n"
+           << (f.reset == CovarianceReset::None ? "" : "reset,full\n") << "hash," << detail::hex(f.hash) << "\n"
            << "error_dim," << f.errorDim << "\n"
            << "noise_dim," << f.noiseDim << "\n"
            << "state_dim," << f.stateDim << "\n";
@@ -289,7 +291,11 @@ namespace Aetherion::Estimation::Golden {
                 f.configuration = text();
             else if (tag == "convention")
                 f.convention = text();
-            else if (tag == "hash")
+            else if (tag == "reset") {
+                if (text() != toString(CovarianceReset::Full))
+                    throw std::runtime_error("golden vectors: unknown reset " + text());
+                f.reset = CovarianceReset::Full;
+            } else if (tag == "hash")
                 f.hash = std::stoull(text(), nullptr, 16);
             else if (tag == "error_dim")
                 f.errorDim = std::stoi(text());
@@ -380,15 +386,18 @@ namespace Aetherion::Estimation::Golden {
 
     /// Run the reference filter InvariantEKF<double, C> over the inputs of
     /// `inputs` (header, initial state and every record's input line) and return
-    /// the file with every output filled in from that run.
-    template <ErrorConvention C>
+    /// the file with every output filled in from that run. The file must be one
+    /// for the reset asked for.
+    template <ErrorConvention C, CovarianceReset Reset = kCovarianceReset>
     [[nodiscard]] File runReference(const Configuration& cfg, File inputs)
     {
         if (cfg.dimension() != inputs.errorDim || noiseDimension(cfg) != inputs.noiseDim ||
             CodeGen::StateLayout::dim(cfg) != inputs.stateDim)
             throw std::runtime_error("golden vectors: the file's dimensions are not the configuration's");
+        if (inputs.reset != Reset)
+            throw std::runtime_error("golden vectors: the file is for a filter with another covariance reset");
         const LCIFrame<double> frame = CodeGen::readFrame(inputs.frame, 0);
-        InvariantEKF<double, C> ekf(cfg, frame, processNoise(cfg, inputs.qcDiag));
+        InvariantEKF<double, C, kCovarianceForm, Reset> ekf(cfg, frame, processNoise(cfg, inputs.qcDiag));
         ekf.initialise(CodeGen::readState(cfg, inputs.state0, 0), unpackUpper(inputs.covariance0, inputs.errorDim));
 
         for (Record& r : inputs.records) {

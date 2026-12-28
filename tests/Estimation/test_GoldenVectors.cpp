@@ -183,3 +183,49 @@ TEST_CASE("GoldenVectors: the magnetometer configuration has its own files", "[e
     // The filter without the block refuses the file.
     CHECK_THROWS(reference(ErrorConvention::RightInvariant, load(ErrorConvention::RightInvariant, kMag)));
 }
+
+TEST_CASE("GoldenVectors: the filter with the covariance reset has its own files", "[estimation][golden][reset]")
+{
+    constexpr Est::CovarianceReset Full = Est::CovarianceReset::Full;
+    constexpr ErrorConvention RI = ErrorConvention::RightInvariant;
+    constexpr ErrorConvention LI = ErrorConvention::LeftInvariant;
+    const auto loadReset = [](ErrorConvention c, const std::string& name) {
+        const std::string path = std::string(AETHERION_GOLDEN_VECTORS_DIR) + "/" + name + "_" + std::string(Est::toString(c)) + "_reset.txt";
+        std::ifstream in(path);
+        INFO(path);
+        REQUIRE(in.good());
+        return Golden::read(in);
+    };
+    const auto check = [](const Golden::File& golden, const Golden::File& run) {
+        const Golden::Comparison result = Golden::compare(golden, run);
+        INFO(golden.configuration << ", " << golden.convention << ": " << result.summary());
+        CHECK(result.passed());
+    };
+
+    const Golden::File ri = loadReset(RI, kFirst);
+    const Golden::File li = loadReset(LI, kFirst);
+    const Golden::File mag = loadReset(LI, kMag);
+    CHECK(ri.hash == kCfg.hash(RI, Est::kCovarianceForm, Full));
+    CHECK(li.hash == kCfg.hash(LI, Est::kCovarianceForm, Full));
+    CHECK(mag.hash == Est::kNavBaroGnssMag19.hash(LI, Est::kCovarianceForm, Full));
+    for (const Golden::File* f : { &ri, &li, &mag })
+        CHECK(f->reset == Full);
+    check(ri, Golden::runReference<RI, Full>(kCfg, ri));
+    check(li, Golden::runReference<LI, Full>(kCfg, li));
+    check(mag, Golden::runReference<LI, Full>(Est::kNavBaroGnssMag19, mag));
+
+    // The filter without the reset refuses the file, and fails it if made to run it.
+    CHECK_THROWS(Golden::runReference<LI>(kCfg, li));
+    Golden::File disguised = li;
+    disguised.reset = Est::CovarianceReset::None;
+    CHECK_FALSE(Golden::compare(li, Golden::runReference<LI>(kCfg, disguised)).passed());
+
+    // The line survives a round trip, and a value the reader does not know is refused.
+    std::stringstream s;
+    Golden::write(s, li);
+    CHECK(Golden::read(s).reset == Full);
+    std::string text = s.str();
+    text.replace(text.find("reset,full"), 10, "reset,half");
+    std::istringstream unknown(text);
+    CHECK_THROWS(Golden::read(unknown));
+}

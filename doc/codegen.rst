@@ -51,8 +51,8 @@ What is generated
 
 For a configuration :math:`\mathcal{C}` with error dimension :math:`n` and
 noise dimension :math:`m`, and one error convention (left- or
-right-invariant), ``generate_ekf_c`` writes six functions, each with the same
-signature,
+right-invariant), ``generate_ekf_c`` writes six functions, and a seventh for a
+filter with the covariance reset, each with the same signature,
 
 .. code-block:: c
 
@@ -88,6 +88,11 @@ Each function is the reference filter's own model code taped with
    * - ``retract``
      - state, :math:`\delta` (:math:`n`)
      - state corrected by :math:`\delta` (``retract<C>``)
+   * - ``covariance_reset``
+     - :math:`\delta` (:math:`n`)
+     - :math:`J` (:math:`n\times n`) of the covariance reset
+       (``covarianceResetJacobian<C>``, :ref:`sensor-fusion-covariance-reset`);
+       only with ``--reset full``
 
 A measurement function is generated only if the configuration carries the
 measurement. :math:`H` and :math:`R` are in the convention's innovation
@@ -121,6 +126,8 @@ index by hand:
      - FNV-1a 64 of the configuration descriptor (``Configuration::hash``)
    * - ``<STEM>_ERROR_CONVENTION``, ``_ERROR_CONVENTION_RIGHT_INVARIANT``
      - the convention the functions linearise in
+   * - ``<STEM>_COVARIANCE_RESET``
+     - defined, as 1, only for a filter with the covariance reset
    * - ``<STEM>_ERROR_DIM``, ``_NOISE_DIM``
      - :math:`n`, :math:`m`
    * - ``<STEM>_BLOCK_<NAME>_OFFSET``, ``_DIM``
@@ -187,7 +194,8 @@ tree:
 
    generate_ekf_c --out <dir> --banner <banner.txt> \
                   --generator-commit <aetherion sha> --cppadcg-version 2.5.0 \
-                  [--config nav-baro-gnss16|nav-baro-gnss-mag19] [--convention ri|li] [--stem aeth_ekf]
+                  [--config nav-baro-gnss16|nav-baro-gnss-mag19] [--convention ri|li] \
+                  [--reset none|full] [--stem aeth_ekf]
 
 * ``--banner`` is required. The generator never writes a licence of its own.
 * ``--generator-commit`` and ``--cppadcg-version`` are recorded in the files;
@@ -199,6 +207,10 @@ tree:
   instead of 22, the magnetometer bias last).
 * ``--convention`` defaults to ``kErrorConvention`` in ``Configuration.h``,
   the one the pinned hash names (right-invariant, provisional).
+* ``--reset`` defaults to ``kCovarianceReset`` (``none``). ``full`` adds the
+  ``covariance_reset`` function and the ``COVARIANCE_RESET`` macro, and the
+  descriptor line ``reset=full``, so the hash changes. With ``none`` the
+  files are what they were before the option existed.
 * ``--stem`` prefixes the file names, the functions and the macros.
 
 It writes ``<dir>/<stem>.c`` and ``<dir>/<stem>.h`` and prints, per function,
@@ -250,6 +262,12 @@ covariance algebra are the caller's:
        aeth_ekf_gnss_position(in, out);
        /* z, H, R at out + ..._OUT_Z, _OUT_H, _OUT_R. Compute K and delta = K z,
           then x <- aeth_ekf_retract([x, delta]) and update P. */
+   #ifdef AETH_EKF_COVARIANCE_RESET
+       /* Last, with the same delta: aeth_ekf_covariance_reset(delta, J), then
+          F <- J F for a covariance factor or P <- J P J^T. J is the identity
+          outside the 9 x 9 navigation block. After every applied update; not
+          after a rejected one. */
+   #endif
    }
 
 The generated functions evaluate both sides of every small-angle switch and
@@ -267,9 +285,11 @@ and refuse to run on a mismatch: ``AETH_EKF_CONFIG_HASH`` must equal the
 .. code-block:: console
 
    generate_golden_vectors --out data/Estimation/GoldenVectors \
-                           [--config nav-baro-gnss16|nav-baro-gnss-mag19] [--convention ri|li] [--duration 1.0]
+                           [--config nav-baro-gnss16|nav-baro-gnss-mag19] [--convention ri|li] \
+                           [--reset none|full] [--duration 1.0]
 
-writes ``<config>_<convention>.txt``, for example
+writes ``<config>_<convention>.txt``, or ``<config>_<convention>_reset.txt`` for
+the filter with the covariance reset, for example
 ``data/Estimation/GoldenVectors/nav-baro-gnss16_right-invariant.txt``. The
 sequence drives the reference filter through every call it has:
 
@@ -366,7 +386,8 @@ whole instrument is about sixty lines.
 
 Text, one item per line, comma-separated, ``#`` starts a comment. Numbers have
 17 significant digits, which round-trips a double. The header gives the
-format version, the configuration, the convention, the ``hash``, the
+format version, the configuration, the convention, the line ``reset,full`` if
+the filter resets its covariance, the ``hash``, the
 dimensions, one ``tolerance`` line per checked quantity, the ``frame``, the
 ``qc_diag`` and the ``initial`` state and covariance. Then, in call order,
 each record is an input line (``predict``, ``gnss_position``,
@@ -480,7 +501,10 @@ covariance, the pinned value of ``test_Configuration.cpp``) and
 transition; ``0x24fa884d9f16c890`` until 2026-12-27, :ref:`adr-0009`). Until 2026-12-03 the
 descriptor had no covariance line and the hashes were ``0x1e59a990edd19e83``
 and ``0x9055067ccc7acb60``. Header: ``ERROR_DIM 16``, ``NOISE_DIM 13``, block offsets
-nav core 0, gyro bias 9, accel bias 12, baro bias 15.
+nav core 0, gyro bias 9, accel bias 12, baro bias 15. With the covariance
+reset the hashes are ``0x2ceb135ff9388e1a`` (right-invariant) and
+``0x60a772da6d2f6872`` (left-invariant), and ``0xe5a7dd8bcdee373e`` for the
+left-invariant filter with a magnetometer.
 
 **Generated sizes.** Generation takes 0.06–0.21 s per convention.
 
@@ -605,6 +629,13 @@ them partial, around the 10 GNSS epochs), 10 GNSS position, 10 GNSS velocity
 and 25 barometer updates; 557 kB (RI) and 578 kB (LI). Rerunning the
 generator reproduces both files byte for byte, and the reference filter
 reproduces them exactly (``test_GoldenVectors.cpp``).
+
+The filter with the covariance reset has three files of the same sequence
+(2026-12-28): ``nav-baro-gnss16`` in both conventions and
+``nav-baro-gnss-mag19`` left-invariant. A filter without the reset fails them.
+The generated ``covariance_reset`` has 16 inputs, 256 outputs, most of them
+constant zeros and ones, and 11 769 (RI) or 12 042 (LI) bytes of C; on a
+Cortex-M7 (``-O2``) it is about 1 400 instructions.
 
 An independent filter made only of the generated C, with its own covariance
 algebra (the Joseph form with an explicit inverse of the innovation
