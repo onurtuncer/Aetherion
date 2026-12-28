@@ -11,9 +11,11 @@
 // format in GoldenVectors.h, description in doc/codegen.rst).
 //
 //   generate_golden_vectors --out <dir> [--config nav-baro-gnss16]
-//                           [--convention ri|li] [--duration <seconds>]
+//                           [--convention ri|li] [--reset none|full]
+//                           [--duration <seconds>]
 //
-// writes <dir>/<config>_<convention>.txt, e.g.
+// writes <dir>/<config>_<convention>.txt, with _reset before the extension for
+// a filter with the covariance reset, e.g.
 // data/Estimation/GoldenVectors/nav-baro-gnss16_right-invariant.txt.
 //
 // The sequence is short and built to exercise the filter's arithmetic, not to
@@ -107,7 +109,7 @@ namespace {
         return r;
     }
 
-    template <Est::ErrorConvention C>
+    template <Est::ErrorConvention C, Est::CovarianceReset Reset>
     Golden::File build(const Est::Configuration& cfg, const std::string& configName, double duration)
     {
         namespace SO3 = Aetherion::Math::Lie::SO3;
@@ -125,7 +127,8 @@ namespace {
         Golden::File f;
         f.configuration = configName;
         f.convention = std::string(Est::toString(C));
-        f.hash = cfg.hash(C);
+        f.reset = Reset;
+        f.hash = cfg.hash(C, Est::kCovarianceForm, Reset);
         f.errorDim = cfg.dimension();
         f.noiseDim = Est::noiseDimension(cfg);
         f.stateDim = Est::CodeGen::StateLayout::dim(cfg);
@@ -194,7 +197,14 @@ namespace {
                 f.records.push_back(r);
             }
         }
-        return Golden::runReference<C>(cfg, f);
+        return Golden::runReference<C, Reset>(cfg, f);
+    }
+
+    template <Est::ErrorConvention C>
+    Golden::File build(const Est::Configuration& cfg, const std::string& configName, double duration, bool reset)
+    {
+        return reset ? build<C, Est::CovarianceReset::Full>(cfg, configName, duration)
+                     : build<C, Est::CovarianceReset::None>(cfg, configName, duration);
     }
 
     int run(const std::map<std::string, std::string>& args)
@@ -211,15 +221,16 @@ namespace {
         const double duration = std::stod(get("duration", "1.0"));
         const std::string convention =
             get("convention", Est::kErrorConvention == Est::ErrorConvention::RightInvariant ? "ri" : "li");
-        if (args.find("out") == args.end() || (convention != "ri" && convention != "li") || !(duration > 0.0))
+        const std::string reset = get("reset", std::string(Est::toString(Est::kCovarianceReset)));
+        if (args.find("out") == args.end() || (reset != "none" && reset != "full") || (convention != "ri" && convention != "li") || !(duration > 0.0))
             throw std::invalid_argument("bad or missing arguments");
 
         const Golden::File f = convention == "ri"
-                                   ? build<Est::ErrorConvention::RightInvariant>(cfg, configName, duration)
-                                   : build<Est::ErrorConvention::LeftInvariant>(cfg, configName, duration);
+                                   ? build<Est::ErrorConvention::RightInvariant>(cfg, configName, duration, reset == "full")
+                                   : build<Est::ErrorConvention::LeftInvariant>(cfg, configName, duration, reset == "full");
         const std::filesystem::path dir(args.at("out"));
         std::filesystem::create_directories(dir);
-        const std::filesystem::path file = dir / (configName + "_" + f.convention + ".txt");
+        const std::filesystem::path file = dir / (configName + "_" + f.convention + (reset == "full" ? "_reset" : "") + ".txt");
         std::ofstream os(file, std::ios::binary);
         Golden::write(os, f);
         if (!os) throw std::runtime_error("cannot write " + file.string());
@@ -242,7 +253,7 @@ int main(int argc, char** argv)
     } catch (const std::invalid_argument& e) {
         std::cerr << "generate_golden_vectors: " << e.what() << "\n"
                   << "usage: generate_golden_vectors --out <dir> [--config nav-baro-gnss16|nav-baro-gnss-mag19] [--convention ri|li] "
-                     "[--duration <seconds>]\n";
+                     "[--reset none|full] [--duration <seconds>]\n";
         return 2;
     } catch (const std::exception& e) {
         std::cerr << "generate_golden_vectors: " << e.what() << "\n";

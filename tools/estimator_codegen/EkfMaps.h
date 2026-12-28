@@ -41,10 +41,16 @@
 //   retract         the update's state correction x <- retract<C>(x, delta)
 //                   in  [state, delta (n)]
 //                   out [state]
+//   covariance_reset  the Jacobian J of the covariance reset after that
+//                   correction (ADR-0009): F <- J F, or P <- J P J^T
+//                   in  [delta (n)]
+//                   out [j (n x n)]
+//                   only for a filter with CovarianceReset::Full
 //
 // n = cfg.dimension() and the noise dimension come from the configuration;
 // nothing here names a state index. A measurement function exists only if the
-// configuration carries the measurement.
+// configuration carries the measurement, and covariance_reset only if the
+// filter resets.
 //
 // Packing. The nominal state is [R (9), v, p, b_g, b_a, b_p], 22 entries, with
 // b_m (3) appended if the configuration carries the magnetometer bias
@@ -65,6 +71,7 @@
 
 #include <Eigen/Dense>
 
+#include <Aetherion/Estimation/EKF.h>
 #include <Aetherion/Estimation/MeasurementModels.h>
 #include <Aetherion/Estimation/ProcessModel.h>
 
@@ -78,11 +85,13 @@ namespace Aetherion::Estimation::CodeGen {
         GnssVelocity,
         Barometer,
         Magnetometer,
-        Retract
+        Retract,
+        CovarianceReset
     };
 
-    inline constexpr std::array<Function, 7> kFunctions{ Function::Propagate, Function::Transition,
-        Function::GnssPosition, Function::GnssVelocity, Function::Barometer, Function::Magnetometer, Function::Retract };
+    inline constexpr std::array<Function, 8> kFunctions{ Function::Propagate, Function::Transition,
+        Function::GnssPosition, Function::GnssVelocity, Function::Barometer, Function::Magnetometer, Function::Retract,
+        Function::CovarianceReset };
 
     /// C identifier stem of a function.
     [[nodiscard]] constexpr std::string_view name(Function f)
@@ -102,13 +111,16 @@ namespace Aetherion::Estimation::CodeGen {
                 return "magnetometer";
             case Function::Retract:
                 return "retract";
+            case Function::CovarianceReset:
+                return "covariance_reset";
         }
         return "?";
     }
 
-    /// True if the configuration has function f: a measurement function exists
-    /// only for a measurement the configuration carries.
-    [[nodiscard]] constexpr bool carried(const Configuration& cfg, Function f)
+    /// True if the filter has function f: a measurement function exists only for
+    /// a measurement the configuration carries, the reset only with a reset.
+    [[nodiscard]] constexpr bool
+    carried(const Configuration& cfg, Function f, CovarianceReset reset = kCovarianceReset)
     {
         switch (f) {
             case Function::GnssPosition:
@@ -119,6 +131,8 @@ namespace Aetherion::Estimation::CodeGen {
                 return cfg.has(MeasurementId::Barometer);
             case Function::Magnetometer:
                 return cfg.has(MeasurementId::Magnetometer);
+            case Function::CovarianceReset:
+                return reset != CovarianceReset::None;
             default:
                 return true;
         }
@@ -171,6 +185,8 @@ namespace Aetherion::Estimation::CodeGen {
                 return { state, { "y", 3 }, { "ref_field", 3 }, { "meas_sigma", 1 } };
             case Function::Retract:
                 return { state, { "delta", n } };
+            case Function::CovarianceReset:
+                return { { "delta", n } };
         }
         return {};
     }
@@ -190,6 +206,8 @@ namespace Aetherion::Estimation::CodeGen {
                 return { { "z", 3 }, { "h", 3 * n }, { "r", 9 } };
             case Function::Barometer:
                 return { { "z", 1 }, { "h", n }, { "r", 1 } };
+            case Function::CovarianceReset:
+                return { { "j", n * n } };
         }
         return {};
     }
@@ -361,7 +379,8 @@ namespace Aetherion::Estimation::CodeGen {
     [[nodiscard]] std::vector<S> evaluate(const Configuration& cfg, Function f, const std::vector<S>& in)
     {
         const std::vector<Segment> seg = inputSegments(cfg, f);
-        if (!carried(cfg, f) || static_cast<int>(in.size()) != totalSize(seg))
+        // The caller asks for the reset by naming it; what the filter does is not this map's to know.
+        if (!carried(cfg, f, CovarianceReset::Full) || static_cast<int>(in.size()) != totalSize(seg))
             throw std::logic_error("EkfMaps: function not carried or input size mismatch: " + std::string(name(f)));
 
         std::vector<S> out;
@@ -382,6 +401,14 @@ namespace Aetherion::Estimation::CodeGen {
                 for (int i = 0; i < n; ++i)
                     delta[i] = in[static_cast<std::size_t>(o + i)];
                 appendState(cfg, readState(cfg, in, 0).template retract<C>(cfg, delta), out);
+                break;
+            }
+            case Function::CovarianceReset: {
+                const int n = cfg.dimension();
+                detail::VecXS<S> delta(n);
+                for (int i = 0; i < n; ++i)
+                    delta[i] = in[static_cast<std::size_t>(i)];
+                appendRowMajor(covarianceResetJacobian<C, S>(cfg, delta), out);
                 break;
             }
             default:

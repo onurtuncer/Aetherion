@@ -227,7 +227,7 @@ Source: [Hemerion sensor-fusion TODO, steps 9–11](https://github.com/onurtunce
       (done 2026-12-27, `leftInvariantTransition()`);
       the ascent in the C++ filter with continuous attitude (done 2026-12-27,
       `RocketAscentEkf`, `doc/examples/rocket_ascent_ekf.rst`); the reset in the
-      generator and golden vectors; regeneration in Hemerion in the same
+      generator and golden vectors (done 2026-12-28, `--reset full`); regeneration in Hemerion in the same
       change set.
 - [x] **Rates.** Decided by Hemerion (its step 4, 2026-10-19, Hemerion
       `main` be5a19a): **IMU 100 Hz, GNSS 10 Hz**, barometer at its programmed
