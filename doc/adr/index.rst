@@ -32,5 +32,6 @@ the record with a reference to their replacement.
    0014-daveml-conformance-and-verification
    0015-compiled-daveml-evaluation
    0016-differentiable-interpolation-and-dynamic-models
+   0017-performance-measurement-and-profiling
    evidence
    inventory
