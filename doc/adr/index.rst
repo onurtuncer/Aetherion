@@ -29,5 +29,8 @@ the record with a reference to their replacement.
    0011-discrete-flow-sensitivities
    0012-implicit-differentiation-and-adjoints
    0013-python-bindings
+   0014-daveml-conformance-and-verification
+   0015-compiled-daveml-evaluation
+   0016-differentiable-interpolation-and-dynamic-models
    evidence
    inventory
