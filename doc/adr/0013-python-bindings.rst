@@ -44,7 +44,7 @@ the F-16 at trim. This sketch illustrates the proposed API.
    lin = step.require_linearization()
    du = np.zeros(lin.B.shape[1])
    du[lin.controls.index("elevator_rad")] = 1e-4
-   predicted_delta = lin.B ` du
+   predicted_delta = lin.B @ du
 
 Here ``predicted_delta`` is a tangent vector based at ``step.state``.
 The tutorial must compare it with a second simulation using the perturbed
