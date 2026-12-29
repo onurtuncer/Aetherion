@@ -203,7 +203,7 @@ Each example below runs an atmospheric check case from **NASA TM-2015-218675** (
 - **Catch2 unit tests** covering every module
 - **Numerical validation** against the NASA TM-2015-218675 reference runs, scenario by scenario (see the validation chapter for the quantities, tolerances and reference spread)
 - **Estimator validation**: Jacobians against finite differences and CppAD; filter consistency (NEES/NIS) in both error conventions on an analytic manoeuvring truth
-- **AddressSanitizer + UBSanitizer** run on every CI push
+- **AddressSanitizer + UBSanitizer** run on every pull request and push to `main` that changes more than documentation
 - **Clang-Tidy static analysis** and **IWYU** include hygiene enforced on every PR
 
 ---

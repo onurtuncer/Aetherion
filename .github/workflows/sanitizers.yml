@@ -3,11 +3,14 @@ name: Sanitizers
 on:
   push:
     branches: [ main ]
+    # Documentation cannot change what this job checks, and the account runs at most 20 jobs at a time.
+    paths-ignore: ['doc/**', 'joss/**', '*.md']
   pull_request:
+    paths-ignore: ['doc/**', 'joss/**', '*.md']
 
 # A newer push to the same branch or PR cancels this run: the account runs at
 # most 20 jobs at a time, and superseded runs used to hold those slots for
-# hours. Runs on main are never cancelled, so every merge is checked.
+# hours. Started runs on main are never cancelled.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
