@@ -26,5 +26,8 @@ the record with a reference to their replacement.
    0008-px4-sitl-bridge
    0009-covariance-reset-and-error-convention
    0010-relinearised-gnss-update
+   0011-discrete-flow-sensitivities
+   0012-implicit-differentiation-and-adjoints
+   0013-python-bindings
    evidence
    inventory
