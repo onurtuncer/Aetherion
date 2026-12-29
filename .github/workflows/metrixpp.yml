@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+    # Documentation cannot change what this job checks, and the account runs at most 20 jobs at a time.
+    paths-ignore: ['doc/**', 'joss/**', '*.md']
   pull_request:
     paths:
       - 'Aetherion/**'
