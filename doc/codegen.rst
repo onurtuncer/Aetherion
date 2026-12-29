@@ -195,7 +195,8 @@ tree:
    generate_ekf_c --out <dir> --banner <banner.txt> \
                   --generator-commit <aetherion sha> --cppadcg-version 2.5.0 \
                   [--config nav-baro-gnss16|nav-baro-gnss-mag19] [--convention ri|li] \
-                  [--reset none|full] [--stem aeth_ekf]
+                  [--reset none|full] [--gnss-update single-pass|relinearised] \
+                  [--stem aeth_ekf]
 
 * ``--banner`` is required. The generator never writes a licence of its own.
 * ``--generator-commit`` and ``--cppadcg-version`` are recorded in the files;
@@ -210,7 +211,14 @@ tree:
 * ``--reset`` defaults to ``kCovarianceReset`` (``full``). It adds the
   ``covariance_reset`` function and the ``COVARIANCE_RESET`` macro, and the
   descriptor line ``reset=full``, so the hash changes. With ``none`` the
-  files are what they were before the option existed.
+  files are what they were before the option existed; that also needs
+  ``--gnss-update single-pass``.
+* ``--gnss-update`` defaults to ``kGnssUpdate`` (``relinearised``,
+  :ref:`adr-0010`). It adds no function: it states that the reference filter
+  applies each GNSS update twice, composed of the measurement function,
+  ``retract`` and ``covariance_reset``. The header gets the macro
+  ``<STEM>_GNSS_UPDATE_RELINEARISED`` and the descriptor the line
+  ``gnss_update=relinearised``. It needs ``--reset full``.
 * ``--stem`` prefixes the file names, the functions and the macros.
 
 It writes ``<dir>/<stem>.c`` and ``<dir>/<stem>.h`` and prints, per function,
@@ -286,10 +294,13 @@ and refuse to run on a mismatch: ``AETH_EKF_CONFIG_HASH`` must equal the
 
    generate_golden_vectors --out data/Estimation/GoldenVectors \
                            [--config nav-baro-gnss16|nav-baro-gnss-mag19] [--convention ri|li] \
-                           [--reset none|full] [--duration 1.0]
+                           [--reset none|full] [--gnss-update single-pass|relinearised] \
+                           [--duration 1.0]
 
 writes ``<config>_<convention>.txt``, or ``<config>_<convention>_reset.txt`` for
-the filter with the covariance reset, for example
+the filter with the covariance reset, or
+``<config>_<convention>_reset_relinearised.txt`` for the default filter, which
+also linearises GNSS updates twice, for example
 ``data/Estimation/GoldenVectors/nav-baro-gnss16_right-invariant.txt``. The
 sequence drives the reference filter through every call it has:
 
@@ -488,11 +499,12 @@ GNSS velocity and barometer, in both error conventions.
 .. code-block:: console
 
    generate_ekf_c --out generated_ekf --stem aeth_ekf_ri --config nav-baro-gnss16 \
-                  --convention ri --reset none --banner tests/Estimation/codegen/test_banner.txt \
+                  --convention ri --reset none --gnss-update single-pass \
+                  --banner tests/Estimation/codegen/test_banner.txt \
                   --generator-commit build-tree-test --cppadcg-version 2.5.0
 
 and the same with ``li``; the golden vectors by
-``generate_golden_vectors --out data/Estimation/GoldenVectors --convention ri --reset none``
+``generate_golden_vectors --out data/Estimation/GoldenVectors --convention ri --reset none --gnss-update single-pass``
 and ``li``, default duration 1 s.
 
 **Configuration.** Without reset: hash ``0x9eb76d407a6991d9`` (right-invariant,
@@ -503,9 +515,11 @@ descriptor had no covariance line and the hashes were ``0x1e59a990edd19e83``
 and ``0x9055067ccc7acb60``. Header: ``ERROR_DIM 16``, ``NOISE_DIM 13``, block offsets
 nav core 0, gyro bias 9, accel bias 12, baro bias 15. With the covariance
 reset the hashes are ``0x2ceb135ff9388e1a`` (right-invariant) and
-``0x60a772da6d2f6872`` (left-invariant, the default, pinned in
-``test_Configuration.cpp``), and ``0xe5a7dd8bcdee373e`` for the
-left-invariant filter with a magnetometer.
+``0x60a772da6d2f6872`` (left-invariant), and ``0xe5a7dd8bcdee373e`` for the
+left-invariant filter with a magnetometer. With relinearised GNSS updates as
+well they are ``0xb470a7f805563465`` (right-invariant),
+``0x6492fbd0440d464d`` (left-invariant, the default, pinned in
+``test_Configuration.cpp``) and ``0x1e66518a95f456f1`` (with a magnetometer).
 
 **Generated sizes.** Generation takes 0.06–0.21 s per convention.
 

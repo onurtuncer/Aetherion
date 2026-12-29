@@ -22,7 +22,7 @@
 //   generate_ekf_c --out <dir> --banner <file> --generator-commit <sha>
 //                  --cppadcg-version <version>
 //                  [--config nav-baro-gnss16|nav-baro-gnss-mag19] [--convention ri|li]
-//                  [--reset none|full] [--stem aeth_ekf]
+//                  [--reset none|full] [--gnss-update relinearised|single-pass] [--stem aeth_ekf]
 //
 // The banner (project, copyright, SPDX identifier) is an input, never
 // hard-coded: the generated files are not this project's to license
@@ -34,7 +34,11 @@
 //
 // The convention defaults to Configuration.h's kErrorConvention, the one the
 // pinned hash names, and the reset to its kCovarianceReset. With --reset
-// none the output does not mention one. The functions are double precision.
+// none the output does not mention one. --gnss-update (ADR-0010) changes no
+// function: a second linearisation is composed of retract, the measurement
+// function and covariance_reset. It changes the hash and a macro, which tell
+// the caller which filter the golden vectors are of. relinearised, the
+// default, needs --reset full. The functions are double precision.
 // ------------------------------------------------------------------------------
 
 // CppADCodeGen must precede every CppAD include; see generate_estimation_cg.cpp
@@ -82,21 +86,22 @@ namespace {
         std::string stem = "aeth_ekf";
         Est::ErrorConvention convention = Est::kErrorConvention;
         Est::CovarianceReset reset = Est::kCovarianceReset;
+        Est::GnssUpdate gnssUpdate = Est::kGnssUpdate;
 
         [[nodiscard]] std::string descriptor(const Est::Configuration& cfg) const
         {
-            return cfg.descriptor(convention, Est::kCovarianceForm, reset);
+            return cfg.descriptor(convention, Est::kCovarianceForm, reset, gnssUpdate);
         }
         [[nodiscard]] std::uint64_t hash(const Est::Configuration& cfg) const
         {
-            return cfg.hash(convention, Est::kCovarianceForm, reset);
+            return cfg.hash(convention, Est::kCovarianceForm, reset, gnssUpdate);
         }
     };
 
     constexpr std::string_view kUsage =
         "usage: generate_ekf_c --out <dir> --banner <file> --generator-commit <sha> --cppadcg-version <version>\n"
         "                      [--config nav-baro-gnss16|nav-baro-gnss-mag19] [--convention ri|li]\n"
-        "                      [--reset none|full] [--stem aeth_ekf]\n";
+        "                      [--reset none|full] [--gnss-update relinearised|single-pass] [--stem aeth_ekf]\n";
 
     /// The configurations the tool knows by name.
     const Est::Configuration& configuration(const std::string& configName)
@@ -154,6 +159,15 @@ namespace {
             o.reset = Est::CovarianceReset::Full;
         else if (!reset.empty())
             throw std::invalid_argument("--reset must be none or full");
+        const std::string gnssUpdate = take("gnss-update", false);
+        if (gnssUpdate == Est::toString(Est::GnssUpdate::SinglePass))
+            o.gnssUpdate = Est::GnssUpdate::SinglePass;
+        else if (gnssUpdate == Est::toString(Est::GnssUpdate::Relinearised))
+            o.gnssUpdate = Est::GnssUpdate::Relinearised;
+        else if (!gnssUpdate.empty())
+            throw std::invalid_argument("--gnss-update must be relinearised or single-pass");
+        if (o.gnssUpdate == Est::GnssUpdate::Relinearised && o.reset == Est::CovarianceReset::None)
+            throw std::invalid_argument("a relinearised GNSS update needs covariance_reset: give --reset full or --gnss-update single-pass");
         if (!args.empty()) throw std::invalid_argument("unknown option --" + args.begin()->first);
         if (!isIdentifier(o.stem)) throw std::invalid_argument("--stem must be a C identifier");
         return o;
@@ -200,7 +214,8 @@ namespace {
           << " * Generator: Aetherion generate_ekf_c, commit " << o.generatorCommit << "\n"
           << " * CppADCodeGen: " << o.cppadcgVersion << "\n"
           << " * Configuration: " << o.configName << ", " << Est::toString(o.convention)
-          << (o.reset == Est::CovarianceReset::None ? "" : ", with covariance reset") << ", hash "
+          << (o.reset == Est::CovarianceReset::None ? "" : ", with covariance reset")
+          << (o.gnssUpdate == Est::GnssUpdate::SinglePass ? "" : ", GNSS updates relinearised") << ", hash "
           << hashString(o.hash(cfg)) << "\n"
           << " * Not to be committed to, installed from or released with the Aetherion\n"
           << " * repository.\n"
@@ -306,6 +321,8 @@ namespace {
         define(h, P + "ERROR_CONVENTION_RIGHT_INVARIANT", o.convention == Est::ErrorConvention::RightInvariant ? 1 : 0);
         if (o.reset != Est::CovarianceReset::None)
             define(h, P + "COVARIANCE_RESET", 1);
+        if (o.gnssUpdate != Est::GnssUpdate::SinglePass)
+            define(h, P + "GNSS_UPDATE_RELINEARISED", 1);
         define(h, P + "ERROR_DIM", cfg.dimension());
         define(h, P + "NOISE_DIM", Est::noiseDimension(cfg));
 

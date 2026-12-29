@@ -96,9 +96,14 @@ TEST_CASE("Rocket ascent: the mixed-precision filter", "[rocket][estimation][flo
 {
     const Settings s;
     const Run reference = flyFilter<double, double, LI, Full>(ascent(), s, 1);
-    const Run sameScalar = flyFilter<double, double, LI, Full, true>(ascent(), s, 1);
+    const Run sameScalar = flyFilter<double, double, LI, Full, kGnssUpdate, true>(ascent(), s, 1);
     CHECK(neesDifference(sameScalar, reference) < 1e-6);
     CHECK((sameScalar.final.X.p - reference.final.X.p).norm() < 1e-6);
+
+    const Run onceLibrary = flyFilter<double, double, LI, Full, GnssUpdate::SinglePass>(ascent(), s, 1);
+    const Run onceMixed = flyFilter<double, double, LI, Full, GnssUpdate::SinglePass, true>(ascent(), s, 1);
+    CHECK(neesDifference(onceMixed, onceLibrary) < 1e-6);
+    CHECK(neesDifference(onceLibrary, reference) > 1e-6); // the option reaches the filter
 
     const Run mixed = flyFilter<double, float, LI, Full>(ascent(), s, 1);
     const double d = neesDifference(mixed, reference);

@@ -923,7 +923,7 @@ The second, ``kNavBaroGnssMag19``, adds the magnetometer: a bias block
 ``mag_bias`` (3, µT, body axes, random walk) after the barometer bias, and the
 update ``magnetometer`` (3). The rest of the layout, and so the first
 configuration's hash, generated code and golden vectors, is unchanged. The
-hash of the second is ``0xe5a7dd8bcdee373e`` in the default filter, and ``0x2a3fc7a1274420d5``
+hash of the second is ``0x1e66518a95f456f1`` in the default filter, and ``0x2a3fc7a1274420d5``
 right-invariant without reset.
 
 * The bias is what a calibration leaves of the hard iron, plus the sensor's
@@ -954,6 +954,7 @@ their block dependencies::
    covariance=square-root
    transition=closed-form
    reset=full
+   gnss_update=relinearised
    frame=LCI
    block=nav_core,9,rad[3],m/s[3],m[3],LCI,strapdown
    block=gyro_bias,3,rad/s[3],body,random_walk
@@ -963,9 +964,10 @@ their block dependencies::
    meas=gnss_velocity,3,nav_core
    meas=barometer,1,nav_core+baro_bias
 
-(This is the default filter since 2026-12-28, :ref:`adr-0009`; the convention and
-the reset stay template parameters. A right-invariant filter has no
-``transition`` line, one without reset no ``reset`` line. ``covariance=square-root`` is the covariance form, also a template
+(This is the default filter since 2026-12-28, :ref:`adr-0009` and :ref:`adr-0010`;
+the convention, the reset and the GNSS update stay template parameters. A
+right-invariant filter has no ``transition`` line, one without reset no ``reset``
+line, one with single-pass GNSS updates no ``gnss_update`` line. ``covariance=square-root`` is the covariance form, also a template
 parameter of ``InvariantEKF``; see the follow-up study above. The descriptor
 text and hash changed on 2026-12-03 when this line was added.)
 Generated code and golden vectors carry the hash, so the flight software can
@@ -1672,9 +1674,29 @@ This is the default since 2026-12-28, in the filter, in ``EkfReplay``, in
 ``generate_ekf_c`` and in ``generate_golden_vectors`` (:doc:`codegen`); each
 takes ``--reset none`` or ``CovarianceReset::None`` for the filter without it.
 Golden vector files with ``_reset`` in their name belong to the filter with
-reset. After a long GNSS outage a single linearisation of the first fix is not
-enough for the reset to be right; reasons, numbers and that limit are in
-:ref:`adr-0009`.
+reset. Reasons and numbers are in :ref:`adr-0009`.
+
+.. _sensor-fusion-relinearised:
+
+Relinearised GNSS update
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+The reset is as right as the correction it is given. When a fix moves the
+estimate far, as the first one after an outage does, a linearisation at the
+estimate before the fix is not right. So the filter linearises GNSS updates
+twice. The first pass gives :math:`\delta_1`; with the innovation :math:`z_1`
+and Jacobian :math:`H_1` evaluated at :math:`\hat x \boxplus \delta_1`, the
+update is then applied from the original estimate and covariance with
+
+.. math::
+
+   H = H_1 J_{\delta_1}, \qquad z = z_1 + H\,\delta_1 .
+
+The NIS in the result, and any gate on it, is that of the first pass. It is the
+fifth template parameter of the filter, ``GnssUpdate``, with the default
+``Relinearised``; the tools take ``--gnss-update single-pass`` for the filter
+without it. Barometer and magnetometer updates are linearised once. Reasons and
+numbers are in :ref:`adr-0010`.
 
 .. _sensor-fusion-consistency:
 

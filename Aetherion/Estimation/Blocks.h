@@ -112,6 +112,29 @@ namespace Aetherion::Estimation {
         return "?";
     }
 
+    /// How a GNSS position or velocity update is linearised (ADR-0010). SinglePass: once, at the
+    /// estimate before the update, the textbook EKF. Relinearised: a second time, at the estimate the
+    /// first pass gives, i.e. two passes of the Gauss-Newton iteration of an iterated EKF. A fix after
+    /// a long outage moves the estimate so far that the first linearisation is not enough. Named in the
+    /// configuration descriptor only when it is not SinglePass.
+    enum class GnssUpdate : std::uint8_t
+    {
+        SinglePass,
+        Relinearised,
+    };
+
+    [[nodiscard]] constexpr std::string_view toString(GnssUpdate u)
+    {
+        switch (u)
+        {
+            case GnssUpdate::SinglePass:
+                return "single-pass";
+            case GnssUpdate::Relinearised:
+                return "relinearised";
+        }
+        return "?";
+    }
+
     enum class BlockId : std::uint8_t
     {
         NavCore,   ///< SE2(3) attitude, velocity, position
