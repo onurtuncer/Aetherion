@@ -145,6 +145,13 @@ namespace Aetherion::Serialization::DAVEMLDetail {
         std::vector<std::size_t> segments;
     };
 
+    /// Order in which to compute variables 0 .. n-1, where @p dependencies[i] lists
+    /// what i reads (Kahn's algorithm). Of the variables that are ready the lowest
+    /// comes next, so numbering them as declared gives the same order with every
+    /// standard library. Those in a cycle, which only an unchecked import can have,
+    /// follow at the end.
+    [[nodiscard]] std::vector<std::size_t> dependencyOrder(const std::vector<std::vector<std::size_t>>& dependencies);
+
     class Plan final
     {
     public:
@@ -162,7 +169,6 @@ namespace Aetherion::Serialization::DAVEMLDetail {
             const auto it = m_slots.find(name);
             return it == m_slots.end() ? kNoSlot : it->second;
         }
-        [[nodiscard]] const std::string& nameOf(Slot slot) const { return m_names[slot]; }
         [[nodiscard]] std::size_t slots() const noexcept { return m_names.size(); }
 
         std::uint32_t addBreakpoints(std::vector<double> values) { return add(m_breakpoints, std::move(values)); }
@@ -227,6 +233,21 @@ namespace Aetherion::Serialization::DAVEMLDetail {
         template <class S>
         S node(std::uint32_t index, const Workspace<S>& w) const;
 
+        /// @brief One MathML element given as text. @p lookup(name, value) sets
+        ///        the value of a name and returns true, or returns false.
+        template <class S, class Lookup>
+        static S evaluateText(const std::string& xml, const Lookup& lookup)
+        {
+            pugi::xml_document document;
+            document.load_string(xml.c_str());
+            Plan plan;
+            const auto root = plan.lower(document.document_element());
+            Workspace<S> w;
+            plan.prepare(w);
+            for (Slot slot = 0; slot < plan.slots(); ++slot) w.known[slot] = lookup(plan.m_names[slot], w.values[slot]) ? 1 : 0;
+            return plan.node(root, w);
+        }
+
     private:
         template <class S>
         S interpolate(const TableUse& table, Workspace<S>& w) const;
@@ -273,7 +294,7 @@ namespace Aetherion::Serialization::DAVEMLDetail {
                 return S(n.value);
             case Op::Variable:
                 if (!w.known[n.reference])
-                    throw std::runtime_error("DAVEMLAeroModel MathML: unknown var '" + m_names[n.reference] + "'");
+                    throw std::runtime_error("DAVE-ML MathML: unknown var '" + m_names[n.reference] + "'");
                 return w.values[n.reference];
             case Op::Times: {
                 S r = S(1.0);

@@ -16,6 +16,7 @@
 
 #include <cstdint>
 #include <stdexcept>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -89,11 +90,17 @@ namespace Aetherion::Serialization {
         bool required{ true }; ///< false: the adapter documents what its absence means
     };
 
-    /// @brief What binding an adapter to a file replaced by zero (Legacy only).
+    /// @brief An adapter's ports resolved in one loaded model, and what was
+    ///        replaced by zero (Legacy only). Made by DAVEMLAeroModel::bind().
     struct DAVEMLBinding
     {
         std::vector<std::string> zeroInputs;     ///< required by the file, not supplied by the adapter
         std::vector<DAVEMLDiagnostic> fallbacks; ///< one warning per replaced input or output
+
+        /// Where the ports are in the model, in the order they were bound. Only
+        /// DAVEMLAeroModel::evaluateBound() reads these.
+        std::vector<std::uint32_t> inputSlots, outputSlots, zeroSlots;
+        std::shared_ptr<const void> model; ///< the loaded file the slots belong to
     };
 
     /// @brief Check a file against the profile without building a model.

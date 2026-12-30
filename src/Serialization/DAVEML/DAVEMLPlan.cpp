@@ -12,6 +12,7 @@
 
 #include <array>
 #include <optional>
+#include <set>
 #include <utility>
 
 namespace Aetherion::Serialization::DAVEMLDetail {
@@ -35,6 +36,30 @@ namespace Aetherion::Serialization::DAVEMLDetail {
 
     } // namespace
 
+    std::vector<std::size_t> dependencyOrder(const std::vector<std::vector<std::size_t>>& dependencies)
+    {
+        const std::size_t n = dependencies.size();
+        std::vector<std::size_t> waiting(n, 0);
+        std::vector<std::vector<std::size_t>> readers(n);
+        std::set<std::size_t> ready;
+        for (std::size_t i = 0; i < n; ++i) {
+            waiting[i] = dependencies[i].size();
+            for (const std::size_t d : dependencies[i]) readers[d].push_back(i);
+            if (waiting[i] == 0) ready.insert(i);
+        }
+        std::vector<std::size_t> order;
+        while (!ready.empty()) {
+            const std::size_t i = *ready.begin();
+            ready.erase(ready.begin());
+            order.push_back(i);
+            for (const std::size_t reader : readers[i])
+                if (--waiting[reader] == 0) ready.insert(reader);
+        }
+        for (std::size_t i = 0; i < n; ++i)
+            if (waiting[i] != 0) order.push_back(i);
+        return order;
+    }
+
     std::uint32_t Plan::addNode(Node n, const std::vector<std::uint32_t>& children)
     {
         n.first = static_cast<std::uint32_t>(m_children.size());
@@ -47,7 +72,7 @@ namespace Aetherion::Serialization::DAVEMLDetail {
     {
         Node n;
         n.op = Op::Unsupported;
-        n.reference = add(m_messages, "DAVEMLAeroModel MathML: " + std::move(message));
+        n.reference = add(m_messages, "DAVE-ML MathML: " + std::move(message));
         return addNode(n, {});
     }
 

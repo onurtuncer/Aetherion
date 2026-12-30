@@ -9,7 +9,7 @@
 // DAVEMLControlModel.h
 //
 // DAVE-ML flight control / GNC model evaluator — double-only wrapper around
-// DAVEMLAeroModel::evaluateRaw().
+// DAVEMLAeroModel::evaluateBound().
 //
 // Designed for NASA TM-2015-218675 F16_control.dml and F16_gnc.dml which
 // define an LQR stability-augmentation system and an altitude / airspeed /
@@ -42,7 +42,7 @@ namespace Aetherion::Serialization {
     ///
     /// Parses any DAVE-ML file that conforms to the F16_control / F16_gnc schema
     /// and evaluates it at a given flight state, returning control-surface
-    /// deflection commands.  Internally delegates to DAVEMLAeroModel::evaluateRaw()
+    /// deflection commands.  Internally delegates to DAVEMLAeroModel::evaluateBound()
     /// so all MathML operators, piecewise logic, and minValue/maxValue clamping
     /// added to that evaluator are automatically available here.
     class DAVEMLControlModel

@@ -147,8 +147,22 @@ Median of 5 repetitions, GCC 13 Release, two-core virtual machine:
      - 0.73 ms
      - 0.68 ms
 
+The second slice, the same day:
+
+* ``bind()`` resolves an adapter's ports to slots, and
+  ``DAVEMLAeroModel::evaluateBound`` exchanges values by position. The aerodynamic,
+  propulsion and control adapters and the two-stage rocket's aerodynamics,
+  propulsion and inertia use it. A binding made with another model is refused, also
+  if that model comes from the same file.
+* ``DAVEMLReader`` evaluates a plan, each calculation once and after what it depends
+  on. It used to repeat passes until nothing changed. It now takes every operator
+  the aerodynamic model takes.
+
+At 20 000 random points the reader (``F16_inertia.dml``), the propulsion model and
+both control models have the same bits as before the first slice, and the program
+that evaluates them takes 0.15 s instead of 1.9 s. ``F16Plant`` in turbulence and
+``TwoStageRocket`` have the same bits over 1500 steps.
+
 Not done: the separate ``Aetherion::DAVEML`` component with its checks and install
-test, ``DAVEMLReader`` on the plan, a workspace that the caller keeps between
-evaluations, inputs bound by slot in the propulsion and control adapters (they
-still pass a map), folding of constant expressions, and measurements of memory and
-allocations.
+test, a workspace that the caller keeps between evaluations, folding of constant
+expressions, and measurements of memory and allocations.

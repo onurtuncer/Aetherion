@@ -21,6 +21,7 @@
 #include <array>
 #include <cstdint>
 #include <format>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <set>
@@ -307,37 +308,17 @@ namespace Aetherion::Serialization {
         }
     }
 
-    // Dependency order (Kahn's algorithm). Of the variables that are ready, the one
-    // declared first comes next, so the order is that of the file and the same with
-    // every standard library. Variables in a cycle, which only an unchecked import
-    // can have, follow in declaration order.
     static std::vector<std::string> evaluationOrder(const VarInfoMap& info)
     {
-        std::vector<const VarInfoMap::value_type*> declared(info.size());
-        for (const auto& v : info) declared[v.second.order] = &v;
-
-        std::vector<std::size_t> waiting(info.size(), 0);
-        std::vector<std::vector<std::size_t>> readers(info.size());
-        for (std::size_t i = 0; i < declared.size(); ++i)
-            for (const auto& dep : declared[i]->second.deps)
-                if (const auto it = info.find(dep); it != info.end()) {
-                    ++waiting[i];
-                    readers[it->second.order].push_back(i);
-                }
-
-        std::set<std::size_t> ready;
-        for (std::size_t i = 0; i < waiting.size(); ++i)
-            if (waiting[i] == 0) ready.insert(i);
-        std::vector<std::string> sorted;
-        while (!ready.empty()) {
-            const std::size_t i = *ready.begin();
-            ready.erase(ready.begin());
-            sorted.push_back(declared[i]->first);
-            for (const std::size_t reader : readers[i])
-                if (--waiting[reader] == 0) ready.insert(reader);
+        std::vector<std::string> names(info.size());
+        std::vector<std::vector<std::size_t>> dependencies(info.size());
+        for (const auto& [id, vi] : info) {
+            names[vi.order] = id;
+            for (const auto& dep : vi.deps)
+                if (const auto it = info.find(dep); it != info.end()) dependencies[vi.order].push_back(it->second.order);
         }
-        for (std::size_t i = 0; i < waiting.size(); ++i)
-            if (waiting[i] != 0) sorted.push_back(declared[i]->first);
+        std::vector<std::string> sorted;
+        for (const std::size_t i : DAVEMLDetail::dependencyOrder(dependencies)) sorted.push_back(names[i]);
         return sorted;
     }
 
@@ -413,15 +394,11 @@ namespace Aetherion::Serialization {
             plan->addStep(step);
             m_variables.push_back({ id, vi.units, step.kind != StepKind::None });
         }
-        for (std::size_t i = 0; i < kAeroInputs.size(); ++i)
-            m_aeroInputs[i] = plan->find(std::string(kAeroInputs[i].varID));
-        for (std::size_t i = 0; i < m_aeroOutputs.size(); ++i)
-            m_aeroOutputs[i] = plan->find(std::string(kAeroOutputs[i].varID));
         m_plan = std::move(plan);
 
         // Most files are not aero models; that is only an error once evaluate() is used.
         try {
-            m_aeroZeroInputs = bindAero().zeroInputs;
+            m_aero = bindAero();
         } catch (const DAVEMLImportError& e) {
             m_aeroUnfit = e.what();
         }
@@ -440,6 +417,10 @@ namespace Aetherion::Serialization {
         std::span<const DAVEMLPort> outputs) const
     {
         DAVEMLBinding binding;
+        binding.model = m_plan;
+        const auto slotOf = [this](const DAVEMLPort& port) { return m_plan->find(std::string(port.varID)); };
+        std::ranges::transform(inputs, std::back_inserter(binding.inputSlots), slotOf);
+        std::ranges::transform(outputs, std::back_inserter(binding.outputSlots), slotOf);
         if (m_mode == DAVEMLImportMode::Unchecked) return binding;
         const auto severity = m_mode == DAVEMLImportMode::Legacy ? DAVEMLSeverity::Warning : DAVEMLSeverity::Error;
         auto report = m_report;
@@ -467,6 +448,7 @@ namespace Aetherion::Serialization {
             report.diagnostics.push_back({ severity, "variableDef", step.varID, "",
                 std::format("the file needs this input, which {} does not supply", adapter) });
             binding.zeroInputs.push_back(step.varID);
+            binding.zeroSlots.push_back(m_plan->find(step.varID));
         }
 
         if (!report.ok()) throw DAVEMLImportError(std::move(report));
@@ -482,30 +464,40 @@ namespace Aetherion::Serialization {
     DAVEMLAeroModel::Outputs<S>
     DAVEMLAeroModel::evaluate(const Inputs<S>& in) const
     {
-        AETHERION_ZONE("DAVE-ML evaluation");
         if (!m_aeroUnfit.empty()) throw std::runtime_error(m_aeroUnfit);
+        // In the order of kAeroInputs and kAeroOutputs.
+        const std::array<S, kAeroInputs.size()> inputs{ in.vt_fps, in.alpha_deg, in.beta_deg, in.p_rps, in.q_rps, in.r_rps,
+            in.el_deg, in.ail_deg, in.rdr_deg };
+        std::array<S, kAeroOutputs.size()> out{}; // the last three are the reference geometry
+        evaluateBound<S>(m_aero, inputs, out);
+        return { out[0], out[1], out[2], out[3], out[4], out[5] };
+    }
+
+    template <class S>
+    void DAVEMLAeroModel::evaluateBound(const DAVEMLBinding& binding, std::span<const std::type_identity_t<S>> inputs,
+        std::span<std::type_identity_t<S>> outputs) const
+    {
+        AETHERION_ZONE("DAVE-ML evaluation");
+        if (binding.model != m_plan)
+            throw std::invalid_argument("DAVEMLAeroModel: the binding was made with another model");
+        if (inputs.size() != binding.inputSlots.size() || outputs.size() != binding.outputSlots.size())
+            throw std::invalid_argument(std::format("DAVEMLAeroModel: {} inputs and {} outputs given, {} and {} bound",
+                inputs.size(), outputs.size(), binding.inputSlots.size(), binding.outputSlots.size()));
 
         DAVEMLDetail::Workspace<S> w;
         m_plan->prepare(w);
-        const auto supply = [&w](DAVEMLDetail::Slot slot, const S& value) {
-            if (slot == DAVEMLDetail::kNoSlot) return;
-            w.values[slot] = value;
+        for (const auto slot : binding.zeroSlots) w.known[slot] = 1; // prepared as zero
+        for (std::size_t i = 0; i < inputs.size(); ++i) {
+            const auto slot = binding.inputSlots[i];
+            if (slot == DAVEMLDetail::kNoSlot) continue; // the file does not use it
+            w.values[slot] = inputs[i];
             w.known[slot] = 1;
-        };
-        for (const auto& id : m_aeroZeroInputs) supply(m_plan->find(id), S(0.0));
-        // In the order of kAeroInputs and kAeroOutputs.
-        const std::array<const S*, 9> inputs{ &in.vt_fps, &in.alpha_deg, &in.beta_deg, &in.p_rps, &in.q_rps, &in.r_rps,
-            &in.el_deg, &in.ail_deg, &in.rdr_deg };
-        for (std::size_t i = 0; i < inputs.size(); ++i) supply(m_aeroInputs[i], *inputs[i]);
-
+        }
         m_plan->evaluate(w, m_mode == DAVEMLImportMode::Unchecked);
-
-        Outputs<S> out;
-        const std::array<S*, 6> outputs{ &out.cx, &out.cy, &out.cz, &out.cl, &out.cm, &out.cn };
-        for (std::size_t i = 0; i < outputs.size(); ++i)
-            // Bound at load; zero in legacy or unchecked mode.
-            *outputs[i] = m_aeroOutputs[i] == DAVEMLDetail::kNoSlot ? S(0.0) : w.values[m_aeroOutputs[i]];
-        return out;
+        for (std::size_t i = 0; i < outputs.size(); ++i) {
+            const auto slot = binding.outputSlots[i];
+            outputs[i] = slot == DAVEMLDetail::kNoSlot ? S(0.0) : w.values[slot];
+        }
     }
 
     template <class S>
@@ -513,18 +505,12 @@ namespace Aetherion::Serialization {
         const std::string& xml,
         const std::unordered_map<std::string, S>& vars) const
     {
-        pugi::xml_document d;
-        d.load_string(xml.c_str());
-        Plan plan;
-        const auto root = plan.lower(d.document_element());
-        DAVEMLDetail::Workspace<S> w;
-        plan.prepare(w);
-        for (DAVEMLDetail::Slot slot = 0; slot < plan.slots(); ++slot)
-            if (const auto it = vars.find(plan.nameOf(slot)); it != vars.end()) {
-                w.values[slot] = it->second;
-                w.known[slot] = 1;
-            }
-        return plan.node(root, w);
+        return Plan::evaluateText<S>(xml, [&vars](const std::string& id, S& value) {
+            const auto it = vars.find(id);
+            if (it == vars.end()) return false;
+            value = it->second;
+            return true;
+        });
     }
 
     // =============================================================================
@@ -555,6 +541,14 @@ namespace Aetherion::Serialization {
 #if AETHERION_HAS_AD
     template DAVEMLAeroModel::Outputs<CppAD::AD<double>>
     DAVEMLAeroModel::evaluate(const Inputs<CppAD::AD<double>>&) const;
+#endif
+
+    template void DAVEMLAeroModel::evaluateBound<double>(
+        const DAVEMLBinding&, std::span<const double>, std::span<double>) const;
+
+#if AETHERION_HAS_AD
+    template void DAVEMLAeroModel::evaluateBound<CppAD::AD<double>>(
+        const DAVEMLBinding&, std::span<const CppAD::AD<double>>, std::span<CppAD::AD<double>>) const;
 #endif
 
     template std::unordered_map<std::string, double>

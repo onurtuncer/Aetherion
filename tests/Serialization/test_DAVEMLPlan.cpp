@@ -12,6 +12,7 @@
 
 #include <Aetherion/Config.h>
 #include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
+#include <Aetherion/Serialization/DAVEML/DAVEMLReader.h>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -21,6 +22,7 @@
 #endif
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <filesystem>
 #include <format>
@@ -182,4 +184,49 @@ TEST_CASE("DAVE-ML plan: evaluations of one model do not see each other", "[dave
     }
     for (int t = 0; t < kThreads; ++t)
         for (int k = 0; k < kPoints; ++k) REQUIRE(together[t][k] == model.evaluate(point(t, k)).cm);
+}
+
+TEST_CASE("DAVE-ML plan: ports bound by position give what names give", "[daveml_aero][plan]")
+{
+    const DAVEMLAeroModel model(DAVEML_AERO_FILE);
+    // Another order than the file's, an optional port it does not have on each side.
+    constexpr std::array inputs{ DAVEMLPort{ "el", "deg" }, DAVEMLPort{ "nothing", "nd", false },
+        DAVEMLPort{ "alpha", "deg" }, DAVEMLPort{ "vt", "ft_s" }, DAVEMLPort{ "beta", "deg" }, DAVEMLPort{ "p", "rad_s" },
+        DAVEMLPort{ "q", "rad_s" }, DAVEMLPort{ "r", "rad_s" }, DAVEMLPort{ "ail", "deg" }, DAVEMLPort{ "rdr", "deg" } };
+    constexpr std::array outputs{ DAVEMLPort{ "cn", "nd" }, DAVEMLPort{ "absent", "nd", false }, DAVEMLPort{ "cz", "nd" } };
+    const auto binding = model.bind("test", inputs, outputs);
+
+    const std::array<double, inputs.size()> x{ -3.0, 7.0, 4.0, 500.0, 1.5, 0.1, -0.05, 0.02, 2.0, -1.0 };
+    Raw named;
+    for (std::size_t i = 0; i < x.size(); ++i) named[std::string(inputs[i].varID)] = x[i];
+    const auto expected = model.evaluateRaw(named);
+
+    std::array<double, outputs.size()> y{ 9.0, 9.0, 9.0 };
+    const DAVEMLAeroModel copy = model; // NOLINT(performance-unnecessary-copy-initialization): a copy is the same model
+    copy.evaluateBound<double>(binding, x, y);
+    CHECK((y[0] == expected.at("cn") && y[1] == 0.0 && y[2] == expected.at("cz")));
+
+    // The same file loaded again may be another revision of it.
+    const DAVEMLAeroModel other(DAVEML_AERO_FILE);
+    REQUIRE_THROWS_WITH(other.evaluateBound<double>(binding, x, y), ContainsSubstring("another model"));
+    REQUIRE_THROWS_WITH(model.evaluateBound<double>(DAVEMLBinding{}, x, y), ContainsSubstring("another model"));
+    std::array<double, 2> tooFew{};
+    REQUIRE_THROWS_WITH(model.evaluateBound<double>(binding, x, tooFew), ContainsSubstring("10 and 3 bound"));
+}
+
+TEST_CASE("DAVE-ML plan: copies of a reader are independent", "[daveml][plan]")
+{
+    std::string body = calculated("c", binary("plus", ci("b"), "<cn>1</cn>")) + calculated("b", binary("times", ci("a"), ci("x"))) + R"(<variableDef name="a" varID="a" units="nd" initialValue="2"/>)" + input("x");
+    for (std::size_t at = 0; (at = body.find("<math>", at)) != std::string::npos; at += 6)
+        body.replace(at, 6, R"(<math xmlns="http://www.w3.org/1998/Math/MathML">)");
+    const TempFile file("reader", R"(<DAVEfunc xmlns="http://daveml.org/2010/DAVEML">)" + body + "</DAVEfunc>");
+    DAVEMLReader r(file.path());
+    CHECK_THROWS(r.getValue("c")); // x has no value yet
+    DAVEMLReader copy = r;
+    r.setInput("x", 3.0);
+    copy.setInput("x", 10.0);
+    CHECK((r.getValue("b") == 6.0 && r.getValue("c") == 7.0));
+    CHECK((copy.getValue("b") == 20.0 && copy.getValue("c") == 21.0));
+    r.setInput("a", 4.0);
+    CHECK((r.getValue("c") == 13.0 && copy.getValue("c") == 21.0));
 }
