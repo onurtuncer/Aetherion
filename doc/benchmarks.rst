@@ -110,6 +110,9 @@ and reports an error instead of a time if they are wrong.
      - The 39 × 39 Newton matrix, in one sweep or one per column.
    * - ``step/keep_tape/1``, ``/0``
      - One whole 10 ms step, with and without the tape of the step before.
+   * - ``step/linearize/0``, ``/1``
+     - One 10 ms step with its derivative (:ref:`step_sensitivity`): for the 13
+       components of the state, and for the 4 controls and 6 gust components too.
 
 Files of a run
 --------------

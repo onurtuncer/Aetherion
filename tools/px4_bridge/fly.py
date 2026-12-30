@@ -19,6 +19,7 @@ import itertools
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -32,9 +33,25 @@ from pymavlink import mavutil  # noqa: E402
 from pymavlink.dialects.v20 import common as mav  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
-SETTLING_S = 75.0  # from arming; the climb at the handover ends in this time
+SETTLING_S = 75.0  # from arming
 # Largest deviation after that: altitude [m], true airspeed [m/s], bank [deg]. The limits of the probe.
 LIMITS = {"altitude [m]": 60.0, "true airspeed [m/s]": 10.0, "bank [deg]": 10.0}
+
+# PX4's altitude reference starts at 0 m and follows no faster than the climb rate allows. Until just before PX4 arms,
+# the rate is high, so that the reference catches up, and TECS does not integrate the pitch that this asks for: 20 deg
+# of it made the vehicle climb by 265 m (ADR-0008, Implementation status). From then on the airframe file's values hold.
+UNTIL_ARMED = {"FW_T_CLMB_R_SP": 150.0, "FW_T_I_GAIN_PIT": 0.0}
+
+
+def airframe_file(airframe_id):
+    (path,) = (HERE / "airframes").glob(f"{airframe_id}_*")
+    return path
+
+
+def airframe_value(airframe_id, name):
+    """The value an airframe file gives a parameter."""
+    text = airframe_file(airframe_id).read_text(encoding="utf-8")
+    return float(re.search(rf"^param set-default {name} (\S+)", text, re.MULTILINE)[1])
 
 
 def start_px4(build, airframe_id, instance, log):
@@ -42,12 +59,10 @@ def start_px4(build, airframe_id, instance, log):
     build = Path(build).resolve()
     run = Path(tempfile.mkdtemp(prefix="aetherion_px4_"))
     shutil.copytree(build / "etc", run / "etc")
-    (airframe,) = (HERE / "airframes").glob(f"{airframe_id}_*")
+    airframe = airframe_file(airframe_id)
     shutil.copy(airframe, run / "etc" / "init.d-posix" / "airframes" / airframe.name)
-    # PX4's altitude reference starts at 0 m and follows no faster than the climb rate allows. Until just before it
-    # arms, the rate is high, so that the reference has caught up (ADR-0008, Evidence).
-    env = dict(os.environ, PX4_SYS_AUTOSTART=str(airframe_id), PX4_PARAM_FW_T_CLMB_R_SP="150",
-               PX4_PARAM_FW_T_CLMB_MAX="150")
+    env = dict(os.environ, PX4_SYS_AUTOSTART=str(airframe_id))
+    env.update({f"PX4_PARAM_{name}": str(value) for name, value in UNTIL_ARMED.items()})
     command = [str(build / "bin" / "px4"), "-i", str(instance), "-d", str(run / "etc")]
     return subprocess.Popen(command, cwd=run, env=env, stdout=log, stderr=subprocess.STDOUT), run
 
@@ -61,9 +76,9 @@ def rows(log, count=None):
 class GroundStation(threading.Thread):
     """Lets PX4 settle, arms it without force and sends it to a point ahead at the altitude of the start."""
 
-    def __init__(self, port, arm_at_s, log):
+    def __init__(self, port, arm_at_s, log, parameters):
         super().__init__(daemon=True)
-        self.port, self.arm_at_s, self.log = port, arm_at_s, log
+        self.port, self.arm_at_s, self.log, self.parameters = port, arm_at_s, log, parameters
         self.result = None  # MAV_RESULT of the arm command
 
     def run(self):
@@ -79,15 +94,16 @@ class GroundStation(threading.Thread):
         # PX4's boot time is the simulation time.
         while c.recv_match(type="ATTITUDE", blocking=True).time_boot_ms < 1000 * self.arm_at_s:
             pass
-        for name, value in ((b"FW_T_CLMB_R_SP", 5.0), (b"FW_T_CLMB_MAX", 15.0)):
-            c.mav.param_set_send(c.target_system, c.target_component, name, value, mav.MAV_PARAM_TYPE_REAL32)
+        for name, value in self.parameters.items():
+            c.mav.param_set_send(c.target_system, c.target_component, name.encode(), value,
+                                 mav.MAV_PARAM_TYPE_REAL32)
         self.wait(c, 1.0)
         c.mav.command_long_send(c.target_system, c.target_component, mav.MAV_CMD_COMPONENT_ARM_DISARM, 0, 1, 0, 0, 0, 0,
                                 0, 0)
         while (ack := c.recv_match(type="COMMAND_ACK", blocking=True)).command != mav.MAV_CMD_COMPONENT_ARM_DISARM:
             pass
         self.result = ack.result
-        self.wait(c, 3.0)  # PX4 accepts a target only once it has detected the take-off
+        self.wait(c, 0.3)  # PX4 accepts a target only once it has detected the take-off
         p = c.recv_match(type="GLOBAL_POSITION_INT", blocking=True)
         course = math.atan2(p.vy, p.vx)
         lat = p.lat + round(1e7 * 0.9 * math.cos(course))
@@ -152,7 +168,9 @@ def main():
     try:
         with open(a.px4_log, "w", encoding="utf-8") as out:
             px4, run = start_px4(a.px4, airframe, a.instance, out)
-            pilot = GroundStation(14550 + a.instance, a.arm_at, a.log)
+            # The offboard link: every PX4 instance uses the same port for the ground station's.
+            pilot = GroundStation(14540 + a.instance, a.arm_at, a.log,
+                                  {name: airframe_value(airframe, name) for name in UNTIL_ARMED})
             pilot.start()
             status = bridge.wait()
     finally:

@@ -19,7 +19,7 @@ to write one for another vehicle.
 .. note::
 
    ``tools/px4_bridge/fly.py`` installs the file by itself, into a copy
-   (:doc:`fly_f16_with_px4_bridge`). The F-16 file is not tuned.
+   (:doc:`fly_f16_with_px4_bridge`). The F-16 file is tuned for level flight at one condition.
 
 Where the file goes
 -------------------

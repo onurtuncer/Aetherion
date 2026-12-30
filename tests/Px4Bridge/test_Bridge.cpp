@@ -109,6 +109,22 @@ TEST_CASE("Bridge: HOLD is the direct co-simulation, bit for bit", "[px4][bridge
     CHECK(px4.fixes.size() == 10);
 }
 
+TEST_CASE("Bridge: every value in the log is under its own name", "[px4][bridge]")
+{
+    const Profile p = f16();
+    Vehicle vehicle(p, PX4_BRIDGE_FMU_DIR);
+    std::ostringstream log;
+    writeLogHeader(log, p, "calm", vehicle);
+    std::string names;
+    std::istringstream header(log.str());
+    while (std::getline(header, names) && names.starts_with('#')) {
+    }
+
+    std::string expected;
+    for (const auto& [port, value] : vehicle.step(1, nullptr).inputs) expected += "," + port;
+    CHECK(names.ends_with("yaw_rad" + expected));
+}
+
 TEST_CASE("Bridge: arming hands over one step later, disarming hands back", "[px4][bridge]")
 {
     FakePx4 px4(script(20, 60));

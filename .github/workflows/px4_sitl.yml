@@ -57,7 +57,7 @@ jobs:
       - name: Fly
         run: |
           status=0
-          for scenario in calm 1e-2; do
+          for scenario in calm 1e-2 1e-3; do
             echo "::group::$scenario"
             python3 tools/px4_bridge/fly.py --px4 px4/build/px4_sitl_default \
               --bridge build/gcc-release/tools/px4_bridge/aetherion_px4_bridge --fmus build/gcc-release/models/fmi2 \
