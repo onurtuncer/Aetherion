@@ -196,6 +196,8 @@ TEST_CASE("Implicit derivative: a linear system in closed form, both ways", "[se
         const Eigen::MatrixXd none = Eigen::MatrixXd::Constant(2, 2, 1e9);
         CHECK((fwd.value_or(none) - exact).cwiseAbs().maxCoeff() < 1e-13);
         CHECK((rev.value_or(none) - exact.transpose()).cwiseAbs().maxCoeff() < 1e-13);
+        CHECK(d.forward(Eigen::MatrixXd(2, 0)).value_or(none).cols() == 0); // no columns asked for, none solved
+        CHECK(d.reverse(Eigen::MatrixXd(2, 0)).value_or(none).cols() == 0);
     }
 
     M.row(2) = M.row(0) + M.row(1);

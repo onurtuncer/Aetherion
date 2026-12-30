@@ -60,7 +60,8 @@ namespace Aetherion::ODE::RKMK::Core {
             m_K = m_scale.cwiseInverse().asDiagonal() * m_p.R_Z * m_scale.asDiagonal();
             if (!m_K.allFinite() || !m_p.R_q.allFinite() || !m_p.H_Z.allFinite() || !m_p.H_q.allFinite()) return;
             m_lu.compute(m_K);
-            m_rcond = m_lu.rcond();
+            // An exactly singular matrix leaves a zero pivot, by which Eigen's condition estimate would divide.
+            m_rcond = (m_lu.matrixLU().diagonal().array() == 0.0).any() ? 0.0 : m_lu.rcond();
             m_usable = std::isfinite(m_rcond) && m_rcond >= m_limits.min_rcond;
         }
 
@@ -73,6 +74,7 @@ namespace Aetherion::ODE::RKMK::Core {
         [[nodiscard]] std::optional<Eigen::MatrixXd> unknowns(const Eigen::MatrixXd& v) const
         {
             if (!m_usable) return std::nullopt;
+            if (v.cols() == 0) return Eigen::MatrixXd(m_p.R_Z.rows(), 0); // nothing asked for
             const Eigen::MatrixXd b = m_scale.cwiseInverse().asDiagonal() * (-(m_p.R_q * v));
             const Eigen::MatrixXd w = m_lu.solve(b);
             if (!accurate(m_K, w, b)) return std::nullopt;
@@ -91,6 +93,7 @@ namespace Aetherion::ODE::RKMK::Core {
         [[nodiscard]] std::optional<Eigen::MatrixXd> reverse(const Eigen::MatrixXd& lambda) const
         {
             if (!m_usable) return std::nullopt;
+            if (lambda.cols() == 0) return Eigen::MatrixXd(m_p.R_q.cols(), 0); // nothing asked for
             const Eigen::MatrixXd b = m_scale.asDiagonal() * (m_p.H_Z.transpose() * lambda);
             const Eigen::MatrixXd mu = m_lu.transpose().solve(b);
             if (!accurate(m_K.transpose(), mu, b)) return std::nullopt;
