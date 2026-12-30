@@ -30,6 +30,7 @@
 #include <benchmark/benchmark.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
 #include <numbers>
@@ -66,6 +67,7 @@ namespace {
         std::shared_ptr<const Model> aero = std::make_shared<const Model>(kData + "/F16_aero.dml");
         std::unique_ptr<VF> field;
         State state{};
+        double el_deg{ 0.0 };
 
         F16()
         {
@@ -100,6 +102,7 @@ namespace {
                             .toRotationMatrix();
             state.nu_B << x[L::IDX_W], x[L::IDX_W + 1], x[L::IDX_W + 2], x[L::IDX_V], x[L::IDX_V + 1], x[L::IDX_V + 2];
             state.m = x[L::IDX_M];
+            el_deg = trim.el_deg;
             field = std::make_unique<VF>(ip, FlightDynamics::J2GravityPolicy{},
                 FlightDynamics::F16AeroPolicy(aero, trim.el_deg, 0.0, 0.0, kXcg_ft * kFt),
                 FlightDynamics::F16PropPolicy(prop, trim.pwr_pct));
@@ -380,6 +383,48 @@ namespace {
         report(state, r.converged && r.g1.p == expected.g1.p && r.x1 == expected.x1 && (tapes == (kept ? 0.0 : n)), 1);
     }
 
+    /// A step with its derivative, off the knots the tables have at symmetric
+    /// trim. Argument 0: the state only; 1: the controls and the gust as well.
+    void Linearize(benchmark::State& state)
+    {
+        ODE::RKMK::Core::NewtonOptions o{};
+        o.abs_tol = 1e-12;
+        o.rel_tol = 1e-10;
+        o.jacobian_single_sweep = true;
+        Stepper stepper(*f16().field, o);
+        auto& aero = stepper.vectorField().aero;
+        const auto [el, ail, rdr] = std::array{ f16().el_deg, 1.0, -1.0 };
+        aero.setControls(el, ail, rdr);
+        State at = f16().state;
+        at.nu_B(4) += 3.0;
+
+        ODE::RKMK::Core::SensitivityRequest request;
+        if (state.range(0) != 0)
+            for (const auto& c : stepper.vectorField().tapeCoordinates())
+                (c.name.starts_with("gust") ? request.parameters : request.controls).push_back(c);
+        bool ok = true;
+        for (auto _ : state) {
+            const auto lin = stepper.linearize(0.0, at, kStep_s, request);
+            ok &= lin->ok();
+            benchmark::DoNotOptimize(&lin);
+        }
+
+        // The step is that of step(), and one column is that of differences.
+        const auto lin = stepper.linearize(0.0, at, kStep_s, request);
+        const auto r = stepper.step(0.0, at, kStep_s);
+        ok &= lin->ok() && lin->step().g1.p == r.g1.p && lin->step().x1 == r.x1;
+        if (ok) {
+            constexpr double d = 1e-3; // m/s of forward speed: component 9 of the state, 3 of x1
+            State a = at, b = at;
+            a.nu_B(3) += d;
+            b.nu_B(3) -= d;
+            const Eigen::VectorXd slope = (stepper.step(0.0, a, kStep_s).x1 - stepper.step(0.0, b, kStep_s).x1) / (2.0 * d);
+            ok = (slope - lin->A().col(9).tail(slope.size())).cwiseAbs().maxCoeff() < 1e-7;
+            state.counters["columns"] = static_cast<double>(lin->A().cols() + lin->B().cols() + lin->P().cols());
+        }
+        report(state, ok, 1);
+    }
+
 } // namespace
 
 BENCHMARK(SE3Exp)->Name("SE3/Exp");
@@ -391,4 +436,5 @@ BENCHMARK(TapeFresh)->Name("stage_residual/fresh_tape");
 BENCHMARK(TapeRetained)->Name("stage_residual/retained_tape");
 BENCHMARK(Jacobian)->Name("stage_jacobian/single_sweep")->Arg(0)->Arg(1);
 BENCHMARK(Step)->Name("step/keep_tape")->Arg(0)->Arg(1);
+BENCHMARK(Linearize)->Name("step/linearize")->Arg(0)->Arg(1);
 BENCHMARK_MAIN();
