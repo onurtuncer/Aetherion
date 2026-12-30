@@ -16,10 +16,15 @@
 #include "HilEncoder.h"
 #include "MeasurementContract.h"
 
+#include <array>
 #include <cstdint>
 #include <random>
 
 namespace Aetherion::Px4Bridge {
+
+    /// @brief The World Magnetic Model's field at the vehicle, body axes [uT].
+    /// @param decimal_year Date, e.g. 2026.75.
+    [[nodiscard]] std::array<double, 3> magneticField_body_uT(const Truth& truth, double decimal_year);
 
     class IdealProjection final
     {

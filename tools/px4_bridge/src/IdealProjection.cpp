@@ -28,6 +28,15 @@ namespace Aetherion::Px4Bridge {
         return halfWidth * (2.0 * (static_cast<double>(m_random()) / 4294967296.0) - 1.0);
     }
 
+    std::array<double, 3> magneticField_body_uT(const Truth& truth, double decimal_year)
+    {
+        const Eigen::Vector3d ned_uT = 1e-3 * Environment::WorldMagneticField_NED_nT(truth.latitude_deg,
+                                                  truth.longitude_deg, truth.altitude_m, decimal_year);
+        const auto q = quaternionBodyToNED(truth.yaw_rad, truth.pitch_rad, truth.roll_rad);
+        const Eigen::Vector3d body_uT = Eigen::Quaterniond(q[0], q[1], q[2], q[3]).conjugate() * ned_uT;
+        return { body_uT.x(), body_uT.y(), body_uT.z() };
+    }
+
     const Measurements& IdealProjection::sample(long k, const Truth& truth)
     {
         const double t = static_cast<double>(k) * m_step_s;
@@ -45,15 +54,12 @@ namespace Aetherion::Px4Bridge {
             auto& diffp = *m_now.diffp;
             diffp = { diffp.count + 1, t, truth.dynamicPressure_Pa + dither(kPressureDither_Pa) };
 
-            const Eigen::Vector3d ned_uT = 1e-3 * Environment::WorldMagneticField_NED_nT(truth.latitude_deg,
-                                                      truth.longitude_deg, truth.altitude_m, m_year);
-            const auto q = quaternionBodyToNED(truth.yaw_rad, truth.pitch_rad, truth.roll_rad);
-            const Eigen::Vector3d body_uT = Eigen::Quaterniond(q[0], q[1], q[2], q[3]).conjugate() * ned_uT;
+            const auto body_uT = magneticField_body_uT(truth, m_year);
             auto& mag = *m_now.mag;
             ++mag.count;
             mag.t_s = t;
             for (std::size_t i = 0; i < 3; ++i)
-                mag.field_uT[i] = body_uT[static_cast<Eigen::Index>(i)] + dither(kMagnetometerDither_uT);
+                mag.field_uT[i] = body_uT[i] + dither(kMagnetometerDither_uT);
         }
         if (k % 25 == 0) {
             auto& gnss = *m_now.gnss;

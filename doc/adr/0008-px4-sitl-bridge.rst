@@ -608,7 +608,15 @@ The 1e-2 case ran 2.2 times faster than real time on a two-core virtual
 machine: 1.8 ms for a 4 ms step, PX4 included. That settles the open question of
 the step cost for this machine.
 
-Not done: Hemerion's sensors and the three-way run, manoeuvres and other flight
+**Hemerion's sensors.** With its IMU, barometer, GNSS and magnetometer FMUs and its
+drivers in the loop, and an ideal airspeed sensor, 5 of 5 seeds at 1e-3 stay within
+the limits; the worst are 11.0 m, 8.6 m/s and 4.7 deg, about as on ideal sensors.
+The run is 1.4 times faster than real time with one flight at a time. For this the
+profile gained inputs in other units, inputs set once, sensor FMUs slower than the
+run, and the magnetic field as a source. The launcher is in Hemerion
+(``examples/f16_px4/fly_bridge.py``).
+
+Not done: an airspeed sensor in Hemerion, manoeuvres and other flight
 conditions, steady wind, the 1-cosine gust, wind that varies with height,
 scheduled turbulence and further vehicles. The bridge has not been run with PX4
 from Windows.

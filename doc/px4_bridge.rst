@@ -137,12 +137,14 @@ a complete example.
    * - ``inputs``
      - Input port → ``"instance:port"``. Real, Integer, Boolean and String ports.
        For another unit, a Real port takes ``{"from": "instance:port", "scale": 1,
-       "offset": 0}``: scale × port + offset.
+       "offset": 0}``: scale × port + offset. A sensor FMU can also read
+       ``field:x_ut``, ``field:y_ut`` and ``field:z_ut``: the World Magnetic
+       Model's field at the vehicle on ``sensors.date``, body axes, in µT.
    * - ``initial_inputs``
      - Sensor FMUs only: the same, but set once, from the state at the start.
    * - ``every``
      - Sensor FMUs only: steps of the run in one step of this FMU, 1 if left out.
-       Above 1, its inputs can come from the plant only, and it cannot be the
+       Above 1, its inputs can come from the plant and the field only, and it cannot be the
        decoder.
 
 Sensors from FMUs, as an example:

@@ -154,19 +154,30 @@ namespace Aetherion::Px4Bridge {
     }
 
     int Fmu::every() const noexcept { return m->spec.every; }
-    void Fmu::connect(const std::map<std::string, const Fmu*>& sources) { copy(m->spec.inputs, sources); }
-    void Fmu::connectInitial(const std::map<std::string, const Fmu*>& sources) { copy(m->spec.initialInputs, sources); }
+    void Fmu::connect(const Sources& sources) { copy(m->spec.inputs, sources); }
+    void Fmu::connectInitial(const Sources& sources) { copy(m->spec.initialInputs, sources); }
 
-    void Fmu::copy(const Inputs& inputs, const std::map<std::string, const Fmu*>& sources)
+    void Fmu::copy(const Inputs& inputs, const Sources& sources)
     {
         auto& in = m->properties();
         for (const auto& [port, input] : inputs) {
             const std::string& from = input.from;
             const bool converted = input.scale != 1.0 || input.offset != 0.0;
             const auto colon = from.find(':');
-            const auto it = sources.find(from.substr(0, colon));
+            const std::string instance = from.substr(0, colon);
             const std::string out = from.substr(colon + 1);
-            if (it == sources.end())
+            if (instance == "field") {
+                const auto value = sources.field.find(out);
+                auto* a = in.get_real_property(port);
+                if (value == sources.field.end() || !a)
+                    throw std::runtime_error(std::format("FMU '{}': '{}' must be a Real port and '{}' one of field:x_ut, "
+                                                         "field:y_ut and field:z_ut",
+                        name(), port, from));
+                a->set_value(converted ? input.scale * value->second + input.offset : value->second);
+                continue;
+            }
+            const auto it = sources.fmus.find(instance);
+            if (it == sources.fmus.end())
                 throw std::runtime_error(std::format("FMU '{}': input '{}' comes from '{}', which has not been stepped "
                                                      "before it",
                     name(), port, from));
@@ -211,20 +222,26 @@ namespace Aetherion::Px4Bridge {
                     std::format("the plant and the hold controller must both have the Real port '{}'", a.port));
         m_actuators.emplace(profile.actuators, [&](const std::string& port) { return m_plant->real(port); });
 
-        m_byName["plant"] = m_plant.get();
-        m_hold->connect(m_byName); // checks the connections, as below
+        for (const auto& spec : profile.sensors)
+            for (const auto* list : { &spec.inputs, &spec.initialInputs })
+                m_needsField |= std::ranges::any_of(*list, [](const auto& i) { return i.second.from.starts_with("field:"); });
+        m_state.truth = readTruth();
+        updateField();
+
+        m_all.fmus["plant"] = m_plant.get();
+        m_hold->connect(m_all); // checks the connections, as below
         for (const auto& spec : profile.sensors) {
-            if (m_byName.contains(spec.name))
-                throw std::runtime_error(std::format("two FMUs are called '{}'", spec.name));
+            if (m_all.fmus.contains(spec.name) || spec.name == "field")
+                throw std::runtime_error(std::format("the name '{}' of a sensor FMU is taken", spec.name));
             m_sensors.push_back(std::make_unique<Fmu>(spec, directory));
             // Checks the connections; the inputs are set again before the first step, the initial ones are not.
             auto& sensor = *m_sensors.back();
-            sensor.connect(sensor.every() > 1 ? std::map<std::string, const Fmu*>{ { "plant", m_plant.get() } } : m_byName);
-            sensor.connectInitial(m_byName);
-            m_byName[spec.name] = m_sensors.back().get();
+            sensor.connect(sensor.every() > 1 ? Sources{ { { "plant", m_plant.get() } }, m_all.field } : m_all);
+            sensor.connectInitial(m_all);
+            m_all.fmus[spec.name] = m_sensors.back().get();
         }
         if (!profile.decoder.empty()) {
-            const Fmu* d = m_byName.at(profile.decoder);
+            const Fmu* d = m_all.fmus.at(profile.decoder);
             m_decoder.emplace(MeasurementPorts::Source{ d->ports(), [d](const std::string& p) { return d->integer(p); },
                 [d](const std::string& p) { return d->real(p); } });
             for (const auto& [channel, source] : profile.channels)
@@ -233,9 +250,15 @@ namespace Aetherion::Px4Bridge {
         }
         if (std::ranges::any_of(profile.channels, [](const auto& c) { return c.second == "ideal"; }))
             m_ideal.emplace(profile.seed, profile.date, m_clock.period_s());
-        m_state.truth = readTruth();
         m_state.measurements = combine();
         m_tracker.emplace(m_state.measurements);
+    }
+
+    void Vehicle::updateField()
+    {
+        if (!m_needsField) return;
+        const auto b = magneticField_body_uT(m_state.truth, m_profile.date);
+        m_all.field = { { "x_ut", b[0] }, { "y_ut", b[1] }, { "z_ut", b[2] } };
     }
 
     Truth Vehicle::readTruth() const
@@ -270,13 +293,13 @@ namespace Aetherion::Px4Bridge {
         if (controls)
             m_state.inputs = m_actuators->apply(*controls);
         else {
-            m_hold->connect(m_byName);
+            m_hold->connect(m_all);
             m_hold->step(t0, h);
             m_state.inputs.clear();
             for (const auto& a : m_profile.actuators) m_state.inputs[a.port] = m_hold->real(a.port);
         }
         // Slow FMUs measure at the start of their interval.
-        std::map<std::string, const Fmu*> stepped{ { "plant", m_plant.get() } };
+        Sources stepped{ { { "plant", m_plant.get() } }, m_all.field };
         for (const auto& sensor : m_sensors)
             if (sensor->every() > 1 && (k - 1) % sensor->every() == 0) {
                 sensor->connect(stepped);
@@ -286,6 +309,8 @@ namespace Aetherion::Px4Bridge {
         for (const auto& [port, value] : m_state.inputs) m_plant->setReal(port, value);
         m_plant->step(t0, h);
         m_state.truth = readTruth();
+        updateField();
+        stepped.field = m_all.field;
 
         // Each may read what an earlier one of the list has just produced.
         for (const auto& sensor : m_sensors) {
@@ -293,7 +318,7 @@ namespace Aetherion::Px4Bridge {
                 sensor->connect(stepped);
                 sensor->step(t0, h);
             }
-            stepped[sensor->name()] = sensor.get();
+            stepped.fmus[sensor->name()] = sensor.get();
         }
         if (m_ideal) m_ideal->sample(k, m_state.truth);
         m_state.measurements = combine();

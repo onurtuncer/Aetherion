@@ -256,6 +256,21 @@ TEST_CASE("Bridge: measurements from a decoder FMU, with the other channels idea
         }
         CHECK(held != lat0);
     }
+    SECTION("the magnetic field is a source of its own")
+    {
+        p.sensors[0].inputs["truth.f_x"] = "field:x_ut";
+        p.sensors[0].inputs["truth.f_y"] = "field:y_ut";
+        p.sensors[0].inputs["truth.f_z"] = { "field:z_ut", 1000.0 };
+        Vehicle vehicle(p, PX4_BRIDGE_FMU_DIR);
+        for (long k = 1; k <= 5; ++k) {
+            const auto& s = vehicle.step(k, nullptr);
+            const auto field = magneticField_body_uT(s.truth, p.date);
+            const auto f = s.measurements.imu->specificForce_m_s2;
+            CHECK((f[0] == field[0] && f[1] == field[1] && f[2] == 1000.0 * field[2]));
+        }
+        p.sensors[0].inputs["truth.f_x"] = "field:north_ut";
+        REQUIRE_THROWS_WITH(Vehicle(p, PX4_BRIDGE_FMU_DIR), ContainsSubstring("field:north_ut"));
+    }
     SECTION("a slow FMU can only read the plant")
     {
         FmuSpec slow = p.sensors[0];
