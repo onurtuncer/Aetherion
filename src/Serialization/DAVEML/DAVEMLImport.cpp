@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <format>
 #include <fstream>
+#include <functional>
 #include <initializer_list>
 #include <iterator>
 #include <limits>
