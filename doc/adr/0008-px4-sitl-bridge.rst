@@ -441,8 +441,8 @@ Consequences:
   multiple vehicles and supersonic flight.
 * Airborne arming was the main risk. A probe has shown that it works without
   force and without modifying PX4 (see Evidence).
-* Remaining risks: the handover, which now climbs up to about 290 m before it
-  settles, and run speed. The
+* Remaining risk: run speed. The handover, which climbed by up to 290 m, now
+  keeps its altitude (see :ref:`adr-0008-status`). The
   documented ``F16Plant`` cost is 3.3--4.0 ms for a 10 ms step on one
   laptop. The cost of a 4 ms step has not been measured; if it is similar,
   that machine would run at about real time with no margin.
@@ -523,7 +523,7 @@ Implementation status
 ---------------------
 
 2026-12-30, ``tools/px4_bridge`` (:doc:`../px4_bridge`). Step 1 of the sequence is
-done, and step 3 with ideal sensors:
+done, and with ideal sensors step 3, and step 4 at one flight condition:
 
 * The contract, the encoder, the lockstep, the ideal projection, the profile and
   the program, with a scripted PX4 peer and a test-double decoder FMU. The tests
@@ -537,50 +537,81 @@ done, and step 3 with ideal sensors:
   has no such port.
 * Only the five MAVLink messages in use are vendored, as unmodified files.
 
-Flown with stock PX4 v1.18.0, its default gains, ideal sensors and one seed (GCC
-13 Release, 200 s, armed without force at 66 s):
+Flown with stock PX4 v1.18.0, the airframe file tuned as below and ideal sensors
+(GCC 13 Release, 200 s, armed without force at 66 s). Each run is one seed; the
+values are the largest deviations from 75 s after arming to 200 s, as the median
+over the seeds and the worst seed:
 
 .. list-table::
    :header-rows: 1
-   :widths: 40 15 15 15 15
+   :widths: 28 10 12 16 18 16
 
-   * - Largest deviation, 75 s after arming to 200 s
+   * -
      - Limit
-     - Calm
-     - 1e-2
-     - 1e-3
+     - Calm, 1 run
+     - 1e-2, 4 seeds
+     - 1e-3, 20 seeds
+     - 1e-5, 3 seeds
    * - Altitude [m]
      - 60
-     - 2.6
-     - 25.3
-     - **74.7**
+     - 0.0
+     - 4.0, 6.9
+     - 7.1, 11.4
+     - 13.1, 26.7
    * - True airspeed [m/s]
      - 10
      - 0.1
-     - 6.3
-     - **11.4**
+     - 4.3, 4.5
+     - 7.0, 9.2
+     - **16.3, 25.6**
    * - Bank [deg]
      - 10
-     - 0.2
-     - 6.3
-     - 9.6
-   * - Highest altitude, from 3052 m
+     - 0.3
+     - 2.7, 2.8
+     - 3.8, 5.6
+     - 9.3, **13.3**
+   * - Within all limits
      -
-     - 3317
-     - 3317
-     - 3330
+     - 1 of 1
+     - 4 of 4
+     - 20 of 20
+     - 0 of 3
 
-Turbulence of 2.9 m/s RMS is beyond the untuned gains. Step 4 has to tune them;
-the limits stay. The climb at the handover is about 265 m, as with the probe.
+From 30 s after arming, 2 of the 20 seeds at 1e-3 exceed a limit for less than
+1 s: 11.9 deg of bank and 10.1 m/s of airspeed. In a fourth run at 1e-5 PX4 found
+no reliable attitude in the air and did not arm. The airspeed includes the gust,
+whose RMS is 1.8, 2.9 and 7.0 m/s, so no controller removes that part.
+
+With PX4's default gains one seed at 1e-3 reached 74.7 m, 11.4 m/s and 9.6 deg,
+and each run climbed by 265 m at the handover. The causes, and what the airframe
+file and ``fly.py`` now do:
+
+* **Handover.** TECS integrates pitch while its altitude reference catches up from
+  0 m. It took over with 20 deg of nose-up demand, after 3 s with neither pitch nor
+  throttle. Its integrator is now off until PX4 arms, the target follows 0.3 s after
+  arming, and the pitch at trim is a parameter. The altitude changes by about 2 m.
+* **Rate loops.** The vehicle followed 43 % of the pitch rate asked for. The gains
+  now come from the plant's response to small steps at trim.
+* **Energy.** PX4 took full throttle for 15 m/s of climb; the thrust tables give
+  136 m/s at trim speed. The throttle was about 9 times too sensitive.
+* **Airspeed by throttle, altitude by pitch.** By default TECS lets pitch follow
+  airspeed as much as altitude. Each gust then drove the vehicle off its altitude.
+* **Heading at the start.** The magnetometer's field strength check held it back
+  for 1 to 2 s after GNSS fusion had started, and the heading started up to 160 deg
+  wrong. In 2 of 20 runs at 1e-3 PX4 did not recover and refused to arm. The check
+  is off.
+
+``F16Plant`` has no actuator lag, so the rate gains are not proven for an aircraft
+that has one. Only level flight at 3052 m and 172 m/s has been flown.
 
 The 1e-2 case ran 2.2 times faster than real time on a two-core virtual
 machine: 1.8 ms for a 4 ms step, PX4 included. That settles the open question of
 the step cost for this machine.
 
-Not done: Hemerion's sensors and the three-way run, a smaller climb at the
-handover, gains, the 1-cosine gust, wind that varies with height, scheduled
-turbulence, further vehicles, and multi-seed campaigns. The bridge has not been
-run with PX4 from Windows.
+Not done: Hemerion's sensors and the three-way run, manoeuvres and other flight
+conditions, steady wind, the 1-cosine gust, wind that varies with height,
+scheduled turbulence and further vehicles. The bridge has not been run with PX4
+from Windows.
 
 Evidence
 --------
@@ -630,7 +661,7 @@ PX4 armed without force in both runs. Three findings made this possible:
   air, and then rises no faster than the climb-rate parameters allow. PX4
   follows it down. The probe sets a high climb rate until just before arming,
   so that the reference has caught up, and then restores normal values. The
-  launch script of the bridge has to do the same.
+  launch script of the bridge does the same.
 
 PX4 also ignores its default Hold mode here, because it still believed it had
 landed when it armed. It needs an explicit target after take-off is detected.

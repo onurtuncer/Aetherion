@@ -392,15 +392,15 @@ untouched. ctest in `out/build/windows-release`: 760/760.
       turbulence.
 - [ ] A `perf stat` report on a computer that offers hardware counters.
 - [ ] A fixed machine for regression thresholds.
-- [ ] Add `linearize()` (ADR-0011) to the kernels once both are merged.
+- [x] `linearize()` (ADR-0011) in the kernels.
 
 ## ADR-0008: PX4 bridge (started 2026-12-30)
 
 - [x] `aetherion_px4_bridge` with ideal sensors: flies the F-16 with stock PX4
       v1.18.0 in calm air and in 1.8 m/s RMS turbulence.
-- [ ] Tune the F-16 airframe file: 2.9 m/s RMS (`1e-3`) misses the altitude and
-      airspeed limits.
-- [ ] Reduce the climb at the handover (about 265 m).
+- [x] Tuned F-16 airframe file: 20 of 20 seeds within the limits at 2.9 m/s RMS
+      (`1e-3`), and no climb at the handover.
+- [ ] Other flight conditions and manoeuvres; actuator lag in `F16Plant`.
 - [ ] Hemerion's sensor and GNC FMUs through a profile (in Hemerion).
 - [ ] 1-cosine gust, wind that varies with height, altitude-scheduled turbulence.
 
@@ -421,7 +421,8 @@ untouched. ctest in `out/build/windows-release`: 760/760.
 - [x] Gust no longer skipped when it is zero (`AirRelative.h`): the branch hid
       it from the tape. Trajectories unchanged.
 - [ ] `linearize()` for `ExplicitRK4` and `RadauIIA_RKMK_SE3`.
-- [ ] Memory figures and a benchmark in the repository (with ADR-0017).
+- [x] Benchmark in the repository (`step/linearize`).
+- [ ] Memory figures.
 - [ ] Checkpointing for long adjoint sweeps.
 - [ ] Tables with a breakpoint at symmetric trim have no derivative there;
       ADR-0016 (smooth interpolation) decides what to do about it.

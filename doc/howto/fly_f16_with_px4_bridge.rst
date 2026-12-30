@@ -50,14 +50,16 @@ Fly
        --fmus build/models/fmi2 --scenario 1e-2
 
 ``F16Autopilot`` flies first. PX4 arms after about 66 s of simulated time and
-climbs by up to 300 m before it settles. After 200 s the script prints the
+flies on at the same altitude, within about 10 m. After 200 s the script prints the
 largest deviations from the start and ``PASS`` or ``FAIL``.
 
 Useful options:
 
 * ``--scenario``: ``calm``, or turbulence named by how rarely it is exceeded:
-  ``1e-2``, ``1e-3``, ``1e-5``. With PX4's default gains, ``1e-3`` and stronger
-  fail the limits (:ref:`adr-0008-status`).
+  ``1e-2``, ``1e-3``, ``1e-5``, which stand for 1.8, 2.9 and 7.0 m/s RMS.
+  The airframe file is tuned for the first two; ``1e-5`` can exceed the limits
+  (:ref:`adr-0008-status`).
+* ``--instance N``: fly several at once, one instance number each.
 * ``--speed max``: as fast as the computer allows. Two runs are not identical at
   any speed, because PX4's threads and the arm command are not in lockstep: two
   calm runs held altitude within 2.6 m and 3.3 m.

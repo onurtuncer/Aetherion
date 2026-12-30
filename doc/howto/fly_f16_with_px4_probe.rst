@@ -47,8 +47,7 @@ Fly
        --px4 ../PX4-Autopilot/build/px4_sitl_default \
        --fmus build/models/fmi2 --turbulence 1.8
 
-PX4 arms after about 66 s of simulated time. Expect a climb of up to about
-300 m at the handover. The run ends after 200 s with the largest deviations
+PX4 arms after about 66 s of simulated time. The run ends after 200 s with the largest deviations
 in altitude, airspeed and bank, and ``PASS`` or ``FAIL``. PX4's own output is
 in ``px4_probe.log``. Add ``--ulog flight.ulg`` to keep PX4's flight log.
 

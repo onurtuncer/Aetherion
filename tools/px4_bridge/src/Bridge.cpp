@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <format>
 #include <ostream>
+#include <set>
+#include <string>
 #include <thread>
 
 namespace Aetherion::Px4Bridge {
@@ -32,7 +34,9 @@ namespace Aetherion::Px4Bridge {
             IdealProjection::kAccelerometerDither_m_s2, IdealProjection::kGyroDither_rad_s,
             IdealProjection::kPressureDither_Pa, IdealProjection::kMagnetometerDither_uT);
         out << "t_s,mode,lat_deg,lon_deg,alt_m,tas_m_s,roll_rad,pitch_rad,yaw_rad";
-        for (const auto& a : profile.actuators) out << ',' << a.port;
+        std::set<std::string> ports; // The rows follow this order, not the profile's.
+        for (const auto& a : profile.actuators) ports.insert(a.port);
+        for (const auto& port : ports) out << ',' << port;
         out << '\n';
     }
 
