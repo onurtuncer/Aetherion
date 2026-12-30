@@ -24,5 +24,4 @@ target_link_libraries(
   PRIVATE Aetherion::Aetherion
           Aetherion::Estimation
           Aetherion::Simulation
-          CppAD::cppad
           Threads::Threads)

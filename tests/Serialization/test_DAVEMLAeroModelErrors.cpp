@@ -14,12 +14,15 @@
 // its own file name so parallel ctest processes do not collide.
 // ------------------------------------------------------------------------------
 
+#include <Aetherion/Config.h>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 
 #include <algorithm>
 #include <filesystem>
@@ -37,7 +40,9 @@ using Catch::Matchers::WithinAbs;
 
 namespace {
 
+#if AETHERION_HAS_AD
     using AD = CppAD::AD<double>;
+#endif
 
     /// Writes `body` wrapped in a DAVEfunc element to a temp file named after
     /// `tag`, loads it, and removes the file again, also when loading throws.
@@ -107,6 +112,7 @@ TEST_CASE("DAVEMLAeroModel: variable limits clamp in evaluate (double)", "[davem
     CHECK_THAT(out.cx, WithinAbs(1.5, 1e-12)); // inside the band
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("DAVEMLAeroModel: variable limits clamp in evaluate (AD<double>)", "[daveml_aero][limits][cppad]")
 {
     const auto m = loadDML("limits_ad", kLimitedDML);
@@ -142,6 +148,7 @@ TEST_CASE("DAVEMLAeroModel: variable limits clamp in evaluateRaw", "[daveml_aero
         CHECK_THAT(f.Jacobian(x)[0], WithinAbs(slope, 1e-12));
     }
 }
+#endif
 
 TEST_CASE("DAVEMLAeroModel: unsupported MathML is reported", "[daveml_aero][mathml][negative]")
 {

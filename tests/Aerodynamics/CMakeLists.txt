@@ -12,12 +12,7 @@ add_executable(
   test_AerodynamicMoments.cpp
   "../RigidBody/test_AerodynamicWrench.cpp")
 
-target_link_libraries(
-  test_aero
-  PRIVATE Aetherion
-          Catch2::Catch2WithMain
-          CppAD::cppad
-          Eigen3::Eigen)
+target_link_libraries(test_aero PRIVATE Aetherion Catch2::Catch2WithMain Eigen3::Eigen)
 
 include(Catch)
 catch_discover_tests(test_aero)

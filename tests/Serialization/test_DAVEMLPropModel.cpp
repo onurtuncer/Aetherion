@@ -12,11 +12,14 @@
 // Check-case values extracted from the embedded <checkData> in F16_prop.dml.
 // ------------------------------------------------------------------------------
 
+#include <Aetherion/Config.h>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <Aetherion/Serialization/DAVEML/DAVEMLPropModel.h>
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 
 using namespace Aetherion::Serialization;
 using Catch::Matchers::WithinAbs;
@@ -123,6 +126,7 @@ TEST_CASE("DAVEMLPropModel: above-MIL power, mid-envelope", "[daveml_prop][smoke
 
 // ── AD<double> path ───────────────────────────────────────────────────────
 
+#if AETHERION_HAS_AD
 TEST_CASE("DAVEMLPropModel: MIL power via AD<double>", "[daveml_prop][smoke]")
 {
     if (kPropFile.empty()) return;
@@ -132,6 +136,7 @@ TEST_CASE("DAVEMLPropModel: MIL power via AD<double>", "[daveml_prop][smoke]")
     auto out = m.evaluate(DAVEMLPropModel::Inputs<AD>{ AD(50.0), AD(0.0), AD(0.0) });
     CHECK_THAT(CppAD::Value(out.fx_N) / kLbf_N, WithinAbs(12680.0, 0.01));
 }
+#endif
 
 // ── Physical sanity ───────────────────────────────────────────────────────
 

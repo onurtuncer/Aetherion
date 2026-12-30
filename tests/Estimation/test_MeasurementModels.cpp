@@ -13,6 +13,7 @@
 // barometer's once more through CppAD.
 // ------------------------------------------------------------------------------
 
+#include <Aetherion/Config.h>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -21,7 +22,9 @@
 #include <type_traits>
 #include <vector>
 
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 
 #include <Aetherion/Estimation/MeasurementModels.h>
 
@@ -33,7 +36,9 @@ using Vec3 = Eigen::Vector3d;
 using Mat3 = Eigen::Matrix3d;
 using VecX = Eigen::VectorXd;
 using MatX = Eigen::MatrixXd;
+#if AETHERION_HAS_AD
 using AD = CppAD::AD<double>;
+#endif
 
 namespace {
     constexpr double kDeg = std::numbers::pi / 180.0;
@@ -255,6 +260,7 @@ TEST_CASE("innovation Jacobians match finite differences in both conventions", "
     REQUIRE(Rli.trace() == Catch::Approx(Sigma.trace()));
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("CppAD differentiates the barometer innovation through Eigen", "[estimation][measurement][ad]")
 {
     const LCIFrame<double> frame = testFrame();
@@ -296,6 +302,7 @@ TEST_CASE("CppAD differentiates the barometer innovation through Eigen", "[estim
     tape(std::integral_constant<ErrorConvention, ErrorConvention::RightInvariant>{});
     tape(std::integral_constant<ErrorConvention, ErrorConvention::LeftInvariant>{});
 }
+#endif
 
 // The former name LciFrame is a deprecated alias of LCIFrame, so existing code still compiles. Using it on purpose
 // here, the deprecation warning is silenced locally: the build may treat warnings as errors.
@@ -306,6 +313,7 @@ TEST_CASE("CppAD differentiates the barometer innovation through Eigen", "[estim
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 #endif
+#if AETHERION_HAS_AD
 TEST_CASE("LCIFrame: the former Lci names are deprecated aliases of the LCI ones", "[estimation][frame][compat]")
 {
     STATIC_REQUIRE(std::is_same_v<LciFrame<double>, LCIFrame<double>>);
@@ -325,6 +333,7 @@ TEST_CASE("LCIFrame: the former Lci names are deprecated aliases of the LCI ones
     CHECK(m.gnssVelocityLci(fix, v_ned, 0.3) == m.gnssVelocityLCI(fix, v_ned, 0.3));
     CHECK(m.nedToLci(fix, 0.3) == m.nedToLCI(fix, 0.3));
 }
+#endif
 #if defined(_MSC_VER)
 #pragma warning(pop)
 #elif defined(__GNUC__)

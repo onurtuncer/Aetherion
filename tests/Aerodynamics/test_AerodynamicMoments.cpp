@@ -7,13 +7,16 @@
 // License-Filename: LICENSE
 // ------------------------------------------------------------------------------
 
+#include <Aetherion/Config.h>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
 #include <vector>
 
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 
 #include <Aetherion/Aerodynamics/AerodynamicMoments.h>
 
@@ -103,6 +106,7 @@ TEST_CASE("AerodynamicMomentBodyFromCPForce: M = r x F", "[Aerodynamics][Moment]
     REQUIRE(M[2] == Approx(0.0).margin(1e-15));
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("CppAD: Jacobian of AerodynamicMomentBodyFromClCmCn_Speed wrt speed", "[Aerodynamics][Moment][CppAD]")
 {
     using AD = CppAD::AD<double>;
@@ -199,3 +203,4 @@ TEST_CASE("CppAD: Jacobian of AerodynamicMomentBodyFromCPForce wrt force compone
     REQUIRE(jac[7] == Approx(rx).margin(1e-12));
     REQUIRE(jac[8] == Approx(0.0).margin(1e-12));
 }
+#endif

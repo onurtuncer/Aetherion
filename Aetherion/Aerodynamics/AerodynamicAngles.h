@@ -25,7 +25,7 @@
 #pragma once
 
 #include <array>
-#include <cppad/cppad.hpp>
+#include <Aetherion/Math/Scalar.h>
 
 #include "Aetherion/Aerodynamics/Math.h"
 
@@ -69,11 +69,11 @@ namespace Aetherion::Aerodynamics {
         const Scalar speed = SpeedFromVelocity(v_body_m_s, eps);
 
         // beta = atan2(v, sqrt(u^2 + w^2))
-        const Scalar uw = CppAD::sqrt(u * u + w * w + eps * eps);
-        const Scalar beta = CppAD::atan2(v, uw);
+        const Scalar uw = ::Aetherion::Math::sqrt_s(u * u + w * w + eps * eps);
+        const Scalar beta = ::Aetherion::Math::atan2_s(v, uw);
 
         // alpha = atan2(w, u)
-        const Scalar alpha = CppAD::atan2(w, u);
+        const Scalar alpha = ::Aetherion::Math::atan2_s(w, u);
 
         return AeroAngles<Scalar>{ alpha, beta, speed, u, v, w };
     }
@@ -85,7 +85,7 @@ namespace Aetherion::Aerodynamics {
     template <class Scalar>
     inline Scalar CosAlpha(const Scalar& alpha_rad)
     {
-        return CppAD::cos(alpha_rad);
+        return ::Aetherion::Math::cos_s(alpha_rad);
     }
 
     /// @brief Sine of the angle of attack.
@@ -95,7 +95,7 @@ namespace Aetherion::Aerodynamics {
     template <class Scalar>
     inline Scalar SinAlpha(const Scalar& alpha_rad)
     {
-        return CppAD::sin(alpha_rad);
+        return ::Aetherion::Math::sin_s(alpha_rad);
     }
 
     /// @brief Cosine of the sideslip angle.
@@ -105,7 +105,7 @@ namespace Aetherion::Aerodynamics {
     template <class Scalar>
     inline Scalar CosBeta(const Scalar& beta_rad)
     {
-        return CppAD::cos(beta_rad);
+        return ::Aetherion::Math::cos_s(beta_rad);
     }
 
     /// @brief Sine of the sideslip angle.
@@ -115,7 +115,7 @@ namespace Aetherion::Aerodynamics {
     template <class Scalar>
     inline Scalar SinBeta(const Scalar& beta_rad)
     {
-        return CppAD::sin(beta_rad);
+        return ::Aetherion::Math::sin_s(beta_rad);
     }
 
 } // namespace Aetherion::Aerodynamics

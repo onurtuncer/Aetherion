@@ -22,6 +22,15 @@
 # ------------------------------------------------------------------------------
 include(${PROJECT_SOURCE_DIR}/cmake/AetherionComponents.cmake)
 
+# <Aetherion/Config.h>: how this library was built (ADR-0007). A header rather than a compile definition, so that a
+# consumer cannot disagree with the compiled part. Every component has the directory on its include path.
+if(AETHERION_WITH_AD)
+  set(AETHERION_HAS_AD 1)
+else()
+  set(AETHERION_HAS_AD 0)
+endif()
+configure_file("${PROJECT_SOURCE_DIR}/cmake/Config.h.in" "${PROJECT_BINARY_DIR}/generated/Aetherion/Config.h" @ONLY)
+
 add_subdirectory(Math)
 
 aetherion_add_component(Environment COMPILED)
@@ -58,8 +67,7 @@ target_link_libraries(
             Aetherion::Environment
             Aetherion::Estimation
             Aetherion::Replay
-            Eigen3::Eigen
-            CppAD::cppad)
+            Eigen3::Eigen)
 if(TARGET Aetherion::Dynamics)
   target_link_libraries(Aetherion INTERFACE Aetherion::Dynamics)
 endif()
