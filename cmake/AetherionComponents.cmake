@@ -37,13 +37,13 @@ function(aetherion_add_component name kind)
     ${target}
     ${scope}
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}>
+    $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}/generated>
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/vendor/eigen>
     $<INSTALL_INTERFACE:include>)
-  target_link_libraries(
-    ${target}
-    ${scope}
-    Eigen3::Eigen
-    CppAD::cppad)
+  target_link_libraries(${target} ${scope} Eigen3::Eigen)
+  if(AETHERION_WITH_AD)
+    target_link_libraries(${target} ${scope} CppAD::cppad)
+  endif()
 endfunction()
 
 # Collects the targets reachable through LINK_LIBRARIES / INTERFACE_LINK_LIBRARIES (aliases resolved).
@@ -95,6 +95,22 @@ function(_aetherion_link_closure target out_var)
   set(${out_var} "${seen}" PARENT_SCOPE)
 endfunction()
 
+# Fails configuration if CppAD is linked by a component of a build without automatic differentiation (ADR-0007). The
+# closure holds names, so a missing CppAD target is caught as well.
+function(aetherion_assert_ad_free target)
+  if(NOT TARGET ${target})
+    return()
+  endif()
+  _aetherion_link_closure(${target} closure)
+  foreach(linked IN LISTS closure)
+    get_target_property(libraries ${linked} INTERFACE_LINK_LIBRARIES)
+    if(linked STREQUAL "CppAD::cppad" OR "${libraries}" MATCHES "CppAD::cppad")
+      message(FATAL_ERROR "ADR-0007: ${target} must not depend on CppAD::cppad with AETHERION_WITH_AD=OFF "
+                          "(through ${linked})")
+    endif()
+  endforeach()
+endfunction()
+
 # Fails configuration if any existing <forbidden> target is in the transitive link closure of <target>.
 function(aetherion_assert_no_link_path target)
   _aetherion_link_closure(${target} closure)
@@ -107,7 +123,7 @@ function(aetherion_assert_no_link_path target)
       set(real ${forbidden})
     endif()
     if(real IN_LIST closure)
-      message(FATAL_ERROR "ADR-0001: ${target} must not depend on ${forbidden} (link closure: ${closure})")
+      message(FATAL_ERROR "ADR-0001/0008: ${target} must not depend on ${forbidden} (link closure: ${closure})")
     endif()
   endforeach()
 endfunction()
@@ -171,10 +187,51 @@ function(aetherion_check_component_graph)
     endif()
   endforeach()
 
+  # The PX4 bridge (ADR-0008) reaches the plants as FMUs only, and nothing of the library reaches the bridge or the FMU
+  # loader it uses.
+  foreach(_bridge aetherion_px4_bridge_core aetherion_px4_bridge)
+    if(TARGET ${_bridge})
+      aetherion_assert_no_link_path(
+        ${_bridge}
+        Aetherion::Dynamics
+        Aetherion::Estimation
+        Aetherion::Replay
+        Aetherion::Aetherion)
+    endif()
+  endforeach()
+  foreach(
+    _component
+    Math
+    Environment
+    Estimation
+    Replay
+    Dynamics
+    FMU
+    Aetherion)
+    if(TARGET Aetherion::${_component})
+      aetherion_assert_no_link_path(Aetherion::${_component} aetherion_px4_bridge_core libecos)
+    endif()
+  endforeach()
+
   aetherion_assert_no_link_path(
     Aetherion::FMU
     Aetherion::Dynamics
     Aetherion::Estimation
     Aetherion::Replay
     Aetherion::Aetherion)
+
+  if(NOT AETHERION_WITH_AD)
+    foreach(
+      _target
+      Aetherion
+      AetherionMath
+      AetherionEnvironment
+      AetherionEstimation
+      AetherionReplay
+      AetherionDynamics
+      AetherionFMU
+      AetherionSimulation)
+      aetherion_assert_ad_free(${_target})
+    endforeach()
+  endif()
 endfunction()

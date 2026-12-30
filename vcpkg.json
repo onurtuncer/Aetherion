@@ -6,10 +6,16 @@
   "homepage": "https://github.com/onurtuncer/Aetherion",
   "license": "MIT",
   "builtin-baseline": "00d899c410b31467733472fc3a83a25729046b13",
-  "dependencies": [
-    "cppad"
+  "default-features": [
+    "ad"
   ],
   "features": {
+    "ad": {
+      "description": "CppAD automatic differentiation: implicit integrators, trim solver and everything built on them (AETHERION_WITH_AD)",
+      "dependencies": [
+        "cppad"
+      ]
+    },
     "codegen": {
       "description": "CppADCodeGen: host-side source generation for the estimator models (tests and the step-8 generator only; never linked into the library or the FMUs)",
       "dependencies": [

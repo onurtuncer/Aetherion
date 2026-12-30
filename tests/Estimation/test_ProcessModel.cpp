@@ -14,6 +14,7 @@
 // Eigen + CondExp path that step 8 will generate code from is exercised now.
 // ------------------------------------------------------------------------------
 
+#include <Aetherion/Config.h>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -21,7 +22,9 @@
 #include <numbers>
 #include <vector>
 
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 
 #include <Aetherion/Estimation/ProcessModel.h>
 
@@ -33,7 +36,9 @@ using Mat3 = Eigen::Matrix3d;
 using Vec9 = Eigen::Matrix<double, 9, 1>;
 using VecX = Eigen::VectorXd;
 using MatX = Eigen::MatrixXd;
+#if AETHERION_HAS_AD
 using AD = CppAD::AD<double>;
+#endif
 
 namespace {
     constexpr double kDeg = std::numbers::pi / 180.0;
@@ -314,6 +319,7 @@ TEST_CASE("discrete transition matches finite differences; trapezoidal F is requ
 // ADR-0009: the left-invariant Phi is exact in the rotation within the step. Compared with CppAD's
 // derivative of the nonlinear step, from the small-angle switches up to 2.3 rad per step (the largest
 // jump in the ascent truth of scripts/iekf_convention_mc.py), over three step lengths.
+#if AETHERION_HAS_AD
 TEST_CASE("left-invariant transition is the derivative of the step for any rotation", "[estimation][process][ad]")
 {
     constexpr ErrorConvention LI = ErrorConvention::LeftInvariant;
@@ -358,9 +364,11 @@ TEST_CASE("left-invariant transition is the derivative of the step for any rotat
                 CHECK((series - PhiAD).cwiseAbs().maxCoeff() > angle * angle * angle / 20.0);
         }
 }
+#endif
 
 // The same map, differentiated by CppAD through Eigen and the CondExp
 // branches of Exp/Log: the path the code generator (step 8) will take.
+#if AETHERION_HAS_AD
 TEST_CASE("CppAD differentiates the process model through Eigen", "[estimation][process][ad]")
 {
     const LCIFrame<double> frame = testFrame();
@@ -415,3 +423,4 @@ TEST_CASE("CppAD differentiates the process model through Eigen", "[estimation][
     tape(std::integral_constant<ErrorConvention, ErrorConvention::RightInvariant>{});
     tape(std::integral_constant<ErrorConvention, ErrorConvention::LeftInvariant>{});
 }
+#endif

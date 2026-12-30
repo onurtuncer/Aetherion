@@ -23,7 +23,7 @@ target_compile_definitions(
 
 target_include_directories(F16AltitudeChange PRIVATE "${PROJECT_SOURCE_DIR}/vendor/Janus/ThirdParty/pugixml")
 
-target_link_libraries(F16AltitudeChange PRIVATE Aetherion::Aetherion Aetherion::Simulation CppAD::cppad)
+target_link_libraries(F16AltitudeChange PRIVATE Aetherion::Aetherion Aetherion::Simulation)
 
 # Copy NASA Atmos-13.1 reference CSVs next to the executable
 set(F16_REF_DIR "${PROJECT_SOURCE_DIR}/data/Atmos_13p1_SubsonicAltitudeChangeF16")

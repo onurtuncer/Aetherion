@@ -7,6 +7,7 @@
 // License-Filename: LICENSE
 // ------------------------------------------------------------------------------
 
+#include <Aetherion/Config.h>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -15,7 +16,9 @@
 #include <limits>
 #include <vector>
 
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 
 #include <Aetherion/Aerodynamics/MachNumber.h>
 
@@ -98,6 +101,7 @@ TEST_CASE("SpeedOfSoundFromPressureDensity matches sqrt(gamma*p/rho) for nominal
 }
 
 
+#if AETHERION_HAS_AD
 TEST_CASE("CppAD derivative: SpeedFromVelocity gradients match v_i/speed", "[Aerodynamics][Mach][CppAD]")
 {
     using AD = CppAD::AD<double>;
@@ -129,3 +133,4 @@ TEST_CASE("CppAD derivative: SpeedFromVelocity gradients match v_i/speed", "[Aer
     REQUIRE(jac[1] == Approx(4.0 / speed).margin(1e-12));
     REQUIRE(jac[2] == Approx(0.0).margin(1e-12));
 }
+#endif

@@ -31,13 +31,13 @@
 //
 // Notes:
 // - No `if` branches; intended for use with CppAD::AD<...>.
-// - Uses CppAD math explicitly to avoid MSVC overload ambiguity.
+// - Uses the helpers of Math/Scalar.h to avoid MSVC overload ambiguity.
 //
 
 #pragma once
 
 #include <array>
-#include <cppad/cppad.hpp>
+#include <Aetherion/Math/Scalar.h>
 
 #include "Aetherion/Aerodynamics/Math.h"
 #include <Aetherion/Aerodynamics/AerodynamicAngles.h>
@@ -55,10 +55,10 @@ namespace Aetherion::Aerodynamics {
     template <class Scalar>
     inline Mat3<Scalar> WindToBodyDCM(const Scalar& alpha_rad, const Scalar& beta_rad)
     {
-        const Scalar ca = CppAD::cos(alpha_rad);
-        const Scalar sa = CppAD::sin(alpha_rad);
-        const Scalar cb = CppAD::cos(beta_rad);
-        const Scalar sb = CppAD::sin(beta_rad);
+        const Scalar ca = ::Aetherion::Math::cos_s(alpha_rad);
+        const Scalar sa = ::Aetherion::Math::sin_s(alpha_rad);
+        const Scalar cb = ::Aetherion::Math::cos_s(beta_rad);
+        const Scalar sb = ::Aetherion::Math::sin_s(beta_rad);
 
         return Mat3<Scalar>{ { { { ca * cb, -ca * sb, -sa } },
             { { sb, cb, Scalar(0) } },

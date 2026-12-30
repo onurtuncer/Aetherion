@@ -24,18 +24,26 @@
 //
 #pragma once
 
+#include <Aetherion/Config.h>
+
 #include <Aetherion/RigidBody/InertialParameters.h>
 #include <Aetherion/RigidBody/State.h>
 #include <Aetherion/RigidBody/VectorField.h>
 #include <Aetherion/RigidBody/KinematicsXiField.h>
 #include <Aetherion/ODE/RKMK/Concepts.h>
 #include <Aetherion/ODE/RKMK/Core/NewtonOptions.h>
-#include <Aetherion/ODE/RKMK/Integrators/RadauIIA_RKMK_ProductSE3.h>
+#include <Aetherion/ODE/RKMK/Core/StepLinearization.h>
 #include <Aetherion/Math/Lie/SE3.h>
+
+#if AETHERION_HAS_AD
+#include <Aetherion/ODE/RKMK/Integrators/RadauIIA_RKMK_ProductSE3.h>
+#endif
 
 #include <Eigen/Core>
 
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace Aetherion::RigidBody {
 
@@ -47,6 +55,26 @@ namespace Aetherion::RigidBody {
     // the base layout [nu_B | m] always occupies the first 7 slots.
     // --------------------------------------------------------------------------
     inline constexpr int RigidBody6DoFEuclidDim = 7;
+
+    namespace detail {
+#if AETHERION_HAS_AD
+        template <class VectorField, int EuclidDim>
+        using DefaultIntegrator =
+            ODE::RKMK::Integrators::RadauIIA_RKMK_ProductSE3<KinematicsXiField, VectorField, EuclidDim>;
+#else
+        /// Stands for the implicit integrator in a build without automatic
+        /// differentiation (ADR-0007). Another method is not substituted for
+        /// it: the caller names one.
+        template <class VectorField, int EuclidDim>
+        struct DefaultIntegrator
+        {
+            static_assert(sizeof(VectorField) == 0,
+                "SixDoFStepper's default integrator (implicit Radau IIA) needs automatic differentiation, but Aetherion "
+                "was built with AETHERION_WITH_AD=OFF. Name an explicit one as the third template argument, for example "
+                "ExplicitRK4_RKMK_ProductSE3, or rebuild with AETHERION_WITH_AD=ON.");
+        };
+#endif
+    } // namespace detail
 
     // --------------------------------------------------------------------------
     // SixDoFStepper<VectorField, EuclidDim, IntegratorPolicy>
@@ -70,6 +98,8 @@ namespace Aetherion::RigidBody {
     ///                        by @c pack() and ignored by @c unpack() — reserved for
     ///                        future augmented-state use (e.g. Kalman-filter bias states).
     /// @tparam IntegratorPolicy  Must satisfy @c IntegratorFor\<IP, KinematicsXiField, VF, EuclidDim\>.
+    ///                        The default needs a build with automatic differentiation
+    ///                        (AETHERION_WITH_AD); without it, name an explicit integrator.
     ///
     /// **Typical usage:**
     /// @code
@@ -83,8 +113,7 @@ namespace Aetherion::RigidBody {
     /// @endcode
     template <class VectorField,
         int EuclidDim = RigidBody6DoFEuclidDim,
-        class IntegratorPolicy = ODE::RKMK::Integrators::RadauIIA_RKMK_ProductSE3<
-            KinematicsXiField, VectorField, EuclidDim>>
+        class IntegratorPolicy = detail::DefaultIntegrator<VectorField, EuclidDim>>
         requires ODE::RKMK::KinematicsFieldOnSE3<KinematicsXiField, double> &&
                  ODE::RKMK::VectorFieldOnProductSE3<VectorField, EuclidDim, double> &&
                  ODE::RKMK::IntegratorFor<IntegratorPolicy, KinematicsXiField, VectorField, EuclidDim>
@@ -174,6 +203,49 @@ namespace Aetherion::RigidBody {
                 Integrator current(KinematicsField{}, vf_);
                 return current.step(t0, s.g, pack(s), h, opt_);
             }
+        }
+
+        // ------------------------------------------------------------------
+        // linearize()
+        // ------------------------------------------------------------------
+        /// @brief Take the step of step() and differentiate it (ADR-0011).
+        ///
+        /// Rows and state columns are right perturbations of the pose in body
+        /// axes (rotation [rad], translation [m]), the body twist and the mass.
+        /// Controls and parameters are picked from
+        /// @c vectorField().tapeCoordinates(). The mass handed to the force
+        /// models is a constant of the step, as in step(), so the mass column
+        /// holds only the mass equation's own dependence.
+        [[nodiscard]] auto linearize(double t0, const StateD& s, double h,
+            const ODE::RKMK::Core::SensitivityRequest& request = {}) const
+            requires requires(Integrator& i, const VectorField& vf, const VecE& x) {
+                i.setVectorField(vf);
+                i.linearize(t0, s.g, x, h, request);
+            }
+        {
+            integrator_.setVectorField(vf_);
+            return integrator_.linearize(t0, s.g, pack(s), h, request, opt_, euclideanCoordinates());
+        }
+
+        /// @brief True if @p lin is the linearization of the step this stepper
+        ///        would take now; false after any change to the field or inputs.
+        template <class Linearization>
+        [[nodiscard]] bool describes(const Linearization& lin, double t0, const StateD& s, double h) const
+        {
+            integrator_.setVectorField(vf_);
+            return integrator_.describes(lin, t0, s.g, pack(s), h);
+        }
+
+        /// @brief Names and units of the Euclidean state, in the order of pack().
+        [[nodiscard]] static std::vector<ODE::RKMK::Core::TapeCoordinate> euclideanCoordinates()
+        {
+            std::vector<ODE::RKMK::Core::TapeCoordinate> all{ { "omega_x", "rad/s", "body", {} },
+                { "omega_y", "rad/s", "body", {} }, { "omega_z", "rad/s", "body", {} },
+                { "velocity_x", "m/s", "body", {} }, { "velocity_y", "m/s", "body", {} },
+                { "velocity_z", "m/s", "body", {} }, { "mass", "kg", "", {} } };
+            for (int i = RigidBody6DoFEuclidDim; i < EuclidDim; ++i)
+                all.push_back({ "extra_" + std::to_string(i), "", "", {} });
+            return all;
         }
 
         // ------------------------------------------------------------------

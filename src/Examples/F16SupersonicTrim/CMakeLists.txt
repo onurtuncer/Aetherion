@@ -19,7 +19,7 @@ target_compile_definitions(
 
 target_include_directories(F16SupersonicTrim PRIVATE "${PROJECT_SOURCE_DIR}/vendor/Janus/ThirdParty/pugixml")
 
-target_link_libraries(F16SupersonicTrim PRIVATE Aetherion::Aetherion Aetherion::Simulation CppAD::cppad)
+target_link_libraries(F16SupersonicTrim PRIVATE Aetherion::Aetherion Aetherion::Simulation)
 
 # Copy NASA Atmos-12 reference CSVs next to the executable
 set(F16_REF_DIR "${PROJECT_SOURCE_DIR}/data/Atmos_12_TrimCheckSupersonicF16")

@@ -11,10 +11,13 @@ endif()
 # ------------------------------------------------------------------------------
 # CppAD -- provided by vcpkg on every platform (see vcpkg.json and cmake/VcpkgToolchain.cmake), or by any prefix on
 # CMAKE_PREFIX_PATH when the build is configured with -DAETHERION_USE_VCPKG=OFF. cmake/FindCppAD.cmake defines the
-# CppAD::cppad imported target; CppAD ships no CMake package configuration of its own.
+# CppAD::cppad imported target; CppAD ships no CMake package configuration of its own. Not searched for with
+# AETHERION_WITH_AD=OFF (ADR-0007).
 # ------------------------------------------------------------------------------
-find_package(CppAD MODULE REQUIRED)
-message(STATUS "Using CppAD ${CppAD_VERSION}: ${CppAD_LIBRARY}")
+if(AETHERION_WITH_AD)
+  find_package(CppAD MODULE REQUIRED)
+  message(STATUS "Using CppAD ${CppAD_VERSION}: ${CppAD_LIBRARY}")
+endif()
 
 # ------------------------------------------------------------------------------
 # CppADCodeGen -- host-side only (AETHERION_WITH_CPPADCG, vcpkg feature "codegen"). Header-only and shipped without a
@@ -75,11 +78,11 @@ target_compile_definitions(nlohmann_json INTERFACE NLOHMANN_JSON_HEADER_ONLY)
 # R01). With tests on, a missing submodule is a clear error instead of CMake's "does not contain a CMakeLists.txt".
 # ------------------------------------------------------------------------------
 # ecos is used only by the dynamics-side integration tests (ThirdPartyIntegration), so an estimator-only tree skips it.
-if(AETHERION_BUILD_TESTS AND AETHERION_BUILD_DYNAMICS)
+if((AETHERION_BUILD_TESTS AND AETHERION_BUILD_DYNAMICS) OR AETHERION_BUILD_PX4_BRIDGE)
   if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/ecos/CMakeLists.txt")
     message(
       FATAL_ERROR
-        "vendor/ecos is empty: the ecos submodule is needed by the test suite. Run
+        "vendor/ecos is empty: the ecos submodule is needed by the test suite and the PX4 bridge. Run
 " "  git submodule update --init vendor/ecos
 " "or configure with -DAETHERION_BUILD_TESTS=OFF to build without tests.")
   endif()

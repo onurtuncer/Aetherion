@@ -4,7 +4,7 @@
 ADR-0011: Discrete flow sensitivities on product Lie groups
 ===========================================================
 
-:Status: Proposed
+:Status: Accepted, implemented for the product stepper (see :ref:`adr-0011-status`)
 :Date: 2026-12-29
 :Depends on: :ref:`adr-0001`, :ref:`adr-0002`, :ref:`adr-0003`, :ref:`adr-0004`, :ref:`adr-0005`, :ref:`adr-0006`
 
@@ -96,3 +96,42 @@ Acceptance evidence required
    forward/reverse pairing and exercise every failure status.
 #. Record scales, solver tolerances and error plateaus under ADR-0005.
    Demonstrate that disabling sensitivities preserves existing trajectories.
+
+.. _adr-0011-status:
+
+Implementation status
+---------------------
+
+2026-12-30, ``RadauIIA_RKMK_ProductSE3::linearize`` and
+``SixDoFStepper::linearize`` (:ref:`step_sensitivity`,
+:doc:`../howto/linearize_step`):
+
+* The result owns its data, so later changes to the stepper cannot alter it.
+  ``describes()`` tells whether it still belongs to the step the stepper would
+  take now.
+* A model names its inputs with ``tapeCoordinates()``. The F-16 policies offer
+  elevator, aileron, rudder, throttle and the gust components.
+* A step on a breakpoint is found by probing both sides of every coordinate,
+  ``probe_radius`` = 1e-6 away. A break farther away than the probe is not seen,
+  and a jump of the derivative below ``kink_tolerance`` passes as smooth.
+* The stepper cannot detect a reset or event. The caller declares it.
+
+Evidence:
+
+#. Constant twist against :math:`\operatorname{Ad}_{G^{-1}}`, every block against
+   differences of complete steps, two steps with a shared parameter, duality of
+   the two actions, and every failure status: ``test_StepSensitivity.cpp``.
+#. All 23 columns of the F-16 step (state, controls and gust) against
+   differences, 3 m/s of side velocity and small lateral controls away from
+   trim: ``test_F16StepSensitivity.cpp``. *At* the symmetric trim the step is
+   reported as not differentiable, because the lateral tables have a breakpoint
+   at zero.
+#. Six example trajectories and the F-16 FMU, calm and in turbulence, are
+   identical to those before the change.
+
+One change was needed in the plant. ``AirRelative.h`` skipped the gust when it
+was exactly zero, which dropped it from the tape and gave a zero derivative. It
+now always adds the gust.
+
+Not done: ``ExplicitRK4`` and the pose-only stepper have no ``linearize``; the
+tolerances are not yet qualified for each model as ADR-0005 asks.

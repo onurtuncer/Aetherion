@@ -9,14 +9,16 @@
 #include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
 
 #include <Aetherion/Math/Trace.h>
+#include <Aetherion/Config.h>
+#include <Aetherion/Math/Scalar.h>
 
 #include "DAVEMLUnits.h"
 
 #include <pugixml.hpp>
-#include <cppad/cppad.hpp> // for CppAD::Value, CppAD::CondExpLt
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cmath>
 #include <format>
 #include <limits>
@@ -78,8 +80,8 @@ namespace Aetherion::Serialization {
             if (x < lo) x = lo;
             if (x > hi) x = hi;
         } else {
-            if (lo > -std::numeric_limits<double>::infinity()) x = CppAD::CondExpLt(x, S(lo), S(lo), x);
-            if (hi < std::numeric_limits<double>::infinity()) x = CppAD::CondExpGt(x, S(hi), S(hi), x);
+            if (lo > -std::numeric_limits<double>::infinity()) x = ::Aetherion::Math::condexp_lt(x, S(lo), S(lo), x);
+            if (hi < std::numeric_limits<double>::infinity()) x = ::Aetherion::Math::condexp_gt(x, S(hi), S(hi), x);
         }
         return x;
     }
@@ -898,14 +900,18 @@ namespace Aetherion::Serialization {
     template DAVEMLAeroModel::Outputs<double>
     DAVEMLAeroModel::evaluate(const Inputs<double>&) const;
 
+#if AETHERION_HAS_AD
     template DAVEMLAeroModel::Outputs<CppAD::AD<double>>
     DAVEMLAeroModel::evaluate(const Inputs<CppAD::AD<double>>&) const;
+#endif
 
     template std::unordered_map<std::string, double>
         DAVEMLAeroModel::evaluateRaw(std::unordered_map<std::string, double>) const;
 
+#if AETHERION_HAS_AD
     template std::unordered_map<std::string, CppAD::AD<double>>
         DAVEMLAeroModel::evaluateRaw(std::unordered_map<std::string, CppAD::AD<double>>) const;
+#endif
 
     // evaluate() no longer goes through evalMathMLStr (it walks the documents
     // parsed at load), so the two instantiations it used to produce are made
@@ -913,7 +919,9 @@ namespace Aetherion::Serialization {
     template double
     DAVEMLAeroModel::evalMathMLStr(const std::string&, const std::unordered_map<std::string, double>&) const;
 
+#if AETHERION_HAS_AD
     template CppAD::AD<double>
     DAVEMLAeroModel::evalMathMLStr(const std::string&, const std::unordered_map<std::string, CppAD::AD<double>>&) const;
+#endif
 
 } // namespace Aetherion::Serialization

@@ -60,6 +60,9 @@ option(AETHERION_BUILD_FMUS
        "Build the FMU targets under src/FMU (F16Plant, F16Autopilot, TwoStageRocket, DraglessSphere). \
 The FeedThrough smoke-test FMU is built as part of AETHERION_BUILD_TESTS." ${PROJECT_IS_TOP_LEVEL})
 
+option(AETHERION_BUILD_PX4_BRIDGE "Build aetherion_px4_bridge, which flies a plant FMU with PX4 SITL (ADR-0008). \
+Needs AETHERION_BUILD_FMUS=ON and the ecos submodule." OFF)
+
 # Passed through to the fmu4cpp vendor subdirectory.
 option(FMU4CPP_BUILD_TESTS "Build fmu4cpp's own internal tests (vendored; should normally be OFF)" OFF)
 
@@ -115,8 +118,14 @@ if(AETHERION_ENABLE_TRACY AND AETHERION_INSTALL)
   message(FATAL_ERROR "AETHERION_ENABLE_TRACY=ON builds an instrumented library that must not be installed or shipped. \
 Configure without AETHERION_INSTALL.")
 endif()
-if(AETHERION_BUILD_BENCHMARKS AND NOT AETHERION_BUILD_DYNAMICS)
-  message(FATAL_ERROR "AETHERION_BUILD_BENCHMARKS=ON needs AETHERION_BUILD_DYNAMICS=ON.")
+if(AETHERION_BUILD_BENCHMARKS AND NOT (AETHERION_BUILD_DYNAMICS AND AETHERION_WITH_AD))
+  message(FATAL_ERROR "AETHERION_BUILD_BENCHMARKS=ON needs AETHERION_BUILD_DYNAMICS=ON and AETHERION_WITH_AD=ON: \
+the kernels measure the implicit step and its tapes.")
+endif()
+
+if(AETHERION_BUILD_PX4_BRIDGE AND NOT (AETHERION_BUILD_FMUS AND AETHERION_BUILD_DYNAMICS AND AETHERION_WITH_AD))
+  message(FATAL_ERROR "AETHERION_BUILD_PX4_BRIDGE=ON needs AETHERION_BUILD_FMUS=ON, AETHERION_BUILD_DYNAMICS=ON and \
+AETHERION_WITH_AD=ON: the bridge drives the plant FMUs.")
 endif()
 
 # Coverage instrumentation requires tests to be built.
@@ -129,6 +138,14 @@ endif()
 # ==============================================================================
 # Summary
 # ==============================================================================
+
+# Components that record tapes at run time (ADR-0007). The simulation layer, its examples and the plant FMUs step with
+# the implicit Radau IIA integrator.
+if(NOT AETHERION_WITH_AD AND AETHERION_BUILD_DYNAMICS)
+  message(
+    STATUS "[Aetherion] Disabled because AETHERION_WITH_AD=OFF: Radau IIA integrators, SixDoFStepper, TrimSolver, "
+           "TwoStageRocketSimulator, FMUs F16Plant and TwoStageRocket, examples except EkfReplay")
+endif()
 
 if(NOT AETHERION_BUILD_DYNAMICS)
   foreach(_aetherion_option AETHERION_BUILD_SIMULATION AETHERION_BUILD_FMUS AETHERION_BUILD_EXAMPLES)
@@ -149,9 +166,11 @@ message(STATUS "  C++ standard             : 23")
 message(STATUS "")
 message(STATUS "  Build targets")
 message(STATUS "    Shared library         : ${AETHERION_BUILD_SHARED}")
+message(STATUS "    Automatic diff. (CppAD): ${AETHERION_WITH_AD}")
 message(STATUS "    Dynamics               : ${AETHERION_BUILD_DYNAMICS}")
 message(STATUS "    Simulation layer       : ${AETHERION_BUILD_SIMULATION}")
 message(STATUS "    FMUs                   : ${AETHERION_BUILD_FMUS}")
+message(STATUS "    PX4 bridge             : ${AETHERION_BUILD_PX4_BRIDGE}")
 message(STATUS "    Tests                  : ${AETHERION_BUILD_TESTS}")
 message(STATUS "    Examples               : ${AETHERION_BUILD_EXAMPLES}")
 message(STATUS "    Documentation          : ${BUILD_DOCS}")

@@ -26,9 +26,13 @@
 //
 #pragma once
 
+#include <Aetherion/Math/RequireAD.h>
+
 #include <cassert>
 #include <concepts>
 #include <memory>
+#include <stdexcept>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -41,7 +45,9 @@
 #include <Aetherion/ODE/RKMK/Core/Newton.h>
 #include <Aetherion/ODE/RKMK/Core/NewtonOptions.h>
 //#include <Aetherion/ODE/RKMK/Core/CppADResidualJacobian.h>
+#include <Aetherion/ODE/RKMK/Core/LinearizeProductStep.h>
 #include <Aetherion/ODE/RKMK/Core/StageResidualIRKProductSE3.h>
+#include <Aetherion/ODE/RKMK/Core/StepLinearization.h>
 #include <Aetherion/Math/Lie/SE3.h>
 #include <Aetherion/Math/Lie/SE3EigenInterop.h>
 
@@ -105,6 +111,115 @@ namespace Aetherion::ODE::RKMK::Integrators {
             double h,
             const Core::NewtonOptions& opt = Core::NewtonOptions{}) const
         {
+            Eigen::VectorXd sol(NewtonDim);
+            return solve(t0, g0, x0, h, opt, sol);
+        }
+
+        /// @brief A step, what it was made from, and its derivative.
+        class Linearization
+        {
+        public:
+            [[nodiscard]] const Core::StepLinearization<StepResult>& operator*() const noexcept { return m_value; }
+            [[nodiscard]] const Core::StepLinearization<StepResult>* operator->() const noexcept { return &m_value; }
+
+        private:
+            friend class RadauIIA_RKMK_ProductSE3;
+            Linearization(Core::StepLinearization<StepResult> value, std::shared_ptr<const Residual> from)
+                : m_value(std::move(value))
+                , m_from(std::move(from))
+            {
+            }
+            Core::StepLinearization<StepResult> m_value;
+            std::shared_ptr<const Residual> m_from;
+        };
+
+        /// @brief Take the step and differentiate it (ADR-0011, ADR-0012).
+        ///
+        /// The step is that of step(), bit for bit. The derivative is taken at
+        /// the accepted stages with a tape and factorization of its own. The
+        /// inputs of @p request are tape parameters of the Euclidean field.
+        /// @param euclidean Names and units of the Euclidean state; numbered
+        ///                  names without units if empty.
+        /// @throws std::invalid_argument for h <= 0 or a request that does not
+        ///         fit the field. Every other failure is a status.
+        [[nodiscard]] Linearization linearize(
+            double t0,
+            const SE3d& g0,
+            const VecE& x0,
+            double h,
+            const Core::SensitivityRequest& request,
+            const Core::NewtonOptions& opt = Core::NewtonOptions{},
+            std::vector<Core::TapeCoordinate> euclidean = {}) const
+            requires kKeepsTape
+        {
+            if (!(h > 0.0)) throw std::invalid_argument("linearize: the step length must be positive");
+            if (euclidean.empty())
+                for (int i = 0; i < EuclidDim; ++i) euclidean.push_back({ "y" + std::to_string(i), "", "", {} });
+            if (euclidean.size() != static_cast<std::size_t>(EuclidDim))
+                throw std::invalid_argument("linearize: one name per Euclidean component is needed");
+
+            Eigen::VectorXd sol(NewtonDim);
+            StepResult step = solve(t0, g0, x0, h, opt, sol);
+            const auto from = residualOf(t0, g0, x0, h);
+            const Eigen::VectorXd scale = opt.unknown_scale.empty()
+                                              ? Eigen::VectorXd()
+                                              : Eigen::VectorXd(Eigen::Map<const Eigen::VectorXd>(
+                                                    opt.unknown_scale.data(), NewtonDim));
+            auto state = Core::ProductStateCoordinates(std::move(euclidean));
+            Core::ProductStepLinearizer<Residual, Tableau> linearizer(*from, tableau_, sol, scale, state, request);
+
+            typename Core::ProductStepLinearizer<Residual, Tableau>::Outcome out;
+            if (request.event_in_step)
+                out.status = Core::SensitivityStatus::UnsupportedEvent;
+            else if (!step.converged)
+                out.status = Core::SensitivityStatus::PrimalNotConverged;
+            else
+                out = linearizer.run();
+            out.diagnostics.primal_residual = step.residual_norm;
+            return Linearization(
+                Core::StepLinearization<StepResult>(std::move(step),
+                    { std::move(state), request.controls, request.parameters },
+                    out.status, std::move(out.diagnostics), std::move(out.derivative)),
+                from);
+        }
+
+        /// @brief True if @p lin is the linearization of the step this
+        ///        integrator would take now from these inputs: same start state,
+        ///        time and step length, and a field with the same inputs and
+        ///        constants, bit for bit.
+        [[nodiscard]] bool describes(
+            const Linearization& lin, double t0, const SE3d& g0, const VecE& x0, double h) const
+            requires kKeepsTape
+        {
+            const auto now = residualOf(t0, g0, x0, h);
+            if (!now->tapeConstantsIdentical(*lin.m_from)) return false;
+            std::vector<double> a;
+            std::vector<double> b;
+            now->forEachTapeParameter([&a](const double& v) { a.push_back(v); });
+            lin.m_from->forEachTapeParameter([&b](const double& v) { b.push_back(v); });
+            if (a.size() != b.size()) return false;
+            for (std::size_t i = 0; i < a.size(); ++i)
+                if (!Core::BitIdentical(a[i], b[i])) return false;
+            return true;
+        }
+
+    private:
+        [[nodiscard]] std::shared_ptr<const Residual> residualOf(
+            double t0, const SE3d& g0, const VecE& x0, double h) const
+        {
+            return std::make_shared<const Residual>(Lie::detail::extract_q_double(g0),
+                Lie::detail::extract_p_double(g0), Eigen::VectorXd(x0), t0, h, tableau_, xi_field_, f_field_);
+        }
+
+        /// The step; @p sol is left at the accepted stages.
+        StepResult solve(
+            double t0,
+            const SE3d& g0,
+            const VecE& x0,
+            double h,
+            const Core::NewtonOptions& opt,
+            Eigen::VectorXd& sol) const
+        {
             AETHERION_ZONE("Radau IIA step");
             const Eigen::Quaterniond q0 = Lie::detail::extract_q_double(g0);
             const Eigen::Vector3d p0 = Lie::detail::extract_p_double(g0);
@@ -112,7 +227,6 @@ namespace Aetherion::ODE::RKMK::Integrators {
             Eigen::VectorXd x0d(EuclidDim);
             for (int i = 0; i < EuclidDim; ++i) x0d(i) = x0(i);
 
-            Eigen::VectorXd sol(NewtonDim);
             sol.setZero();
             {
                 // const Eigen::Matrix<double, 6, 1> v0 =
@@ -188,7 +302,6 @@ namespace Aetherion::ODE::RKMK::Integrators {
             return out;
         }
 
-    private:
         // The evaluator holding the kept tape. A copy of the integrator starts
         // without one and records its own.
         struct NoKeptEvaluator

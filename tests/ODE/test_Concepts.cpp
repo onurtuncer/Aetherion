@@ -9,13 +9,17 @@
 //
 // Catch2 tests for: Aetherion/ODE/RKMK/Core/Concepts.h
 //
+
+#include <Aetherion/Config.h>
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
 #include <type_traits>
 
 #include <Eigen/Dense>
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 
 #include <Aetherion/ODE/RKMK/Core/Concepts.h>
 
@@ -134,6 +138,7 @@ namespace {
 
 } // namespace
 
+#if AETHERION_HAS_AD
 TEST_CASE("Concepts: basic scalar concepts", "[concepts][scalar]")
 {
     STATIC_REQUIRE(Core::ScalarLike<double>);
@@ -143,6 +148,7 @@ TEST_CASE("Concepts: basic scalar concepts", "[concepts][scalar]")
     STATIC_REQUIRE_FALSE(Core::ScalarLike<NoOpsScalar>);
     STATIC_REQUIRE_FALSE(Core::ADCompatibleScalar<NoOpsScalar>);
 }
+#endif
 
 TEST_CASE("Concepts: ValueSemantics", "[concepts][value]")
 {

@@ -35,7 +35,7 @@ jobs:
         uses: seanmiddleditch/gha-setup-ninja@v6
 
       - name: Configure 
-        run: cmake --preset release 
+        run: cmake --preset release -DAETHERION_BUILD_PX4_BRIDGE=ON
 
       - name: Build
         run: cmake --build --preset release

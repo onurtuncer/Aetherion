@@ -4,7 +4,7 @@
 ADR-0008: PX4 SITL bridge with Hemerion sensors
 ===============================================
 
-:Status: Proposed; probe and measurement contract exist, the bridge does not
+:Status: Accepted, partly implemented (see :ref:`adr-0008-status`)
 :Date: 2026-12-24
 :Depends on: :ref:`adr-0001`, :ref:`adr-0002`, :ref:`adr-0006`
 :Companion: Hemerion ADR-0001, "Decoded sensor outputs for the PX4 bridge"
@@ -90,7 +90,8 @@ Build and dependencies
 ~~~~~~~~~~~~~~~~~~~~~~
 
 * ``option(AETHERION_BUILD_PX4_BRIDGE ... OFF)``. It requires
-  ``AETHERION_BUILD_FMUS=ON``. The default build and the installed package
+  ``AETHERION_BUILD_FMUS=ON`` and ``AETHERION_WITH_AD=ON`` (ADR-0007: the plant
+  FMUs need tapes). The default build and the installed package
   are unchanged.
 * MAVLink enters as the generated C headers only, pinned to a commit under
   ``vendor/mavlink``. The generated code is MIT licensed.
@@ -514,10 +515,75 @@ Open for the maintainer
 * Confirm the F-16 as first vehicle. It is the only shipped plant with
   control inputs.
 
+.. _adr-0008-status:
+
+Implementation status
+---------------------
+
+2026-12-30, ``tools/px4_bridge`` (:doc:`../px4_bridge`). Step 1 of the sequence is
+done, and step 3 with ideal sensors:
+
+* The contract, the encoder, the lockstep, the ideal projection, the profile and
+  the program, with a scripted PX4 peer and a test-double decoder FMU. The tests
+  run in pull requests and need neither PX4 nor Hemerion.
+* In HOLD the bridge reproduces the direct ``F16Plant`` and ``F16Autopilot``
+  co-simulation bit for bit, in turbulence.
+* A reply counts only for the step whose time it carries. PX4 v1.18 stamps it
+  with the time of the last ``HIL_SENSOR`` (``SimulatorMavlink.cpp``,
+  ``drv_hrt.cpp``), so a late reply cannot be taken for the current one.
+* ``HIL_GPS`` declares the number of satellites as unknown, because the contract
+  has no such port.
+* Only the five MAVLink messages in use are vendored, as unmodified files.
+
+Flown with stock PX4 v1.18.0, its default gains, ideal sensors and one seed (GCC
+13 Release, 200 s, armed without force at 66 s):
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 15 15 15 15
+
+   * - Largest deviation, 75 s after arming to 200 s
+     - Limit
+     - Calm
+     - 1e-2
+     - 1e-3
+   * - Altitude [m]
+     - 60
+     - 2.6
+     - 25.3
+     - **74.7**
+   * - True airspeed [m/s]
+     - 10
+     - 0.1
+     - 6.3
+     - **11.4**
+   * - Bank [deg]
+     - 10
+     - 0.2
+     - 6.3
+     - 9.6
+   * - Highest altitude, from 3052 m
+     -
+     - 3317
+     - 3317
+     - 3330
+
+Turbulence of 2.9 m/s RMS is beyond the untuned gains. Step 4 has to tune them;
+the limits stay. The climb at the handover is about 265 m, as with the probe.
+
+The 1e-2 case ran 2.2 times faster than real time on a two-core virtual
+machine: 1.8 ms for a 4 ms step, PX4 included. That settles the open question of
+the step cost for this machine.
+
+Not done: Hemerion's sensors and the three-way run, a smaller climb at the
+handover, gains, the 1-cosine gust, wind that varies with height, scheduled
+turbulence, further vehicles, and multi-seed campaigns. The bridge has not been
+run with PX4 from Windows.
+
 Evidence
 --------
 
-The bridge is not implemented. Interface facts come from reading the PX4
+Interface facts come from reading the PX4
 v1.18.0 sources (``SimulatorMavlink.cpp``, ``PWMSim.cpp``,
 ``DataValidator.cpp``, ``airspeed.cpp`` and the ``init.d-posix`` scripts)
 and the MAVLink common message headers.

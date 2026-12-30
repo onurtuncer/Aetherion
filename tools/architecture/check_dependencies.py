@@ -10,7 +10,11 @@ that violate the declared DAG must be listed in baseline_violations.json
 * a forbidden edge that is not in the baseline (new violation),
 * a baseline entry that no longer occurs (stale: remove it, the debt shrank),
 * a source file that matches no component rule (unclassified),
-* an unresolved Aetherion include (dangling edge).
+* an unresolved Aetherion include (dangling edge),
+* an ecos or MAVLink include in Aetherion/ or src/: only the PX4 bridge and the
+  tests use them (ADR-0008).
+* a CppAD include in Aetherion/ or src/ that an AD-free build would reach, and
+  any test for the presence of the CppAD headers (ADR-0007).
 
 Only the include graph is analysed. CMake link edges are inventoried but not
 enforced yet (ADR-0001 step 3 introduces the component targets).
@@ -79,6 +83,8 @@ def scan(root: Path, cfg):
         for m in INCLUDE_RE.finditer(text):
             kind, inc = m.groups()
             target = None
+            if inc in cfg.get("generated_headers", []):
+                continue  # written by CMake into the build tree
             if inc.startswith("Aetherion/"):
                 target = inc if inc in fileset else None
                 if target is None:
@@ -195,6 +201,44 @@ def fmu_cmake_source_edges(root: Path):
     return bad
 
 
+DIRECTIVE_RE = re.compile(r'^\s*#\s*(if|ifdef|ifndef|elif|else|endif|include)\b(.*)$')
+AD_GUARD_RE = re.compile(r'^\s*AETHERION_HAS_AD\s*$')
+REQUIRE_AD = "Aetherion/Math/RequireAD.h"
+
+
+def cppad_guard_problems(root: Path, cfg, files):
+    """CppAD includes reachable with AETHERION_WITH_AD=OFF, and header-presence tests (ADR-0007).
+
+    An include is accepted inside `#if AETHERION_HAS_AD`, or anywhere after RequireAD.h, which stops an AD-free build.
+    """
+    bad = []
+    for f in files:
+        if not f.startswith(("Aetherion/", "src/")):  # tests and the code generators are only built with AD
+            continue
+        stack, required = [], False
+        for n, line in enumerate(strip_comments((root / f).read_text(errors="replace")).splitlines(), 1):
+            if "__has_include" in line and "cppad" in line:
+                bad.append((f, n, "tests for the CppAD headers; use AETHERION_HAS_AD of <Aetherion/Config.h>"))
+                continue
+            m = DIRECTIVE_RE.match(line)
+            if not m:
+                continue
+            kind, rest = m.groups()
+            if kind in ("if", "ifdef", "ifndef"):
+                stack.append(kind == "if" and bool(AD_GUARD_RE.match(rest)))
+            elif kind in ("elif", "else"):
+                if stack:
+                    stack[-1] = False
+            elif kind == "endif":
+                if stack:
+                    stack.pop()
+            elif REQUIRE_AD in rest:
+                required = True
+            elif re.match(r'\s*[<"]cppad/', rest) and not required and not any(stack):
+                bad.append((f, n, "includes CppAD without `#if AETHERION_HAS_AD` or RequireAD.h"))
+    return bad
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", default=str(Path(__file__).resolve().parents[2]))
@@ -231,6 +275,12 @@ def main(argv=None):
         print(f"UNCLASSIFIED {f}"); rc = 1
     for f, i in res["unresolved"]:
         print(f"UNRESOLVED   {f} includes {i}"); rc = 1
+    for ext in cfg.get("bridge_only_externals", []):
+        for f in sorted(res["externals"].get(ext, ())):
+            if f.startswith(("Aetherion/", "src/")):
+                print(f"FORBIDDEN    {f} includes {ext}, which only tools/px4_bridge may use (ADR-0008)"); rc = 1
+    for f, n, why in cppad_guard_problems(root, cfg, res["comp"]):
+        print(f"UNGUARDED    {f}:{n} {why}"); rc = 1
     for f, n, line in fmu_cmake_source_edges(root):
         print(f"FORBIDDEN    {f}:{n} (PlantFMU) compiles an Application source: {line}"); rc = 1
     for k in new:

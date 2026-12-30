@@ -14,11 +14,14 @@
 //   FlightDynamics/Policies/AeroPolicies.h  (WindAwareDragPolicy)
 // ------------------------------------------------------------------------------
 
+#include <Aetherion/Config.h>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <Eigen/Dense>
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 #include <cmath>
 
 #include <Aetherion/Environment/WindModels.h>
@@ -63,6 +66,7 @@ TEST_CASE("ZeroWind: always returns zero ECEF wind", "[wind][zero]")
     }
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("ZeroWind: AD<double> evaluates to zero", "[wind][zero][AD]")
 {
     using AD = CppAD::AD<double>;
@@ -72,6 +76,7 @@ TEST_CASE("ZeroWind: AD<double> evaluates to zero", "[wind][zero][AD]")
     for (int i = 0; i < 3; ++i)
         CHECK(CppAD::Value(v(i)) == 0.0);
 }
+#endif
 
 // =============================================================================
 // ConstantECEFWind
@@ -100,6 +105,7 @@ TEST_CASE("ConstantECEFWind::from_ned: east wind at equator gives +y ECEF",
     CHECK_THAT(v(2), WithinAbs(0.0, 1e-10));
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("ConstantECEFWind: AD<double> returns same value as double",
     "[wind][constant][AD]")
 {
@@ -111,6 +117,7 @@ TEST_CASE("ConstantECEFWind: AD<double> returns same value as double",
     CHECK_THAT(CppAD::Value(v(1)), WithinAbs(-3.0, 1e-14));
     CHECK_THAT(CppAD::Value(v(2)), WithinAbs(1.5, 1e-14));
 }
+#endif
 
 // =============================================================================
 // GeodesicCallbackWind
@@ -151,6 +158,7 @@ TEST_CASE("GeodesicCallbackWind: east wind at equator maps to +y ECEF",
     CHECK_THAT(v_ecef(2), WithinAbs(0.0, 1e-8));
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("GeodesicCallbackWind: AD path uses frozen double cache", "[wind][callback][AD]")
 {
     using AD = CppAD::AD<double>;
@@ -169,6 +177,7 @@ TEST_CASE("GeodesicCallbackWind: AD path uses frozen double cache", "[wind][call
     auto v_ad = w.velocity_ecef(r, AD(0.0));
     CHECK_THAT(CppAD::Value(v_ad(1)), WithinAbs(expected_y, 1e-12));
 }
+#endif
 
 // =============================================================================
 // WindAwareDragPolicy
@@ -242,6 +251,7 @@ TEST_CASE("WindAwareDragPolicy<GeodesicCallbackWind>: callback-driven wind",
     CHECK_THAT(TAS, WithinAbs(6.096, 6.096 * 1e-4));
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("WindAwareDragPolicy<ZeroWind>: AD<double> evaluates", "[wind][policy][AD]")
 {
     using AD = CppAD::AD<double>;
@@ -262,6 +272,7 @@ TEST_CASE("WindAwareDragPolicy<ZeroWind>: AD<double> evaluates", "[wind][policy]
     auto w = wp(g, nu, AD(14.59), AD(0.0));
     CHECK(w.f.tail<3>().norm() != AD(0.0)); // drag is non-zero
 }
+#endif
 
 // -----------------------------------------------------------------------------
 // Regression: the shear's altitude is the height above the WGS-84 ellipsoid.

@@ -44,6 +44,8 @@
 //
 #pragma once
 
+#include <Aetherion/Math/RequireAD.h>
+
 #include <algorithm>
 #include <cstdint>
 #include <functional>

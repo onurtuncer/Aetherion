@@ -56,6 +56,49 @@ class NegativeFixtures(unittest.TestCase):
         self.assertIn("STALE", out)
 
 
+class BridgeOnlyExternals(unittest.TestCase):
+    """ADR-0008: no component sees a MAVLink or ecos header."""
+
+    def test_component_including_mavlink_or_ecos_is_rejected(self):
+        for include, name in (("mavlink/protocol.h", "MAVLink"), ("ecos/model.hpp", "ecos")):
+            with self.subTest(include=include), tempfile.TemporaryDirectory() as t:
+                f = Path(t) / "Aetherion/Environment/X.h"
+                f.parent.mkdir(parents=True)
+                f.write_text(f"#include <{include}>\n")
+                rc, out = run(t, EMPTY)
+                self.assertEqual(rc, 1)
+                self.assertIn(f"includes {name}", out)
+
+
+class CppADGuards(unittest.TestCase):
+    """ADR-0007: an AD-free build must not reach a CppAD include."""
+
+    def problems(self, text, name="Aetherion/Math/X.h"):
+        with tempfile.TemporaryDirectory() as t:
+            f = Path(t) / name
+            f.parent.mkdir(parents=True)
+            f.write_text(text)
+            return cd.cppad_guard_problems(Path(t), json.loads(CONFIG.read_text()), [name])
+
+    def test_guarded_includes_are_accepted(self):
+        self.assertEqual(self.problems("#if AETHERION_HAS_AD\n#include <cppad/cppad.hpp>\n#endif\n"), [])
+        self.assertEqual(self.problems("#include <Aetherion/Math/RequireAD.h>\n#include <cppad/cppad.hpp>\n"), [])
+        self.assertEqual(self.problems("// #include <cppad/cppad.hpp>\n"), [])
+        self.assertEqual(self.problems("#include <cppad/cppad.hpp>\n", "tests/Math/x.cpp"), [])
+
+    def test_unguarded_includes_are_rejected(self):
+        for text in ("#include <cppad/cppad.hpp>\n",
+                     "#if AETHERION_HAS_AD\n#endif\n#include <cppad/cppad.hpp>\n",
+                     "#if AETHERION_HAS_AD\n#else\n#include <cppad/cppad.hpp>\n#endif\n",
+                     "#if !AETHERION_HAS_AD\n#include <cppad/cppad.hpp>\n#endif\n",
+                     "#include <cppad/cppad.hpp>\n#include <Aetherion/Math/RequireAD.h>\n"):
+            with self.subTest(text=text):
+                self.assertEqual(len(self.problems(text)), 1)
+
+    def test_header_presence_checks_are_rejected(self):
+        self.assertEqual(len(self.problems("#if __has_include(<cppad/cppad.hpp>)\n#endif\n")), 1)
+
+
 class ConfigSanity(unittest.TestCase):
     def test_declared_graph_is_a_dag(self):
         cfg = json.loads(CONFIG.read_text())

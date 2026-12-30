@@ -14,6 +14,7 @@
 // is for the reason it names.
 // ------------------------------------------------------------------------------
 
+#include <Aetherion/Config.h>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -27,7 +28,9 @@
 #include <Aetherion/Serialization/DAVEML/DAVEMLReader.h>
 #include <Aetherion/Serialization/DAVEML/LoadInertiaFromDAVEML.h>
 
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 
 #include <algorithm>
 #include <array>
@@ -154,6 +157,7 @@ TEST_CASE("DAVE-ML import: every bundled file is inside the profile", "[daveml_i
     CHECK(report.fingerprint.starts_with("fnv1a64:"));
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("DAVE-ML check cases: all 25 F-16 shots pass at the file's own tolerances", "[daveml_import][daveml_data]")
 {
     const auto scalar = GENERATE(DAVEMLCheckScalar::Double, DAVEMLCheckScalar::CppADTape);
@@ -176,6 +180,7 @@ TEST_CASE("DAVE-ML check cases: all 25 F-16 shots pass at the file's own toleran
     INFO("largest internal difference " << prop.maxInternalError());
     CHECK(prop.maxInternalError() < 1e-9);
 }
+#endif
 
 TEST_CASE("DAVE-ML check cases: a 1e-5 error in one force coefficient is caught and named",
     "[daveml_import][daveml_data]")
@@ -212,6 +217,7 @@ TEST_CASE("DAVE-ML check cases: a perturbed model fails", "[daveml_import][davem
     CHECK(bad->varID == "cz");
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("DAVE-ML import: the fixture passes, with unit conversion", "[daveml_import]")
 {
     const TempFile f("valid", kValid);
@@ -224,6 +230,7 @@ TEST_CASE("DAVE-ML import: the fixture passes, with unit conversion", "[daveml_i
     INFO(report.format());
     CHECK(report.verified());
 }
+#endif
 
 TEST_CASE("DAVE-ML import: each violation is rejected with its reason", "[daveml_import]")
 {
@@ -304,6 +311,7 @@ TEST_CASE("DAVE-ML import: all violations are listed at once", "[daveml_import]"
     CHECK_FALSE(ValidateDAVEML(f.path() + ".missing").ok());
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("DAVE-ML model: strict is the default, and a missing input is an error, not zero", "[daveml_import]")
 {
     using AD = CppAD::AD<double>;
@@ -326,6 +334,7 @@ TEST_CASE("DAVE-ML model: strict is the default, and a missing input is an error
     CHECK_THROWS_AS(DAVEMLAeroModel(discrete.path()), DAVEMLImportError);
     CHECK_THROWS_AS(DAVEMLAeroModel(discrete.path(), DAVEMLImportMode::Legacy), DAVEMLImportError);
 }
+#endif
 
 TEST_CASE("DAVE-ML binding: an adapter's ports are checked when it is bound", "[daveml_import]")
 {
@@ -411,6 +420,7 @@ TEST_CASE("DAVEMLReader: tables are refused, and a chain of calculations settles
     CHECK(r.getValue("v20") == 25.0);
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("DAVE-ML check cases: what cannot be compared is a failure", "[daveml_import]")
 {
     const auto r = GENERATE(values<Rejection>({
@@ -436,6 +446,7 @@ TEST_CASE("DAVE-ML check cases: what cannot be compared is a failure", "[daveml_
     CHECK_FALSE(report.verified());
     CHECK_THAT(report.format(), ContainsSubstring(r.reason));
 }
+#endif
 
 TEST_CASE("DAVE-ML check cases: a file without any is unverified", "[daveml_import][daveml_data]")
 {

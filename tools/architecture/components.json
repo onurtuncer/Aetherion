@@ -7,6 +7,13 @@
     "benchmarks",
     "tools/estimator_codegen"
   ],
+  "bridge_only_externals": [
+    "ecos",
+    "MAVLink"
+  ],
+  "generated_headers": [
+    "Aetherion/Config.h"
+  ],
   "enforced_scopes": [
     "public",
     "src"
@@ -241,6 +248,8 @@
     "fmu4cpp": "fmu4cpp",
     "tracy": "Tracy",
     "benchmark": "GoogleBenchmark",
+    "ecos": "ecos",
+    "mavlink": "MAVLink",
     "spdlog": "spdlog",
     "pugixml.hpp": "pugixml",
     "cppad/cg": "CppADCodeGen"
