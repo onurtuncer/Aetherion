@@ -10,7 +10,9 @@ that violate the declared DAG must be listed in baseline_violations.json
 * a forbidden edge that is not in the baseline (new violation),
 * a baseline entry that no longer occurs (stale: remove it, the debt shrank),
 * a source file that matches no component rule (unclassified),
-* an unresolved Aetherion include (dangling edge).
+* an unresolved Aetherion include (dangling edge),
+* an ecos or MAVLink include in Aetherion/ or src/: only the PX4 bridge and the
+  tests use them (ADR-0008).
 
 Only the include graph is analysed. CMake link edges are inventoried but not
 enforced yet (ADR-0001 step 3 introduces the component targets).
@@ -231,6 +233,10 @@ def main(argv=None):
         print(f"UNCLASSIFIED {f}"); rc = 1
     for f, i in res["unresolved"]:
         print(f"UNRESOLVED   {f} includes {i}"); rc = 1
+    for ext in cfg.get("bridge_only_externals", []):
+        for f in sorted(res["externals"].get(ext, ())):
+            if f.startswith(("Aetherion/", "src/")):
+                print(f"FORBIDDEN    {f} includes {ext}, which only tools/px4_bridge may use (ADR-0008)"); rc = 1
     for f, n, line in fmu_cmake_source_edges(root):
         print(f"FORBIDDEN    {f}:{n} (PlantFMU) compiles an Application source: {line}"); rc = 1
     for k in new:

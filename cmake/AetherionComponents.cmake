@@ -107,7 +107,7 @@ function(aetherion_assert_no_link_path target)
       set(real ${forbidden})
     endif()
     if(real IN_LIST closure)
-      message(FATAL_ERROR "ADR-0001: ${target} must not depend on ${forbidden} (link closure: ${closure})")
+      message(FATAL_ERROR "ADR-0001/0008: ${target} must not depend on ${forbidden} (link closure: ${closure})")
     endif()
   endforeach()
 endfunction()
@@ -168,6 +168,32 @@ function(aetherion_check_component_graph)
         Aetherion::Dynamics
         Aetherion::Aetherion
         ${_fmi})
+    endif()
+  endforeach()
+
+  # The PX4 bridge (ADR-0008) reaches the plants as FMUs only, and nothing of the library reaches the bridge or the FMU
+  # loader it uses.
+  foreach(_bridge aetherion_px4_bridge_core aetherion_px4_bridge)
+    if(TARGET ${_bridge})
+      aetherion_assert_no_link_path(
+        ${_bridge}
+        Aetherion::Dynamics
+        Aetherion::Estimation
+        Aetherion::Replay
+        Aetherion::Aetherion)
+    endif()
+  endforeach()
+  foreach(
+    _component
+    Math
+    Environment
+    Estimation
+    Replay
+    Dynamics
+    FMU
+    Aetherion)
+    if(TARGET Aetherion::${_component})
+      aetherion_assert_no_link_path(Aetherion::${_component} aetherion_px4_bridge_core libecos)
     endif()
   endforeach()
 

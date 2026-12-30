@@ -28,6 +28,10 @@ FORBIDDEN = {
     "dynamics_to_fmu": ("Aetherion::Dynamics", "Aetherion::FMU"),
     "fmu_to_dynamics": ("Aetherion::FMU", "Aetherion::Dynamics"),
     "fmu_to_estimation_transitive": ("Aetherion::FMU", "Aetherion::Estimation"),
+    "bridge_to_dynamics": ("aetherion_px4_bridge_core", "Aetherion::Dynamics"),
+    "bridge_to_estimation_transitive": ("aetherion_px4_bridge_core", "Aetherion::Estimation"),
+    "dynamics_to_bridge": ("Aetherion::Dynamics", "aetherion_px4_bridge_core"),
+    "environment_to_ecos": ("Aetherion::Environment", "libecos"),
 }
 
 

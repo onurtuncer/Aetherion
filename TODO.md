@@ -384,3 +384,13 @@ untouched. ctest in `out/build/windows-release`: 760/760.
       request for an unknown unit is an error.
 - [x] Legacy mode that reports each fallback.
 - [x] Strict import is the default, so every production caller uses it.
+
+## ADR-0008: PX4 bridge (started 2026-12-30)
+
+- [x] `aetherion_px4_bridge` with ideal sensors: flies the F-16 with stock PX4
+      v1.18.0 in calm air and in 1.8 m/s RMS turbulence.
+- [ ] Tune the F-16 airframe file: 2.9 m/s RMS (`1e-3`) misses the altitude and
+      airspeed limits.
+- [ ] Reduce the climb at the handover (about 265 m).
+- [ ] Hemerion's sensor and GNC FMUs through a profile (in Hemerion).
+- [ ] 1-cosine gust, wind that varies with height, altitude-scheduled turbulence.
