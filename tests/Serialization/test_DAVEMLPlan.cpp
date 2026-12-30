@@ -39,21 +39,34 @@ namespace {
 
     using Raw = std::unordered_map<std::string, double>;
 
+    /// The file in a temporary directory, removed again.
+    class TempFile final
+    {
+    public:
+        TempFile(const std::string& tag, const std::string& text)
+            : m_path(std::filesystem::temp_directory_path() / ("_ae_test_daveml_plan_" + tag + ".dml"))
+        {
+            std::ofstream(m_path) << text;
+        }
+        ~TempFile()
+        {
+            std::error_code ignored;
+            std::filesystem::remove(m_path, ignored);
+        }
+        TempFile(const TempFile&) = delete;
+        TempFile& operator=(const TempFile&) = delete;
+        TempFile(TempFile&&) = delete;
+        TempFile& operator=(TempFile&&) = delete;
+        [[nodiscard]] std::string path() const { return m_path.string(); }
+
+    private:
+        std::filesystem::path m_path;
+    };
+
     DAVEMLAeroModel load(const std::string& tag, const std::string& body)
     {
-        const auto path = std::filesystem::temp_directory_path() / ("_ae_test_daveml_plan_" + tag + ".dml");
-        std::ofstream(path) << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<DAVEfunc>\n"
-                            << body << "\n</DAVEfunc>\n";
-        struct Remove
-        {
-            const std::filesystem::path& path;
-            ~Remove()
-            {
-                std::error_code ignored;
-                std::filesystem::remove(path, ignored);
-            }
-        } const remove{ path };
-        return DAVEMLAeroModel(path.string(), DAVEMLImportMode::Unchecked);
+        const TempFile file(tag, "<DAVEfunc>\n" + body + "\n</DAVEfunc>\n");
+        return DAVEMLAeroModel(file.path(), DAVEMLImportMode::Unchecked);
     }
 
     std::string input(const std::string& id)
@@ -161,6 +174,7 @@ TEST_CASE("DAVE-ML plan: evaluations of one model do not see each other", "[dave
     std::vector<std::vector<double>> together(kThreads, std::vector<double>(kPoints));
     {
         std::vector<std::jthread> threads;
+        threads.reserve(kThreads);
         for (int t = 0; t < kThreads; ++t)
             threads.emplace_back([&, t] {
                 for (int k = 0; k < kPoints; ++k) together[t][k] = (t % 2 ? copy : model).evaluate(point(t, k)).cm;
