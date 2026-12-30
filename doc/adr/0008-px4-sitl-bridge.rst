@@ -506,14 +506,16 @@ Acceptance and enforcement
 * The default configuration does not search for, download or build anything
   for the bridge.
 
-Open for the maintainer
------------------------
+Confirmed by the maintainer
+---------------------------
 
-* Confirm that the ``ideal`` projection and its dither are acceptable under
-  the "no sensor models in Aetherion" rule. It is no longer the primary
-  source, but regression runs and missing channels use it.
-* Confirm the F-16 as first vehicle. It is the only shipped plant with
-  control inputs.
+On 2026-12-30:
+
+* The ``ideal`` projection and its dither are acceptable under the "no sensor
+  models in Aetherion" rule. It is not the primary source; regression runs and
+  missing channels use it.
+* The F-16 is the first vehicle. It is the only shipped plant with control
+  inputs.
 
 .. _adr-0008-status:
 
