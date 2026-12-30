@@ -4,7 +4,7 @@
 ADR-0014: DAVE-ML conformance profile, validation and embedded verification
 ===========================================================================
 
-:Status: Proposed
+:Status: Accepted, implemented (see :ref:`adr-0014-status`)
 :Date: 2026-12-29
 :Depends on: :ref:`adr-0002`, :ref:`adr-0005`, :ref:`adr-0006`
 
@@ -110,3 +110,33 @@ Acceptance evidence required
   missing required output, a cycle, bogus units and a discrete table
   presented to a linear-only profile. Promote a mode to supported only
   with positive fixtures for its semantics.
+
+.. _adr-0014-status:
+
+Implementation status
+---------------------
+
+2026-12-30, import profile 1.0 (:ref:`daveml_profile`):
+
+* Points 1 to 3: strict validation, on by default for every public loader.
+* Point 4: each adapter binds its inputs and outputs when it is constructed, by
+  identifier and units. ``DAVEMLReader::getValueSI`` rejects an unknown unit and
+  ``getValueIn`` an incompatible one. Optional ports are listed in
+  :ref:`daveml_binding`.
+* Point 5: ``DAVEMLImportMode::Legacy`` replaces a missing port by zero and
+  reports each one. It rejects unsupported constructs and unit mismatches as
+  strict mode does.
+* A third mode, ``Unchecked``, keeps the old behaviour for evaluator tests that
+  use fragments. No production code uses it.
+* Embedded checks: all 25 shots and 198 outputs pass for double and for a
+  replayed CppAD tape, and all 839 internal values are accounted for.
+* The eight bundled files needed no exemption, and all production callers load
+  them strictly.
+
+Two corrections came with the migration. ``DAVEMLReader`` evaluated a chain of
+calculations in one pass over an unordered map, which could leave some of them
+stale; it now repeats the pass until nothing changes (:ref:`adr-0015` replaces
+it). It also now holds values to ``minValue`` and ``maxValue``, as the
+evaluator does. Neither changes a value read from the bundled files.
+
+Not done: DTD validation, which the decision leaves optional.

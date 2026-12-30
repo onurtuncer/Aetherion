@@ -49,8 +49,9 @@ For a file of constants and simple arithmetic, use ``DAVEMLReader``:
    }
 
 ``getValue`` returns the value in the file's own units and ``getValueSI``
-converts slug, slug·ft², ft and percent. A file with lookup tables or
-``<piecewise>`` branching is outside this reader; use the evaluator below.
+converts to SI; the known units are in :ref:`daveml_reader`, and any other is an
+error. A file with lookup tables or ``<piecewise>`` branching is outside this
+reader; use the evaluator below.
 
 Evaluate a table-driven model
 -----------------------------
@@ -71,9 +72,53 @@ full MathML arithmetic. For the F-16 aerodynamic database:
 
    auto out = model.evaluate(in);          // out.cx, cy, cz, cl, cm, cn
 
-Check your build against the data: the repository's own test uses this operating
-point and expects the six coefficients to within 10\ :sup:`-4` of the check case
-(``tests/Serialization/test_DAVEMLAeroModel.cpp``).
+The constructor throws ``DAVEMLImportError`` if the file contains anything
+Aetherion does not support or cannot resolve, and lists all of it; the rules are
+in :ref:`daveml_profile`. ``evaluate`` needs the F-16 file's variables. For a
+file that names them differently, use ``evaluateRaw`` below.
+
+If a file that used to load is now rejected
+-------------------------------------------
+
+Read the message first: each line names the element, the identifier and the
+reason.
+
+* *Unknown element, attribute or operator, or an unsupported table*: the value
+  computed before was wrong or ignored that part. Change the file.
+* *Needs this output, which the file does not declare*, or *the file needs this
+  input*: the variable was read as zero. Add or rename it in the file. If zero
+  is right and the file cannot be changed, load it with
+  ``DAVEMLImportMode::Legacy`` and check what was replaced:
+
+  .. code-block:: cpp
+
+     DAVEMLPropModel prop("old_engine.dml", DAVEMLImportMode::Legacy);
+     for (const auto& f : prop.binding().fallbacks)
+         std::cerr << f.identifier << ": " << f.reason << '\n';
+
+* *Exchanges this input in 'deg'*: the units were ignored. Convert the variable
+  in the file.
+
+Run the check cases in a file
+-----------------------------
+
+Many DAVE-ML files carry their own reference values. Compare the evaluator with
+them:
+
+.. code-block:: cpp
+
+   #include "Aetherion/Serialization/DAVEML/DAVEMLCheckRunner.h"
+
+   #include <iostream>
+
+   const auto report = RunDAVEMLChecks("data/F16_S119_source/F16_aero.dml");
+   std::cout << report.format() << '\n';
+   if (!report.verified()) return 1;
+
+The first line gives the counts; each failure follows with its shot, signal,
+expected and actual value, and tolerance. Pass ``DAVEMLCheckScalar::CppADTape``
+as the second argument to check the values a recorded tape returns. A file
+without check cases is reported as not verified.
 
 Get derivatives
 ---------------
@@ -101,21 +146,23 @@ value, so it works for any file:
 
 .. code-block:: cpp
 
-   std::unordered_map<std::string, double> vars{{"vt", 300.0}, {"alpha", 5.0}};
+   std::unordered_map<std::string, double> vars{
+       {"vt", 300.0}, {"alpha", 5.0}, {"beta", 0.0}, {"p", 0.0}, {"q", 0.0},
+       {"r", 0.0},    {"el", 0.0},    {"ail", 0.0},  {"rdr", 0.0}};
    auto all = model.evaluateRaw(vars);        // every variable of the file, by identifier
    double cz = all.at("cz");
 
 The identifiers are those of the file's ``<variableDef>`` elements. The inputs
 of ``F16_aero.dml`` are ``vt``, ``alpha``, ``beta``, ``p``, ``q``, ``r``, ``el``,
 ``ail`` and ``rdr``, in the units of the typed ``Inputs`` struct; an input you
-leave out takes the file's initial value, or zero if it has none. A supplied
+leave out takes the file's initial value, and is an error if it has none. A supplied
 input is clamped to the ``minValue`` and ``maxValue`` its definition declares.
 
 Add or change a data file
 -------------------------
 
 A new vehicle's data goes through the same readers: put the ``.dml`` under
-``data/``, check it with ``DAVEMLAeroModel`` against the check cases embedded in
-the file, and add a test alongside the existing ones in ``tests/Serialization/``.
-The tests skip when the data files are absent, so they stay usable in a tree
-without ``data/F16_S119_source/``.
+``data/``, add it to the list of bundled files in
+``tests/Serialization/test_DAVEMLImport.cpp`` so that it is imported strictly,
+and if it has check cases, run them there too. Those tests need the data files
+and fail without them; the older smoke tests in the same directory skip.

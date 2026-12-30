@@ -105,6 +105,9 @@ namespace Aetherion::Examples::TwoStageRocket {
         /// @brief Construct from pre-loaded DAVE-ML engine instances.
         /// @param inertiaDml  Parsed @c twostage_inertia.dml engine.
         /// @param propDml     Parsed @c twostage_prop.dml engine.
+        /// @throws std::invalid_argument if either is null.
+        /// @throws Serialization::DAVEMLImportError if a file lacks a variable this
+        ///         model exchanges with it, or declares it in other units.
         explicit RocketStageModel(
             std::shared_ptr<Serialization::DAVEMLAeroModel> inertiaDml,
             std::shared_ptr<Serialization::DAVEMLAeroModel> propDml);
@@ -178,6 +181,8 @@ namespace Aetherion::Examples::TwoStageRocket {
     private:
         std::shared_ptr<Serialization::DAVEMLAeroModel> m_inertiaDml;
         std::shared_ptr<Serialization::DAVEMLAeroModel> m_propDml;
+        Serialization::DAVEMLBinding m_inertiaBinding;
+        Serialization::DAVEMLBinding m_propBinding;
         RocketFuelState m_fuel;
     };
 

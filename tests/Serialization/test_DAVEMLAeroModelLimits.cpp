@@ -70,7 +70,7 @@ namespace {
     DAVEMLAeroModel loadDML(const std::string& tag, const std::string& body)
     {
         const TempDML f(tag, body);
-        return DAVEMLAeroModel(f.path.string());
+        return DAVEMLAeroModel(f.path.string(), DAVEMLImportMode::Unchecked);
     }
 
     // y = table(x): breakpoints 0, 1, 2 and values 0, 1, 4, slope 1 on the first

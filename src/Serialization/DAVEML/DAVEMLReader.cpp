@@ -8,32 +8,19 @@
 
 #include <Aetherion/Serialization/DAVEML/DAVEMLReader.h>
 
+#include "DAVEMLUnits.h"
+
 // pugixml (vendored via Janus ThirdParty, MIT licence)
 #include <pugixml.hpp>
 
+#include <algorithm>
 #include <cmath>
+#include <format>
 #include <sstream>
 #include <stdexcept>
 #include <vector>
 
 namespace Aetherion::Serialization {
-
-    // ─────────────────────────────────────────────────────────────────────────────
-    // Unit conversion factor to SI
-    // ─────────────────────────────────────────────────────────────────────────────
-
-    static double unitFactor(const std::string& u)
-    {
-        if (u == "slugft2" || u == "slug*ft^2" || u == "slug-ft2")
-            return 1.355817948329279;
-        if (u == "slug")
-            return 14.593902937206364;
-        if (u == "ft")
-            return 0.3048;
-        if (u == "pct")
-            return 0.01;
-        return 1.0;
-    }
 
     // ─────────────────────────────────────────────────────────────────────────────
     // Minimal MathML arithmetic evaluator (recursive)
@@ -120,14 +107,33 @@ namespace Aetherion::Serialization {
     // Re-evaluate all calculated entries using the current var map
     // ─────────────────────────────────────────────────────────────────────────────
 
+    static bool operandsHaveValues(const pugi::xml_node& math, const VarMap& vars)
+    {
+        return std::ranges::all_of(math.select_nodes(".//ci"), [&](const pugi::xpath_node& ci) {
+            const auto it = vars.find(trimWS(ci.node().child_value()));
+            return it == vars.end() || it->second.hasValue; // an unknown one throws in evalNode
+        });
+    }
+
+    // One pass leaves a calculation stale when it is visited before one it
+    // depends on, and the map has no order. Passes are repeated until nothing
+    // changes; a chain of n calculations settles in at most n passes, and one
+    // more sees that it has.
     static void reeval(VarMap& vars)
     {
-        for (auto& [id, entry] : vars)
-        {
-            if (!entry.isCalculated || entry.mathmlXml.empty()) continue;
-            pugi::xml_document d;
-            d.load_string(entry.mathmlXml.c_str());
-            entry.value = evalNode(d.first_child(), vars);
+        bool changed = true;
+        for (std::size_t pass = 0; changed && pass <= vars.size(); ++pass) {
+            changed = false;
+            for (auto& [id, entry] : vars) {
+                if (!entry.isCalculated || entry.mathmlXml.empty()) continue;
+                pugi::xml_document d;
+                d.load_string(entry.mathmlXml.c_str());
+                if (!operandsHaveValues(d.first_child(), vars)) continue;
+                const double v = std::clamp(evalNode(d.first_child(), vars), entry.minVal, entry.maxVal);
+                changed = changed || !entry.hasValue || v != entry.value;
+                entry.value = v;
+                entry.hasValue = true;
+            }
         }
     }
 
@@ -135,13 +141,22 @@ namespace Aetherion::Serialization {
     // DAVEMLReader — constructor
     // ─────────────────────────────────────────────────────────────────────────────
 
-    DAVEMLReader::DAVEMLReader(const std::string& path)
+    DAVEMLReader::DAVEMLReader(const std::string& path, DAVEMLImportMode mode)
+        : m_mode(mode)
     {
+        if (mode != DAVEMLImportMode::Unchecked) {
+            auto report = ValidateDAVEML(path);
+            if (!report.ok()) throw DAVEMLImportError(std::move(report));
+        }
+
         pugi::xml_document doc;
         auto res = doc.load_file(path.c_str());
         if (!res)
             throw std::runtime_error(
                 "DAVEMLReader: cannot open '" + path + "': " + res.description());
+
+        if (mode != DAVEMLImportMode::Unchecked && doc.document_element().child("function"))
+            throw std::runtime_error("DAVEMLReader: '" + path + "' has lookup tables; use DAVEMLAeroModel");
 
         for (const auto& xn : doc.select_nodes("//variableDef"))
         {
@@ -153,7 +168,9 @@ namespace Aetherion::Serialization {
             e.units = node.attribute("units").as_string();
 
             auto iv = node.attribute("initialValue");
-            if (iv) e.value = iv.as_double();
+            e.minVal = node.attribute("minValue").as_double(e.minVal);
+            e.maxVal = node.attribute("maxValue").as_double(e.maxVal);
+            if (iv) e.value = std::clamp(iv.as_double(), e.minVal, e.maxVal);
 
             auto calc = node.child("calculation");
             if (calc)
@@ -163,6 +180,11 @@ namespace Aetherion::Serialization {
                 if (math) e.mathmlXml = nodeToStr(math);
             }
 
+            // A calculated variable has a value once it is calculated.
+            e.hasValue = !e.isCalculated && (iv || mode != DAVEMLImportMode::Strict);
+            if (!iv && !e.isCalculated && mode == DAVEMLImportMode::Legacy)
+                m_fallbacks.push_back({ DAVEMLSeverity::Warning, "variableDef", varID, "",
+                    "has no value; read as zero until it is set" });
             m_vars[varID] = std::move(e);
         }
 
@@ -174,27 +196,50 @@ namespace Aetherion::Serialization {
     // Public API
     // ─────────────────────────────────────────────────────────────────────────────
 
-    double DAVEMLReader::getValue(const std::string& varID) const
+    const DAVEMLReader::VarEntry& DAVEMLReader::entry(const std::string& varID) const
     {
-        auto it = m_vars.find(varID);
+        const auto it = m_vars.find(varID);
         if (it == m_vars.end())
             throw std::out_of_range("DAVEMLReader: varID '" + varID + "' not found");
-        return it->second.value;
+        if (!it->second.hasValue)
+            throw std::runtime_error("DAVEMLReader: '" + varID + "' has no value; set the input it needs first");
+        return it->second;
+    }
+
+    double DAVEMLReader::getValue(const std::string& varID) const
+    {
+        return entry(varID).value;
     }
 
     double DAVEMLReader::getValueSI(const std::string& varID) const
     {
-        auto it = m_vars.find(varID);
-        if (it == m_vars.end())
-            throw std::out_of_range("DAVEMLReader: varID '" + varID + "' not found");
-        return it->second.value * unitFactor(it->second.units);
+        const auto& e = entry(varID);
+        const auto factor = DAVEMLDetail::toSIFactor(e.units);
+        if (!factor)
+            throw std::runtime_error(
+                std::format("DAVEMLReader: '{}' has units '{}', which are not known", varID, e.units));
+        return e.value * *factor;
+    }
+
+    double DAVEMLReader::getValueIn(const std::string& varID, const std::string& units) const
+    {
+        const auto& e = entry(varID);
+        const auto factor = DAVEMLDetail::unitFactor(e.units, units);
+        if (!factor)
+            throw std::runtime_error(
+                std::format("DAVEMLReader: '{}' has units '{}', which do not convert to '{}'", varID, e.units, units));
+        return e.value * *factor;
     }
 
     void DAVEMLReader::setInput(const std::string& varID, double value)
     {
         auto it = m_vars.find(varID);
-        if (it == m_vars.end()) return;
-        it->second.value = value;
+        if (it == m_vars.end()) {
+            if (m_mode == DAVEMLImportMode::Unchecked) return;
+            throw std::out_of_range("DAVEMLReader: varID '" + varID + "' not found");
+        }
+        it->second.value = std::clamp(value, it->second.minVal, it->second.maxVal);
+        it->second.hasValue = true;
         reeval(m_vars);
     }
 

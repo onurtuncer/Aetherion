@@ -371,6 +371,20 @@ untouched. ctest in `out/build/windows-release`: 760/760.
 - [ ] `RadauIIA_RKMK_SE3` (no FMU uses it) still records its tape on every
       step; it got the loop changes only.
 
+## ADR-0014: DAVE-ML conformance (started 2026-12-30)
+
+- [x] Strict import (`ValidateDAVEML`, `DAVEMLImportMode::Strict`), import
+      profile 1.0, and the embedded check runner (`RunDAVEMLChecks`). The eight
+      bundled files import without an exemption. `F16_aero.dml`: 16 shots, 144
+      of 144 outputs within 1e-6; `F16_prop.dml`: 9 shots, 54 of 54 within
+      1e-5, for double and for a replayed CppAD tape (GCC 13 Release). A 1e-5
+      error seeded in `cz`, in the table or in the reference value, fails the
+      nominal shot and names the signal.
+- [x] Adapters bind their inputs and outputs, with units, at construction; an SI
+      request for an unknown unit is an error.
+- [x] Legacy mode that reports each fallback.
+- [x] Strict import is the default, so every production caller uses it.
+
 ## ADR-0011 and ADR-0012: derivative of a step (started 2026-12-30)
 
 - [x] `linearize()` on `RadauIIA_RKMK_ProductSE3` and `SixDoFStepper`: step,

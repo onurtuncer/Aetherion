@@ -48,13 +48,15 @@ static const std::string kFile = DAVEML_TEST_FILE;
 namespace {
 
     const char* const kMinDML = R"(<?xml version="1.0" encoding="UTF-8"?>
-<DAVEfunc>
+<DAVEfunc xmlns="http://daveml.org/2010/DAVEML">
   <variableDef varID="x_pct"   units="pct"      initialValue="50.0"/>
   <variableDef varID="x_plain" units="nd"        initialValue="7.0"/>
   <variableDef varID="x_ft"    units="ft"        initialValue="10.0"/>
   <variableDef varID="x_slug"  units="slug"      initialValue="2.0"/>
   <variableDef varID="x_sft2"  units="slug*ft^2" initialValue="4.0"/>
   <variableDef varID="x_sft2b" units="slug-ft2"  initialValue="5.0"/>
+  <variableDef varID="x_bogus" units="furlong"   initialValue="3.0"/>
+  <variableDef varID="x_none"  units="nd"/>
 </DAVEfunc>)";
 
     // catch_discover_tests runs every TEST_CASE as its own process, so under
@@ -313,7 +315,7 @@ TEST_CASE("DAVEMLReader: evalMathML ci with unknown varID throws", "[daveml][eva
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// getValueSI unit-factor coverage — pct and unknown (default 1.0)
+// getValueSI unit-factor coverage — pct and unknown
 // ─────────────────────────────────────────────────────────────────────────────
 
 TEST_CASE("DAVEMLReader: getValueSI applies pct factor", "[daveml][units]")
@@ -326,14 +328,33 @@ TEST_CASE("DAVEMLReader: getValueSI applies pct factor", "[daveml][units]")
     CHECK_THAT(r.getValueSI("x_pct"), WithinAbs(0.5, 1e-12));
 }
 
-TEST_CASE("DAVEMLReader: getValueSI uses factor 1.0 for unrecognised unit", "[daveml][units]")
+TEST_CASE("DAVEMLReader: an SI request for an unknown unit is an error", "[daveml][units]")
+{
+    const auto path = writeMinDML();
+    const DAVEMLReader r(path);
+    std::filesystem::remove(path);
+
+    CHECK_THAT(r.getValueSI("x_plain"), WithinAbs(7.0, 1e-12)); // nd: known, factor 1
+    CHECK_THAT(r.getValue("x_bogus"), WithinAbs(3.0, 1e-12));   // native value is still readable
+    CHECK_THROWS_AS(r.getValueSI("x_bogus"), std::runtime_error);
+    CHECK_THAT(r.getValueIn("x_ft", "m"), WithinAbs(3.048, 1e-12));
+    CHECK_THROWS_AS(r.getValueIn("x_ft", "kg"), std::runtime_error);
+}
+
+TEST_CASE("DAVEMLReader: a value the file does not give is an error until it is set", "[daveml]")
 {
     const auto path = writeMinDML();
     DAVEMLReader r(path);
+    const DAVEMLReader legacy(path, DAVEMLImportMode::Legacy);
     std::filesystem::remove(path);
 
-    // x_plain = 7.0, units="nd" (not recognised) → factor 1.0 → SI = 7.0
-    CHECK_THAT(r.getValueSI("x_plain"), WithinAbs(7.0, 1e-12));
+    CHECK_THROWS_AS(r.getValue("x_none"), std::runtime_error);
+    r.setInput("x_none", 4.0);
+    CHECK_THAT(r.getValue("x_none"), WithinAbs(4.0, 1e-12));
+
+    CHECK_THAT(legacy.getValue("x_none"), WithinAbs(0.0, 1e-12));
+    REQUIRE(legacy.fallbacks().size() == 1);
+    CHECK(legacy.fallbacks().front().identifier == "x_none");
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -413,15 +434,15 @@ TEST_CASE("DAVEMLReader: getValueSI applies slug-ft2 alias factor", "[daveml][un
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// setInput — no-op path when varID is not found
+// setInput — varID not found
 // ─────────────────────────────────────────────────────────────────────────────
 
-TEST_CASE("DAVEMLReader: setInput with non-existent varID is a no-op", "[daveml]")
+TEST_CASE("DAVEMLReader: setInput with non-existent varID throws", "[daveml]")
 {
     const auto path = writeMinDML();
     DAVEMLReader r(path);
     std::filesystem::remove(path);
 
-    REQUIRE_NOTHROW(r.setInput("NONEXISTENT_VAR", 999.0));
+    CHECK_THROWS_AS(r.setInput("NONEXISTENT_VAR", 999.0), std::out_of_range);
     CHECK_THAT(r.getValue("x_plain"), WithinAbs(7.0, 1e-12));
 }

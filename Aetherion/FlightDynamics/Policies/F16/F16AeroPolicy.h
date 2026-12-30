@@ -87,6 +87,8 @@ namespace Aetherion::FlightDynamics {
         /// @param ail          Aileron  deflection [deg].
         /// @param rdr          Rudder   deflection [deg].
         /// @param xcg_ac_m     CG aft of AC [m].  Must match TrimSolver xcg_from_ac_ft/0.3048.
+        /// @throws Serialization::DAVEMLImportError if the file is not an aero
+        ///         model evaluate() can use (DAVEMLAeroModel::bindAero).
         explicit F16AeroPolicy(std::shared_ptr<const Serialization::DAVEMLAeroModel> model,
             double el = 0.0, double ail = 0.0, double rdr = 0.0,
             double xcg_ac_m = 0.0)
@@ -95,7 +97,9 @@ namespace Aetherion::FlightDynamics {
             , m_ailDeg(ail)
             , m_rdrDeg(rdr)
             , m_xcgFromAcM(xcg_ac_m)
-        {}
+        {
+            if (m_model) (void)m_model->bindAero();
+        }
 
         // ── Control-surface update (closed-loop flight-control layer) ─────────────
 

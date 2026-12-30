@@ -82,7 +82,7 @@ See [`doc/sensor_fusion.rst`](doc/sensor_fusion.rst) and [`TODO-sensor-fusion.md
 - **Branch-free formulations** designed for AD and Kalman filtering
 
 ### Aerodynamics & Propulsion
-- **DAVE-ML (DML) aerodynamic model loader** — table-driven aero/inertia/propulsion data
+- **DAVE-ML (DML) aerodynamic model loader** — table-driven aero/inertia/propulsion data, with a strict import and a runner for the check cases embedded in the files
 - Multi-axis force and moment models; CG-offset spatial inertia
 - Stage-aware propellant tracking with automatic separation logic
 

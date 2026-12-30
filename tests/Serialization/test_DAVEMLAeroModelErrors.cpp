@@ -65,7 +65,7 @@ namespace {
             f << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<DAVEfunc>\n"
               << body << "\n</DAVEfunc>\n";
         }
-        return DAVEMLAeroModel(file.path.string());
+        return DAVEMLAeroModel(file.path.string(), DAVEMLImportMode::Unchecked);
     }
 
     // cx follows alpha but is limited to [-1, 2]; cm is limited above only.
