@@ -95,3 +95,14 @@ target_include_directories(test_daveml_prop_model PRIVATE "${PROJECT_SOURCE_DIR}
 target_link_libraries(test_daveml_prop_model PRIVATE Aetherion Catch2::Catch2WithMain CppAD::cppad)
 
 catch_discover_tests(test_daveml_prop_model)
+
+# Strict DAVE-ML import and the check cases embedded in the bundled files (ADR-0014). The files are required.
+add_executable(test_daveml_import test_DAVEMLImport.cpp)
+
+target_compile_definitions(test_daveml_import PRIVATE "DAVEML_DATA_DIR=\"${PROJECT_SOURCE_DIR}/data\"")
+
+target_compile_options(test_daveml_import PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+
+target_link_libraries(test_daveml_import PRIVATE Aetherion Catch2::Catch2WithMain CppAD::cppad)
+
+catch_discover_tests(test_daveml_import)

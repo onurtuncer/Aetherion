@@ -657,6 +657,19 @@ namespace Aetherion::Serialization {
         std::vector<std::unique_ptr<pugi::xml_document>> docs;
     };
 
+    static const std::string& requireValid(const std::string& path, DAVEMLImportMode mode)
+    {
+        if (mode == DAVEMLImportMode::Strict)
+            if (auto report = ValidateDAVEML(path); !report.ok()) throw DAVEMLImportError(std::move(report));
+        return path;
+    }
+
+    DAVEMLAeroModel::DAVEMLAeroModel(const std::string& path, DAVEMLImportMode mode)
+        : DAVEMLAeroModel(requireValid(path, mode))
+    {
+        m_strict = mode == DAVEMLImportMode::Strict;
+    }
+
     DAVEMLAeroModel::DAVEMLAeroModel(const std::string& path)
     {
         pugi::xml_document doc;
@@ -685,6 +698,36 @@ namespace Aetherion::Serialization {
         m_math = std::move(math);
     }
 
+    template <class S>
+    void DAVEMLAeroModel::evaluateStep(std::size_t k, std::unordered_map<std::string, S>& vars) const
+    {
+        const auto& step = m_steps[k];
+        const auto& id = step.varID;
+        if (step.isInput && vars.contains(id)) {
+            // A supplied input is kept as supplied, within its variableDef
+            // minValue / maxValue; the limits used to apply to computed
+            // variables only (second pre-DOI audit, finding N03).
+            if (step.hasMinMax) vars[id] = clampToLimits<S>(vars[id], step.minVal, step.maxVal);
+            return;
+        }
+
+        // Table > MathML calc > const initialValue (table overrides default)
+        if (step.isTable)
+            vars[id] = interpolate<S>(m_tables.at(id), vars);
+        else if (!step.mathmlXml.empty())
+            vars[id] = evalNode<S>(m_math->docs[k]->first_child(), vars);
+        else if (step.isConst)
+            vars[id] = S(step.constVal);
+        if (!vars.contains(id)) {
+            if (m_strict)
+                throw std::runtime_error(
+                    std::format("DAVEMLAeroModel: input '{}' was not supplied and has no initialValue", id));
+            vars[id] = S(0.0);
+        }
+
+        if (step.hasMinMax) vars[id] = clampToLimits<S>(vars[id], step.minVal, step.maxVal);
+    }
+
     // =============================================================================
     // DAVEMLAeroModel::evaluate<S>
     // =============================================================================
@@ -708,33 +751,16 @@ namespace Aetherion::Serialization {
         vars["rdr"] = in.rdr_deg;
 
         // Evaluate each step in topological order
-        for (std::size_t k = 0; k < m_steps.size(); ++k) {
-            const auto& step = m_steps[k];
-            const auto& id = step.varID;
-            if (step.isInput && vars.contains(id)) {
-                // A supplied input is kept as supplied, within its variableDef
-                // minValue / maxValue; the limits used to apply to computed
-                // variables only (second pre-DOI audit, finding N03).
-                if (step.hasMinMax) vars[id] = clampToLimits<S>(vars[id], step.minVal, step.maxVal);
-                continue;
-            }
-
-            // Table > MathML calc > const initialValue (table overrides default)
-            if (step.isTable)
-                vars[id] = interpolate<S>(m_tables.at(id), vars);
-            else if (!step.mathmlXml.empty())
-                vars[id] = evalNode<S>(m_math->docs[k]->first_child(), vars);
-            else if (step.isConst)
-                vars[id] = S(step.constVal);
-            if (!vars.contains(id)) vars[id] = S(0.0);
-
-            if (step.hasMinMax) vars[id] = clampToLimits<S>(vars[id], step.minVal, step.maxVal);
-        }
+        for (std::size_t k = 0; k < m_steps.size(); ++k) evaluateStep<S>(k, vars);
 
         Outputs<S> out;
         auto get = [&](const char* id) -> S {
             auto it = vars.find(id);
-            return it != vars.end() ? it->second : S(0.0);
+            if (it != vars.end()) return it->second;
+            if (m_strict)
+                throw std::runtime_error(
+                    std::format("DAVEMLAeroModel: the file does not define output '{}'", id));
+            return S(0.0);
         };
         out.cx = get("cx");
         out.cy = get("cy");
@@ -789,27 +815,7 @@ namespace Aetherion::Serialization {
     std::unordered_map<std::string, S>
     DAVEMLAeroModel::evaluateRaw(std::unordered_map<std::string, S> vars) const
     {
-        for (std::size_t k = 0; k < m_steps.size(); ++k) {
-            const auto& step = m_steps[k];
-            const auto& id = step.varID;
-            if (step.isInput && vars.contains(id)) {
-                // A supplied input is kept as supplied, within its variableDef
-                // minValue / maxValue (see evaluate()).
-                if (step.hasMinMax) vars[id] = clampToLimits<S>(vars[id], step.minVal, step.maxVal);
-                continue;
-            }
-            // Table takes priority over initialValue (initialValue is just a default)
-            if (step.isTable)
-                vars[id] = interpolate<S>(m_tables.at(id), vars);
-            else if (!step.mathmlXml.empty())
-                vars[id] = evalNode<S>(m_math->docs[k]->first_child(), vars);
-            else if (step.isConst)
-                vars[id] = S(step.constVal);
-            if (!vars.contains(id)) vars[id] = S(0.0);
-
-            // Apply variableDef minValue / maxValue clamping
-            if (step.hasMinMax) vars[id] = clampToLimits<S>(vars[id], step.minVal, step.maxVal);
-        }
+        for (std::size_t k = 0; k < m_steps.size(); ++k) evaluateStep<S>(k, vars);
         return vars;
     }
 
