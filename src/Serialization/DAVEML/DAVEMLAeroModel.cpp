@@ -8,6 +8,7 @@
 
 #include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
 
+#include <Aetherion/Math/Trace.h>
 #include <Aetherion/Config.h>
 #include <Aetherion/Math/Scalar.h>
 
@@ -811,6 +812,7 @@ namespace Aetherion::Serialization {
     DAVEMLAeroModel::Outputs<S>
     DAVEMLAeroModel::evaluate(const Inputs<S>& in) const
     {
+        AETHERION_ZONE("DAVE-ML evaluation");
         if (!m_aeroUnfit.empty()) throw std::runtime_error(m_aeroUnfit);
 
         std::unordered_map<std::string, S> vars;
@@ -889,6 +891,7 @@ namespace Aetherion::Serialization {
     std::unordered_map<std::string, S>
     DAVEMLAeroModel::evaluateRaw(std::unordered_map<std::string, S> vars) const
     {
+        AETHERION_ZONE("DAVE-ML evaluation");
         for (std::size_t k = 0; k < m_steps.size(); ++k) evaluateStep<S>(k, vars);
         return vars;
     }

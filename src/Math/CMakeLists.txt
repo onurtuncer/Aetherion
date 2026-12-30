@@ -34,4 +34,10 @@ if(AETHERION_WITH_AD)
   target_link_libraries(AetherionMath PUBLIC CppAD::cppad)
 endif()
 
+# Trace zones (ADR-0017). PUBLIC: every translation unit that instantiates a template with zones must agree on them.
+if(AETHERION_ENABLE_TRACY)
+  target_link_libraries(AetherionMath PUBLIC Tracy::TracyClient)
+  target_compile_definitions(AetherionMath PUBLIC AETHERION_TRACY)
+endif()
+
 target_sources(AetherionMath PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Lie/SE3.cpp)

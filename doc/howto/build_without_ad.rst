@@ -46,7 +46,7 @@ What stays and what goes
    * - The names and units of a model's inputs (``tapeCoordinates()``)
      - ``linearize()``, the derivative of a step
    * - F16Autopilot FMU, ``EkfReplay`` example
-     - F16Plant and TwoStageRocket FMUs, the PX4 bridge, the other examples
+     - F16Plant and TwoStageRocket FMUs, the PX4 bridge, the benchmarks, the other examples
    * - Generated estimator C code
      - The code generators themselves
 

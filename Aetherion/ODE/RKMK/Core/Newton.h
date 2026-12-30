@@ -59,6 +59,7 @@
 #include <Eigen/Dense>
 #include <cppad/cppad.hpp>
 
+#include <Aetherion/Math/Trace.h>
 #include <Aetherion/ODE/RKMK/Core/NewtonOptions.h>
 #include <Aetherion/ODE/RKMK/Core/TapeParameters.h>
 
@@ -128,6 +129,18 @@ namespace Aetherion::ODE::RKMK::Core {
                 eval.jacobian(x, J);
             else
                 eval(x, r, J);
+        }
+
+        /// Solves J * dx = -r.
+        template <class VecT, class MatT>
+        inline VecT newton_step(const MatT& J, const VecT& r)
+        {
+            const auto factorization = [&J] {
+                AETHERION_ZONE("factorization");
+                return J.colPivHouseholderQr();
+            }();
+            AETHERION_ZONE("linear solve");
+            return factorization.solve(-r);
         }
 
         // What a line search left behind.
@@ -237,7 +250,7 @@ namespace Aetherion::ODE::RKMK::Core {
 
                 if (!have_J) newton_jacobian<VecT, MatT>(eval, x, r, J);
                 have_J = false;
-                const VecT dx = J.colPivHouseholderQr().solve(-r);
+                const VecT dx = newton_step<VecT>(J, r);
                 const double dx_norm = xnorm(dx);
 
                 res.iters = k + 1;
@@ -276,7 +289,7 @@ namespace Aetherion::ODE::RKMK::Core {
             if (!have_r) have_J = newton_residual<VecT, MatT>(eval, x, r, J);
             if (!have_J) newton_jacobian<VecT, MatT>(eval, x, r, J);
             res.r_norm = rnorm(r);
-            res.dx_norm = xnorm(VecT(J.colPivHouseholderQr().solve(-r)));
+            res.dx_norm = xnorm(newton_step<VecT>(J, r));
             if (newton_converged(res.r_norm, res.r0_norm, res.dx_norm, xnorm(x), opt)) {
                 res.converged = true;
                 return res;
@@ -309,6 +322,7 @@ namespace Aetherion::ODE::RKMK::Core {
             BuildTape&& build,
             int& retapes)
         {
+            AETHERION_ZONE("residual");
             const bool check = tape.check_for_nan();
             tape.check_for_nan(false);
             std::vector<double> yd = tape.Forward(0, xd);
@@ -370,6 +384,7 @@ namespace Aetherion::ODE::RKMK::Core {
             const std::vector<double>& xd,
             bool single_sweep)
         {
+            AETHERION_ZONE("Jacobian");
             if (!single_sweep) return tape.Jacobian(xd);
 
             const std::size_t n = tape.Domain();
@@ -529,6 +544,7 @@ namespace Aetherion::ODE::RKMK::Core {
 
         CppAD::ADFun<double> build_tape_(const std::vector<double>& at) const
         {
+            AETHERION_ZONE("tape recording");
             using AD = CppAD::AD<double>;
             using VecAD = Eigen::Matrix<AD, N, 1>;
 
@@ -707,6 +723,7 @@ namespace Aetherion::ODE::RKMK::Core {
 
         CppAD::ADFun<double> build_tape_(const std::vector<double>& at) const
         {
+            AETHERION_ZONE("tape recording");
             using AD = CppAD::AD<double>;
 
             CppAD::vector<AD> ax((std::size_t)n_);
@@ -908,6 +925,7 @@ namespace Aetherion::ODE::RKMK::Core {
         // their current values.
         CppAD::ADFun<double> build_tape_(const std::vector<double>& at) const
         {
+            AETHERION_ZONE("tape recording");
             using AD = CppAD::AD<double>;
 
             detail::TapeParameterBinding binding;

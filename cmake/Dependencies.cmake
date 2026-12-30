@@ -103,3 +103,33 @@ if((AETHERION_BUILD_TESTS AND AETHERION_BUILD_DYNAMICS) OR AETHERION_BUILD_PX4_B
     EXPECTED_HASH SHA256=0bf208a408ba2c7e63739d62a0a492a13f90b0113214776835c855629ef90043
     TLS_VERIFY ON)
 endif()
+
+# ------------------------------------------------------------------------------
+# Tracy and Google Benchmark -- development tools, only with their options (ADR-0017). Pinned to a commit.
+# ------------------------------------------------------------------------------
+if(AETHERION_ENABLE_TRACY OR AETHERION_BUILD_BENCHMARKS)
+  include(FetchContent)
+endif()
+
+if(AETHERION_ENABLE_TRACY)
+  # The client is linked into each program and each FMU. It collects nothing until a viewer connects, and only from this
+  # computer.
+  set(TRACY_STATIC ON CACHE BOOL "" FORCE)
+  set(TRACY_ENABLE ON CACHE BOOL "" FORCE)
+  set(TRACY_ON_DEMAND ON CACHE BOOL "" FORCE)
+  set(TRACY_ONLY_LOCALHOST ON CACHE BOOL "" FORCE)
+  set(TRACY_NO_BROADCAST ON CACHE BOOL "" FORCE)
+  set(TRACY_NO_SYSTEM_TRACING ON CACHE BOOL "" FORCE)
+  FetchContent_Declare(tracy GIT_REPOSITORY https://github.com/wolfpld/tracy.git
+                       GIT_TAG 5d542dc09f3d9378d005092a4ad446bd405f819a) # v0.11.1
+  FetchContent_MakeAvailable(tracy)
+endif()
+
+if(AETHERION_BUILD_BENCHMARKS)
+  set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+  set(BENCHMARK_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+  set(BENCHMARK_ENABLE_WERROR OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(googlebenchmark GIT_REPOSITORY https://github.com/google/benchmark.git
+                       GIT_TAG 192ef10025eb2c4cdd392bc502f0c852196baa48) # v1.9.5
+  FetchContent_MakeAvailable(googlebenchmark)
+endif()

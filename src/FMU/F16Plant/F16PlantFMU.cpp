@@ -147,6 +147,7 @@
 
 // Aetherion — F16 type aliases (includes VectorField, SixDoFStepper, policies)
 #include <Aetherion/FlightDynamics/Policies/F16/F16Types.h>
+#include <Aetherion/Math/Trace.h>
 
 // Snapshot + coordinate output
 #include <Aetherion/FlightDynamics/Observation/Snapshot1.h>
@@ -472,6 +473,8 @@ public:
         if (!m_stepper.has_value())
             return false;
 
+        AETHERION_ZONE("communication step");
+        AETHERION_ZONE_VALUE(std::llround(currentTime() / dt)); // index of the step, from 0
         const double t0 = currentTime();
         const double h = (p_max_step_s_ > 0.0 && p_max_step_s_ < dt)
                              ? p_max_step_s_
@@ -492,6 +495,7 @@ public:
             // current airspeed and hold the gust constant over the step.  The
             // filters are defined for a fixed step; warn once if it varies.
             if (m_turb.has_value()) {
+                AETHERION_ZONE("turbulence");
                 if (m_turbStep_s == 0.0) {
                     m_turbStep_s = step;
                 } else if (std::abs(step - m_turbStep_s) > 1.0e-12 && !m_turbStepWarned) {
@@ -518,8 +522,12 @@ public:
 
         // Sync integration state back into POD and update output variables.
         // Pass t0+dt because fmu_base advances time_ only after do_step returns.
-        packState();
-        populateOutputCache(t0 + dt);
+        {
+            AETHERION_ZONE("output packing");
+            packState();
+            populateOutputCache(t0 + dt);
+        }
+        AETHERION_FRAME_END("communication step");
         return true;
     }
 
