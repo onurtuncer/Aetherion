@@ -39,9 +39,19 @@ if(MSVC)
   target_compile_options(test_px4_bridge PRIVATE /utf-8 /bigobj)
 endif()
 
-# ecos unpacks FMUs with `unzip` or `tar`, chosen from $SHELL on Windows: see tests/ThirdPartyIntegration.
+# ecos unpacks FMUs with `unzip` or `tar`, chosen from $SHELL on Windows. As in tests/ThirdPartyIntegration, ask for
+# `unzip` only where it is on PATH; elsewhere ecos falls back to the `tar` of Windows.
 set(_px4_bridge_test_properties "")
 if(WIN32)
-  set(_px4_bridge_test_properties PROPERTIES ENVIRONMENT "SHELL=bash")
+  find_program(
+    AETHERION_UNZIP_EXECUTABLE
+    unzip
+    NO_CMAKE_PATH
+    NO_CMAKE_ENVIRONMENT_PATH
+    NO_CMAKE_SYSTEM_PATH)
+  mark_as_advanced(AETHERION_UNZIP_EXECUTABLE)
+  if(AETHERION_UNZIP_EXECUTABLE)
+    set(_px4_bridge_test_properties PROPERTIES ENVIRONMENT "SHELL=bash")
+  endif()
 endif()
 catch_discover_tests(test_px4_bridge ${_px4_bridge_test_properties})
