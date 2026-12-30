@@ -4,7 +4,7 @@
 ADR-0008: PX4 SITL bridge with Hemerion sensors
 ===============================================
 
-:Status: Proposed
+:Status: Proposed; probe and measurement contract exist, the bridge does not
 :Date: 2026-12-24
 :Depends on: :ref:`adr-0001`, :ref:`adr-0002`, :ref:`adr-0006`
 :Companion: Hemerion ADR-0001, "Decoded sensor outputs for the PX4 bridge"

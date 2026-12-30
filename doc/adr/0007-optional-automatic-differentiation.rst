@@ -4,7 +4,7 @@
 ADR-0007: Optional automatic differentiation (AETHERION_WITH_AD)
 ================================================================
 
-:Status: Proposed
+:Status: Proposed, not implemented
 :Date: 2026-12-21
 :Depends on: :ref:`adr-0001`, :ref:`adr-0004`
 :Amends: :ref:`adr-0004` (CppAD becomes a build capability, not a hard dependency)

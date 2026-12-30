@@ -4,7 +4,7 @@
 ADR-0005: Numerical precision and tolerance policy
 ==================================================
 
-:Status: Proposed
+:Status: Accepted, partly implemented (see :doc:`evidence`)
 :Date: 2026-12-08
 :Depends on: :ref:`adr-0002`, :ref:`adr-0003`, :ref:`adr-0004`
 

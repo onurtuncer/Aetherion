@@ -6,7 +6,7 @@
 ADR-0001: Modular architecture and estimator ownership
 ======================================================
 
-:Status: Proposed (for acceptance upon maintainer approval)
+:Status: Accepted, implemented except Hemerion's integration gate (see :doc:`evidence`)
 :Date: 2026-12-08
 :Baseline: Aetherion main, eb787c237c9a843131cdfef074f4dac96b9af1dc
 :Scope: Aetherion and its integration contract with Hemerion

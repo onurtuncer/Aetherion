@@ -4,7 +4,7 @@
 ADR-0004: Scalar genericity and automatic differentiation
 =========================================================
 
-:Status: Proposed
+:Status: Accepted, partly implemented (see :doc:`evidence`)
 :Date: 2026-12-08
 :Depends on: :ref:`adr-0001`, :ref:`adr-0003`
 

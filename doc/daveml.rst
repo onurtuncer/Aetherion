@@ -730,36 +730,44 @@ variables:
    * - Altitude (ft)
      - 0, 10 000, 20 000, 30 000, 40 000, 50 000
 
-**Gridded tables** (6 × 6 each, row = Mach, column = altitude):
+**Gridded tables** (6 × 6 each, row = Mach, column = altitude), as in the file.
+Idle thrust is negative at high Mach and low altitude:
 
 ``T_IDLE_table`` — idle thrust (``PWR`` = 0 %):
 
 .. code-block:: none
 
-   Mach\Alt:    0      10k    20k    30k    40k    50k    [lbf]
-   0.0:      1 060    670    880    590    960    225
-   0.2:        635    425    690    445    725    170
-   0.4:        60     25    345    250    400    -  (extrapolated)
-   …
+   Mach\Alt:        0      10k      20k      30k      40k      50k   [lbf]
+   0.0:         1 060      670      880    1 140    1 500    1 860
+   0.2:           635      425      690    1 010    1 330    1 700
+   0.4:            60       25      345      755    1 130    1 525
+   0.6:        -1 020     -710     -300      350      910    1 360
+   0.8:        -2 700   -1 900   -1 300     -247      600    1 100
+   1.0:        -3 600   -1 400     -595     -342     -200      700
 
 ``T_MIL_table`` — military (dry) thrust (``PWR`` = 50 %):
 
 .. code-block:: none
 
-   Mach\Alt:    0      10k    20k    30k    40k    50k    [lbf]
-   0.0:     12 680   9 150   6 200   3 950   2 450   1 400
-   0.2:     12 680   9 150   6 313   4 113   2 600   1 400
-   …
+   Mach\Alt:        0      10k      20k      30k      40k      50k   [lbf]
+   0.0:        12 680    9 150    6 200    3 950    2 450    1 400
+   0.2:        12 680    9 150    6 313    4 040    2 470    1 400
+   0.4:        12 610    9 312    6 610    4 290    2 600    1 560
+   0.6:        12 640    9 839    7 090    4 660    2 840    1 660
+   0.8:        12 390   10 176    7 750    5 320    3 250    1 930
+   1.0:        11 680    9 848    8 050    6 100    3 800    2 310
 
 ``T_MAX_table`` — maximum/afterburner thrust (``PWR`` = 100 %):
 
 .. code-block:: none
 
-   Mach\Alt:    0      10k    20k    30k    40k    50k    [lbf]
-   0.0:     20 000  15 000  10 800   7 165   4 000   2 500
-   0.6:     22 700  16 800  12 150   8 600   5 250   2 900
-   1.0:     28 885  20 950  14 700   9 500   5 700   3 570
-   …
+   Mach\Alt:        0      10k      20k      30k      40k      50k   [lbf]
+   0.0:        20 000   15 000   10 800    7 000    4 000    2 500
+   0.2:        21 420   15 700   11 225    7 323    4 435    2 600
+   0.4:        22 700   16 860   12 250    8 154    5 000    2 835
+   0.6:        24 240   18 910   13 760    9 285    5 700  3 215.3
+   0.8:        28 070   21 075   15 975   11 115    6 860    3 950
+   1.0:        28 885   23 319   18 300   13 484    8 642    5 057
 
 **Thrust interpolation law.** Given the bilinearly interpolated idle,
 military, and maximum thrust values at the current Mach and altitude:
