@@ -335,7 +335,7 @@ TEST_CASE("DAVE-ML check cases: what cannot be compared is a failure", "[daveml_
         { "valuejunk", "<signalValue>10.5<", "<signalValue>10.5x<", "is not a finite number" },
         { "internal", "<varID>f<", "<varID>g<", "not defined" },
         { "noinput", "<signalName>angle<", "<signalName>bias<", "no input of this name" },
-        { "nonfinite", "<apply><plus/><ci>f</ci><ci>b</ci></apply>", "<apply><divide/><ci>b</ci><cn>0</cn></apply>",
+        { "nonfinite", "<apply><plus/><ci>f</ci><ci>b</ci></apply>", "<apply><power/><cn>0</cn><cn>-1</cn></apply>",
             "is not finite" },
     }));
     CAPTURE(r.tag);
