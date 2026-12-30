@@ -50,10 +50,15 @@ namespace Aetherion::Px4Bridge {
         void setReal(const std::string& port, double value);
         /// @brief Copies the inputs of the spec from @p sources ("instance" -> FMU).
         void connect(const std::map<std::string, const Fmu*>& sources);
+        /// @brief The same for the inputs that are set once.
+        void connectInitial(const std::map<std::string, const Fmu*>& sources);
+        /// @brief Steps of the run in one step of this FMU.
+        [[nodiscard]] int every() const noexcept;
         void step(double t_s, double h_s);
 
     private:
         struct Impl;
+        void copy(const Inputs& inputs, const std::map<std::string, const Fmu*>& sources);
         std::unique_ptr<Impl> m;
     };
 

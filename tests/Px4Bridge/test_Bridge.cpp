@@ -81,7 +81,7 @@ TEST_CASE("Bridge: HOLD is the direct co-simulation, bit for bit", "[px4][bridge
     std::vector<std::array<double, 4>> direct;
     for (long k = 1; k <= kSteps; ++k) {
         const double t0 = static_cast<double>((k - 1) * 4000) / 1e6;
-        for (const auto& [in, from] : p.hold.inputs) pilot.setReal(in, plant.real(from.substr(from.find(':') + 1)));
+        for (const auto& [in, source] : p.hold.inputs) pilot.setReal(in, plant.real(source.from.substr(source.from.find(':') + 1)));
         pilot.step(t0, 0.004);
         for (const char* c : { "ctrl.el_deg", "ctrl.ail_deg", "ctrl.rdr_deg", "ctrl.pwr_pct" }) plant.setReal(c, pilot.real(c));
         plant.step(t0, 0.004);
@@ -224,6 +224,46 @@ TEST_CASE("Bridge: measurements from a decoder FMU, with the other channels idea
         run(vehicle, px4, o);
         CHECK(wrong == 0);
         CHECK(px4.fixes.size() == 1); // ideal
+    }
+    SECTION("a slow FMU measures at the start of its interval; conversions and initial inputs")
+    {
+        // A second test double, stepped every 10th step: its IMU outputs are its inputs at that moment.
+        FmuSpec slow = p.sensors[0];
+        slow.name = "slow";
+        slow.every = 10;
+        slow.inputs = { { "truth.f_x", "plant:out.lat_deg" }, { "truth.f_y", { "plant:out.T_K", 2.0, -273.15 } } };
+        slow.initialInputs = { { "truth.f_z", "plant:out.lat_deg" } };
+        p.sensors.insert(p.sensors.begin(), slow);
+        // The decoder sees the slow one's outputs, held between its steps.
+        p.sensors[1].inputs["truth.f_x"] = "slow:imu_f_x_m_s2";
+        p.sensors[1].inputs["truth.f_y"] = "slow:imu_f_y_m_s2";
+        p.sensors[1].inputs["truth.f_z"] = "slow:imu_f_z_m_s2";
+        Vehicle vehicle(p, PX4_BRIDGE_FMU_DIR);
+        const double lat0 = vehicle.plant().real("out.lat_deg");
+        double lat = lat0, held = 0.0, temperature = vehicle.plant().real("out.T_K"), heldTemperature = 0.0;
+        for (long k = 1; k <= 25; ++k) {
+            if ((k - 1) % 10 == 0) {
+                held = lat; // before the plant moves on
+                heldTemperature = 2.0 * temperature - 273.15;
+            }
+            const auto f = vehicle.step(k, nullptr).measurements.imu->specificForce_m_s2;
+            CAPTURE(k);
+            CHECK(f[0] == held);
+            CHECK(f[1] == heldTemperature);
+            CHECK(f[2] == lat0);
+            lat = vehicle.plant().real("out.lat_deg");
+            temperature = vehicle.plant().real("out.T_K");
+        }
+        CHECK(held != lat0);
+    }
+    SECTION("a slow FMU can only read the plant")
+    {
+        FmuSpec slow = p.sensors[0];
+        slow.name = "slow";
+        slow.every = 10;
+        slow.inputs["truth.p"] = "decoder:imu_p_rad_s";
+        p.sensors.push_back(slow);
+        REQUIRE_THROWS_WITH(Vehicle(p, PX4_BRIDGE_FMU_DIR), ContainsSubstring("decoder:imu_p_rad_s"));
     }
     SECTION("a skipped IMU sample")
     {

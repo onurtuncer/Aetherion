@@ -103,7 +103,35 @@ namespace Aetherion::Px4Bridge {
             return out;
         }
 
-        FmuSpec fmu(const Json& j, const std::string& where, const std::string& name, const std::string& source)
+        Inputs inputs(Object& fmu, const std::string& key, const std::string& source)
+        {
+            Inputs out;
+            const Json* list = fmu.find(key);
+            if (!list) return out;
+            if (!list->is_object())
+                throw std::runtime_error(std::format("profile: '{}' must be an object", fmu.path(key)));
+            for (const auto& [port, value] : list->items()) {
+                const std::string where = fmu.path(key + "." + port);
+                InputSource from;
+                if (value.is_string())
+                    from.from = value.get<std::string>();
+                else {
+                    Object o(value, where);
+                    from = { o.get<std::string>("from"), o.get<double>("scale", 1.0), o.get<double>("offset", 0.0) };
+                    o.finish();
+                }
+                if (from.from.find(':') == std::string::npos) {
+                    if (source.empty())
+                        throw std::runtime_error(std::format("profile: '{}' must be written as \"instance:port\"", where));
+                    from.from = source + ":" + from.from;
+                }
+                out[port] = from;
+            }
+            return out;
+        }
+
+        FmuSpec fmu(const Json& j, const std::string& where, const std::string& name, const std::string& source,
+            bool sensor = false)
         {
             Object o(j, where);
             FmuSpec f;
@@ -111,14 +139,12 @@ namespace Aetherion::Px4Bridge {
             f.file = o.get<std::string>("fmu");
             f.minVersion = o.get<std::string>("min_version", "");
             if (const Json* p = o.find("parameters")) f.parameters = parameters(*p, o.path("parameters"));
-            f.inputs = o.get<std::map<std::string, std::string>>("inputs", {});
-            for (auto& [port, from] : f.inputs)
-                if (from.find(':') == std::string::npos) {
-                    if (source.empty())
-                        throw std::runtime_error(
-                            std::format("profile: '{}' must be written as \"instance:port\"", o.path("inputs." + port)));
-                    from = source + ":" + from;
-                }
+            f.inputs = inputs(o, "inputs", source);
+            if (sensor) {
+                f.initialInputs = inputs(o, "initial_inputs", source);
+                f.every = o.get<int>("every", 1);
+                if (f.every < 1) throw std::runtime_error(std::format("profile: '{}' must be at least 1", o.path("every")));
+            }
             o.finish();
             return f;
         }
@@ -194,7 +220,7 @@ namespace Aetherion::Px4Bridge {
             p.date = s.get<double>("date");
             p.seed = s.get<std::uint32_t>("seed");
             if (const Json* list = s.find("fmus"))
-                for (const Json& j : *list) p.sensors.push_back(fmu(j, std::format("sensors.fmus[{}]", p.sensors.size()), "", ""));
+                for (const Json& j : *list) p.sensors.push_back(fmu(j, std::format("sensors.fmus[{}]", p.sensors.size()), "", "", true));
             p.decoder = s.get<std::string>("decoder", "");
             s.finish();
         }
@@ -212,6 +238,10 @@ namespace Aetherion::Px4Bridge {
         const bool decoderListed = std::ranges::any_of(p.sensors, [&](const FmuSpec& f) { return f.name == p.decoder; });
         if (needsDecoder && !decoderListed)
             throw std::runtime_error("profile: a channel from \"fmu\" needs 'sensors.decoder' to name one of 'sensors.fmus'");
+
+        for (const FmuSpec& f : p.sensors)
+            if (f.name == p.decoder && f.every != 1)
+                throw std::runtime_error("profile: the decoder must be stepped with the run, without 'every'");
 
         if (const Json* scenarios = o.find("scenarios"))
             for (const auto& [name, instances] : scenarios->items()) {

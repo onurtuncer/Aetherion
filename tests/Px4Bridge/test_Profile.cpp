@@ -36,7 +36,7 @@ TEST_CASE("Profile: the F-16 profile says what the contract page says", "[px4][p
     CHECK((p.actuators[1].port == "ctrl.el_deg" && p.actuators[1].scale == -25.0));
     CHECK((p.actuators[2].port == "ctrl.rdr_deg" && p.actuators[2].scale == -30.0));
     CHECK((p.actuators[3].port == "ctrl.pwr_pct" && p.actuators[3].scale == 100.0 && !p.actuators[3].fromTrim));
-    CHECK(p.hold.inputs.at("fb.alt_m") == "plant:out.alt_m");
+    CHECK(p.hold.inputs.at("fb.alt_m").from == "plant:out.alt_m");
 }
 
 TEST_CASE("Profile: a scenario adds its parameters", "[px4][profile]")
@@ -84,6 +84,41 @@ TEST_CASE("Profile: mistakes are named", "[px4][profile]")
     {
         j["schema"] = 2;
         refused("schema 2");
+    }
+}
+
+TEST_CASE("Profile: a slow sensor with converted and initial inputs", "[px4][profile]")
+{
+    auto j = f16();
+    j["sensors"]["fmus"] = nlohmann::json::parse(R"([{"name": "gps", "fmu": "gps.fmu", "every": 25,
+        "inputs": {"t_degC": {"from": "plant:out.T_K", "offset": -273.15}, "p_Pa": "plant:out.P_Pa"},
+        "initial_inputs": {"yaw_deg": {"from": "plant:out.yaw_rad", "scale": 57.3}}}])");
+    const auto refused = [&](const std::string& why) {
+        REQUIRE_THROWS_WITH(parseProfile(j.dump()), ContainsSubstring(why));
+    };
+    SECTION("as written")
+    {
+        const Profile p = parseProfile(j.dump());
+        const FmuSpec& gps = p.sensors.at(0);
+        CHECK(gps.every == 25);
+        CHECK((gps.inputs.at("t_degC").from == "plant:out.T_K" && gps.inputs.at("t_degC").offset == -273.15));
+        CHECK((gps.inputs.at("p_Pa").scale == 1.0 && gps.inputs.at("p_Pa").offset == 0.0));
+        CHECK(gps.initialInputs.at("yaw_deg").scale == 57.3);
+    }
+    SECTION("less than one step")
+    {
+        j["sensors"]["fmus"][0]["every"] = 0;
+        refused("sensors.fmus[0].every");
+    }
+    SECTION("a slow decoder")
+    {
+        j["sensors"]["decoder"] = "gps";
+        refused("decoder must be stepped with the run");
+    }
+    SECTION("misspelt conversion")
+    {
+        j["sensors"]["fmus"][0]["inputs"]["t_degC"]["ofset"] = 1.0;
+        refused("inputs.t_degC.ofset");
     }
 }
 

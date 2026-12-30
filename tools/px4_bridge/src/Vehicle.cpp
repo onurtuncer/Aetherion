@@ -153,10 +153,16 @@ namespace Aetherion::Px4Bridge {
         p->set_value(value);
     }
 
-    void Fmu::connect(const std::map<std::string, const Fmu*>& sources)
+    int Fmu::every() const noexcept { return m->spec.every; }
+    void Fmu::connect(const std::map<std::string, const Fmu*>& sources) { copy(m->spec.inputs, sources); }
+    void Fmu::connectInitial(const std::map<std::string, const Fmu*>& sources) { copy(m->spec.initialInputs, sources); }
+
+    void Fmu::copy(const Inputs& inputs, const std::map<std::string, const Fmu*>& sources)
     {
         auto& in = m->properties();
-        for (const auto& [port, from] : m->spec.inputs) {
+        for (const auto& [port, input] : inputs) {
+            const std::string& from = input.from;
+            const bool converted = input.scale != 1.0 || input.offset != 0.0;
             const auto colon = from.find(':');
             const auto it = sources.find(from.substr(0, colon));
             const std::string out = from.substr(colon + 1);
@@ -166,7 +172,11 @@ namespace Aetherion::Px4Bridge {
                     name(), port, from));
             auto& source = it->second->m->properties();
             if (auto *a = in.get_real_property(port), *b = source.get_real_property(out); a && b)
-                a->set_value(b->get_value());
+                a->set_value(converted ? input.scale * b->get_value() + input.offset : b->get_value());
+            else if (converted)
+                throw std::runtime_error(std::format("FMU '{}': '{}' has a scale or an offset, so '{}' must be a Real port "
+                                                     "on both sides",
+                    name(), port, from));
             else if (auto* c = in.get_int_property(port), *d = source.get_int_property(out); c && d)
                 c->set_value(d->get_value());
             else if (auto* e = in.get_bool_property(port), *f = source.get_bool_property(out); e && f)
@@ -207,7 +217,10 @@ namespace Aetherion::Px4Bridge {
             if (m_byName.contains(spec.name))
                 throw std::runtime_error(std::format("two FMUs are called '{}'", spec.name));
             m_sensors.push_back(std::make_unique<Fmu>(spec, directory));
-            m_sensors.back()->connect(m_byName); // checks the connections; the values are set again in the first step
+            // Checks the connections; the inputs are set again before the first step, the initial ones are not.
+            auto& sensor = *m_sensors.back();
+            sensor.connect(sensor.every() > 1 ? std::map<std::string, const Fmu*>{ { "plant", m_plant.get() } } : m_byName);
+            sensor.connectInitial(m_byName);
             m_byName[spec.name] = m_sensors.back().get();
         }
         if (!profile.decoder.empty()) {
@@ -262,15 +275,24 @@ namespace Aetherion::Px4Bridge {
             m_state.inputs.clear();
             for (const auto& a : m_profile.actuators) m_state.inputs[a.port] = m_hold->real(a.port);
         }
+        // Slow FMUs measure at the start of their interval.
+        std::map<std::string, const Fmu*> stepped{ { "plant", m_plant.get() } };
+        for (const auto& sensor : m_sensors)
+            if (sensor->every() > 1 && (k - 1) % sensor->every() == 0) {
+                sensor->connect(stepped);
+                sensor->step(t0, sensor->every() * h);
+            }
+
         for (const auto& [port, value] : m_state.inputs) m_plant->setReal(port, value);
         m_plant->step(t0, h);
         m_state.truth = readTruth();
 
-        // Outputs may read what an earlier sensor of the list has just produced.
-        std::map<std::string, const Fmu*> stepped{ { "plant", m_plant.get() } };
+        // Each may read what an earlier one of the list has just produced.
         for (const auto& sensor : m_sensors) {
-            sensor->connect(stepped);
-            sensor->step(t0, h);
+            if (sensor->every() == 1) {
+                sensor->connect(stepped);
+                sensor->step(t0, h);
+            }
             stepped[sensor->name()] = sensor.get();
         }
         if (m_ideal) m_ideal->sample(k, m_state.truth);
