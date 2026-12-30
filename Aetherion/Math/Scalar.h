@@ -12,7 +12,11 @@
 #include <limits>
 #include <cmath>
 
+#include <Aetherion/Config.h>
+
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 
 // Scalar layer of the Math component (ADR-0001, ADR-0003, ADR-0004): CppAD scalar detection, AD-friendly
 // elementary functions and conditional expressions, and the small-angle-safe SO(3)/SE(3) coefficients.
@@ -33,21 +37,26 @@ namespace Aetherion::Math {
     // with AD<CppAD::cg::CG<double>>, for which a trait limited to AD<double>
     // sent sqrt_s/sin_s/cos_s/abs_s to std:: (a compile error) and every
     // condexp_* to a C++ ternary -- a branch frozen at the taping point.
+#if AETHERION_HAS_AD
     template <class Base>
     struct is_cppad_ad<CppAD::AD<Base>> : std::true_type
     {};
+#endif
 
     template <class T>
     inline constexpr bool is_cppad_ad_v = is_cppad_ad<std::decay_t<T>>::value;
 
     // -------------------- AD-friendly elementary functions --------------------
     // (Use CppAD versions for AD, std for plain doubles.)
+    //
+    // The AD branches call sin(x), CondExpLt(...) unqualified: argument-dependent lookup finds the CppAD overload,
+    // and the header names no CppAD function that an AD-free build (AETHERION_HAS_AD == 0) would not have.
 
     template <class S>
     [[nodiscard]] inline S sin_s(const S& x)
     {
         if constexpr (is_cppad_ad_v<S>)
-            return CppAD::sin(x);
+            return sin(x);
         else
             return std::sin(x);
     }
@@ -56,7 +65,7 @@ namespace Aetherion::Math {
     [[nodiscard]] inline S cos_s(const S& x)
     {
         if constexpr (is_cppad_ad_v<S>)
-            return CppAD::cos(x);
+            return cos(x);
         else
             return std::cos(x);
     }
@@ -65,7 +74,7 @@ namespace Aetherion::Math {
     [[nodiscard]] inline S sqrt_s(const S& x)
     {
         if constexpr (is_cppad_ad_v<S>)
-            return CppAD::sqrt(x);
+            return sqrt(x);
         else
             return std::sqrt(x);
     }
@@ -74,9 +83,18 @@ namespace Aetherion::Math {
     [[nodiscard]] inline S abs_s(const S& x)
     {
         if constexpr (is_cppad_ad_v<S>)
-            return CppAD::abs(x);
+            return abs(x);
         else
             return std::abs(x);
+    }
+
+    template <class S>
+    [[nodiscard]] inline S atan2_s(const S& y, const S& x)
+    {
+        if constexpr (is_cppad_ad_v<S>)
+            return atan2(y, x);
+        else
+            return std::atan2(y, x);
     }
 
     // -------------------- Positive guard for sqrt(x + tiny) --------------------
@@ -110,7 +128,7 @@ namespace Aetherion::Math {
     [[nodiscard]] inline S condexp_lt(const S& lhs, const S& rhs, const S& t, const S& f)
     {
         if constexpr (is_cppad_ad_v<S>)
-            return CppAD::CondExpLt(lhs, rhs, t, f);
+            return CondExpLt(lhs, rhs, t, f);
         else
             return (lhs < rhs) ? t : f;
     }
@@ -119,7 +137,7 @@ namespace Aetherion::Math {
     [[nodiscard]] inline S condexp_le(const S& lhs, const S& rhs, const S& t, const S& f)
     {
         if constexpr (is_cppad_ad_v<S>)
-            return CppAD::CondExpLe(lhs, rhs, t, f);
+            return CondExpLe(lhs, rhs, t, f);
         else
             return (lhs <= rhs) ? t : f;
     }
@@ -128,7 +146,7 @@ namespace Aetherion::Math {
     [[nodiscard]] inline S condexp_gt(const S& lhs, const S& rhs, const S& t, const S& f)
     {
         if constexpr (is_cppad_ad_v<S>)
-            return CppAD::CondExpGt(lhs, rhs, t, f);
+            return CondExpGt(lhs, rhs, t, f);
         else
             return (lhs > rhs) ? t : f;
     }
@@ -137,7 +155,7 @@ namespace Aetherion::Math {
     [[nodiscard]] inline S condexp_ge(const S& lhs, const S& rhs, const S& t, const S& f)
     {
         if constexpr (is_cppad_ad_v<S>)
-            return CppAD::CondExpGe(lhs, rhs, t, f);
+            return CondExpGe(lhs, rhs, t, f);
         else
             return (lhs >= rhs) ? t : f;
     }

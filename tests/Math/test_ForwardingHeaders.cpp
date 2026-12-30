@@ -5,6 +5,7 @@
 // Compatibility check for ADR-0001: every legacy include path of a header that moved into Aetherion::Math still
 // compiles, and yields the same entities as the Math path.
 
+#include <Aetherion/Config.h>
 #include <catch2/catch_test_macros.hpp>
 
 #include <type_traits>
@@ -31,6 +32,7 @@ TEST_CASE("Forwarding headers expose the Math entities", "[math][forwarding]")
     CHECK((R * R.transpose() - Eigen::Matrix3d::Identity()).norm() < 1e-12);
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("Legacy Core spellings of the scalar helpers name the Math entities", "[math][forwarding]")
 {
     namespace Core = Aetherion::ODE::RKMK::Core;
@@ -53,3 +55,4 @@ TEST_CASE("Legacy Core spellings of the scalar helpers name the Math entities", 
     CHECK(&Core::so3_ABC<double> == &M::so3_ABC<double>);
     CHECK(&Core::so3_Qcoeffs<double> == &M::so3_Qcoeffs<double>);
 }
+#endif

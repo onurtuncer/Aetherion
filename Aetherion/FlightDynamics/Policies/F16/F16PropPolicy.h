@@ -43,11 +43,13 @@
 #include <Aetherion/Environment/GeometricAltitude.h>
 #include <Aetherion/Environment/WGS84.h>
 #include <Aetherion/Environment/detail/MathWrappers.h>
+#include <Aetherion/ODE/RKMK/Core/TapeCoordinates.h>
 #include <Aetherion/Spatial/Wrench.h>
 #include <Aetherion/Math/Lie/SE3.h>
 
 #include <Eigen/Dense>
 #include <memory>
+#include <vector>
 
 namespace Aetherion::FlightDynamics {
 
@@ -132,6 +134,13 @@ namespace Aetherion::FlightDynamics {
             visit(m_gust.u_mps);
             visit(m_gust.v_mps);
             visit(m_gust.w_mps);
+        }
+
+        /// @brief Names of the above, in the same order. Throttle is a fraction.
+        [[nodiscard]] static std::vector<ODE::RKMK::Core::TapeCoordinate> tapeCoordinates()
+        {
+            return { { "throttle", "1", "", { 0 }, 100.0 }, { "gust_u", "m/s", "body", { 1 } },
+                { "gust_v", "m/s", "body", { 2 } }, { "gust_w", "m/s", "body", { 3 } } };
         }
 
         /// @brief True when @p other puts the same constants on a tape: the

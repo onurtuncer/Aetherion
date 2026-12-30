@@ -16,6 +16,7 @@
 //
 // Links only Aetherion::Math (ADR-0001).
 
+#include <Aetherion/Config.h>
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
@@ -26,7 +27,9 @@
 #include <numbers>
 #include <vector>
 
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 
 #include <Eigen/Dense>
 
@@ -433,6 +436,7 @@ TEST_CASE("SE3: the wrong side is detected (negative control for the sign of the
     CHECK((SE3d::dexp_inv_left(xt) * Jl - Identity(6)).norm() > 1e-2);
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("SE3: dexp_inv on AD scalars records and differentiates through both switches",
     "[math][adr0003][se3][dexp][ad]")
 {
@@ -484,6 +488,7 @@ TEST_CASE("SE3: dexp_inv on AD scalars records and differentiates through both s
         CHECK(jacErr < 1e-6);
     }
 }
+#endif
 
 // ------------------------------------------------------------------------------------------------------------
 // SE_2(3)

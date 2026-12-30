@@ -281,6 +281,12 @@ ctest --test-dir build
 
 CI checks this on a checkout without submodules (the *Estimator-only build* workflow).
 
+### Without CppAD
+
+`-DAETHERION_WITH_AD=OFF` builds without CppAD: no implicit integrators, trim solver or plant FMUs, but the
+double-precision models, the explicit RK4 stepper and the estimator remain. See
+[How to build without CppAD](doc/howto/build_without_ad.rst).
+
 ### Windows — Visual Studio
 
 1. Open **Visual Studio**

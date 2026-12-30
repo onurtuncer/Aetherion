@@ -394,3 +394,25 @@ untouched. ctest in `out/build/windows-release`: 760/760.
 - [ ] Reduce the climb at the handover (about 265 m).
 - [ ] Hemerion's sensor and GNC FMUs through a profile (in Hemerion).
 - [ ] 1-cosine gust, wind that varies with height, altitude-scheduled turbulence.
+
+## ADR-0007: build without CppAD (done 2026-12-30)
+
+- [x] `AETHERION_WITH_AD=OFF`: no CppAD searched for, linked, installed or asked
+      of a consumer. The explicit stepper, the policies, DAVE-ML and the
+      estimator remain.
+- [x] CI job `ad_free`, include and link checks with negative fixtures.
+- [ ] A Newton and trim Jacobian without tapes, if AD-free builds ever need the
+      implicit integrators (a separate ADR).
+
+## ADR-0011 and ADR-0012: derivative of a step (started 2026-12-30)
+
+- [x] `linearize()` on `RadauIIA_RKMK_ProductSE3` and `SixDoFStepper`: step,
+      status, layout, `A()`, `B()`, `P()`, `forward`, `reverse`. Every F-16
+      column agrees with differences of complete steps.
+- [x] Gust no longer skipped when it is zero (`AirRelative.h`): the branch hid
+      it from the tape. Trajectories unchanged.
+- [ ] `linearize()` for `ExplicitRK4` and `RadauIIA_RKMK_SE3`.
+- [ ] Memory figures and a benchmark in the repository (with ADR-0017).
+- [ ] Checkpointing for long adjoint sweeps.
+- [ ] Tables with a breakpoint at symmetric trim have no derivative there;
+      ADR-0016 (smooth interpolation) decides what to do about it.

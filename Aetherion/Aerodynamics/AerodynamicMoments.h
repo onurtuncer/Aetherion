@@ -32,13 +32,13 @@
 // Notes:
 // - No `if` branches; intended for use with CppAD::AD<...>.
 // - Uses the same Vec3 and SpeedFromVelocity helpers as AerodynamicAngles.h.
-// - Uses explicit CppAD math to avoid MSVC overload ambiguity.
+// - Uses the helpers of Math/Scalar.h to avoid MSVC overload ambiguity.
 //
 
 #pragma once
 
 #include <array>
-#include <cppad/cppad.hpp>
+#include <Aetherion/Math/Scalar.h>
 
 #include "Aetherion/Aerodynamics/Math.h"
 #include "Aetherion/Aerodynamics/AerodynamicAngles.h"

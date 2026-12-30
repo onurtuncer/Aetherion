@@ -36,7 +36,7 @@ namespace Aetherion::Aerodynamics {
         const Scalar& eps = Scalar(1e-12))
     {
         const Scalar Tpos = SmoothMax0(temperature_K, eps);
-        return CppAD::sqrt(gamma * R * Tpos);
+        return ::Aetherion::Math::sqrt_s(gamma * R * Tpos);
     }
 
     /// @brief Speed of sound from static pressure and density: a = sqrt(gamma * p / rho).
@@ -57,7 +57,7 @@ namespace Aetherion::Aerodynamics {
         const Scalar& eps = Scalar(1e-12))
     {
         const Scalar p_over_rho = SafeDivide(pressure_Pa, density_kg_m3, eps);
-        return CppAD::sqrt(gamma * p_over_rho);
+        return ::Aetherion::Math::sqrt_s(gamma * p_over_rho);
     }
 
     /// @brief Mach number from airspeed and speed of sound: M = V / a.

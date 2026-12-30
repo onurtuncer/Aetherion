@@ -18,7 +18,12 @@
 #pragma once
 
 #include <Eigen/Dense>
+#include <Aetherion/Config.h>
 #include <Aetherion/Math/Lie/SE3.h>
+
+#if AETHERION_HAS_AD
+#include <cppad/cppad.hpp>
+#endif
 
 namespace Aetherion::RigidBody {
 
@@ -47,8 +52,7 @@ namespace Aetherion::RigidBody {
 
     using StateD = State<double>;
 
-#if __has_include(<cppad/cppad.hpp>)
-#include <cppad/cppad.hpp>
+#if AETHERION_HAS_AD
     using StateAD = State<CppAD::AD<double>>;
 #endif
 

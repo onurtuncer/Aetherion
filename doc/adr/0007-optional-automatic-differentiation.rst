@@ -4,7 +4,7 @@
 ADR-0007: Optional automatic differentiation (AETHERION_WITH_AD)
 ================================================================
 
-:Status: Proposed, not implemented
+:Status: Accepted, implemented (see :ref:`adr-0007-status`)
 :Date: 2026-12-21
 :Depends on: :ref:`adr-0001`, :ref:`adr-0004`
 :Amends: :ref:`adr-0004` (CppAD becomes a build capability, not a hard dependency)
@@ -149,6 +149,36 @@ Acceptance and enforcement
   ``CppAD::`` uses outside AD-only components, and AD-free code paths that
   quietly substitute a different derivative method.
 
-Evidence: none yet; this ADR is proposed. The ``AETHERION_BUILD_DYNAMICS``
-option and the ADR-0001 component guards are the baseline this
-mechanism follows.
+Evidence: see the next section.
+
+.. _adr-0007-status:
+
+Implementation status
+---------------------
+
+2026-12-30 (:doc:`../howto/build_without_ad`):
+
+* ``AETHERION_WITH_AD``, ``<Aetherion/Config.h>``, the vcpkg feature ``ad`` and
+  the installed ``Aetherion_WITH_AD`` are as decided. No ``__has_include`` test
+  for CppAD is left. The option is declared in ``cmake/VcpkgToolchain.cmake``,
+  not in ``AetherionOptions.cmake``, because the vcpkg feature is chosen before
+  ``project()``.
+* ``SixDoFStepper`` stays available with the explicit integrator. Only its
+  default is refused, by a ``static_assert``.
+* The other AD-only headers stop with ``#error`` (``Math/RequireAD.h``) rather
+  than ``static_assert``: a missing ``cppad.hpp`` ends the compilation before a
+  ``static_assert`` would be reached.
+* ``find_package`` accepts ``AD`` as a component, which fails on an AD-free
+  installation.
+* ``check_dependencies.py`` rejects a CppAD include that an AD-free build would
+  reach, and ``aetherion_check_component_graph()`` rejects a link to
+  ``CppAD::cppad``. Both have negative fixtures.
+* The job ``ad_free`` builds, tests, installs and consumes the tree on a machine
+  without CppAD, including two sources that must not compile.
+
+Results (GCC 13 Release): 692 tests pass without CppAD and 881 with it. A
+consumer of each installation, which steps a tumbling body for a second with the
+explicit integrator and evaluates the atmosphere and the aerodynamic force,
+prints the same bits. With CppAD, six example trajectories and the F-16 FMU, calm
+and in turbulence, are identical to those before the change. One test,
+``test_feedthrough_ecos``, could not be linked on that machine and is left to CI.

@@ -75,6 +75,10 @@ The components, and what each one brings with it:
    * - ``FMU``
      - nothing
      - the FMU helper targets
+   * - ``AD``
+     - nothing
+     - no target; found if the installation was built with CppAD
+       (:doc:`build_without_ad`)
 
 Every target is named ``Aetherion::<Component>``. Each component defines its
 own ``Aetherion_<Component>_FOUND`` variable.

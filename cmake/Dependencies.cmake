@@ -11,10 +11,13 @@ endif()
 # ------------------------------------------------------------------------------
 # CppAD -- provided by vcpkg on every platform (see vcpkg.json and cmake/VcpkgToolchain.cmake), or by any prefix on
 # CMAKE_PREFIX_PATH when the build is configured with -DAETHERION_USE_VCPKG=OFF. cmake/FindCppAD.cmake defines the
-# CppAD::cppad imported target; CppAD ships no CMake package configuration of its own.
+# CppAD::cppad imported target; CppAD ships no CMake package configuration of its own. Not searched for with
+# AETHERION_WITH_AD=OFF (ADR-0007).
 # ------------------------------------------------------------------------------
-find_package(CppAD MODULE REQUIRED)
-message(STATUS "Using CppAD ${CppAD_VERSION}: ${CppAD_LIBRARY}")
+if(AETHERION_WITH_AD)
+  find_package(CppAD MODULE REQUIRED)
+  message(STATUS "Using CppAD ${CppAD_VERSION}: ${CppAD_LIBRARY}")
+endif()
 
 # ------------------------------------------------------------------------------
 # CppADCodeGen -- host-side only (AETHERION_WITH_CPPADCG, vcpkg feature "codegen"). Header-only and shipped without a

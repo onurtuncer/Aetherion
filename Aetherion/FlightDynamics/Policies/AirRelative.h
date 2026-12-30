@@ -19,16 +19,16 @@
 //     v_rel     = v_B - R^T (omega_E x r) - R^T R_ECEF->ECI(t) v_wind_ECEF - v_gust_B
 //     omega_air = omega_B - R^T omega_E - omega_gust_B
 //
-// Calm air is bit-identical to a policy without the wind and gust terms: the
-// subtractions are skipped when the vectors are zero, so nothing changes
-// numerically and nothing extra lands on an AD tape.
+// Calm air is bit-identical to a policy without the wind and gust terms. The
+// steady wind is a constant of a run: its subtraction is skipped when it is
+// zero, and nothing for it lands on an AD tape.
 //
 // The six gust components are read as tape parameters
-// (ODE/RKMK/Core/TapeParameters.h), and the "is there a gust" test is made on
-// the scalar type. On an ordinary tape that is the constant and the plain
-// comparison it always was. On a tape kept from one step to the next the gust
-// is a dynamic parameter and the test is recorded, so a gust that appears or
-// vanishes re-records the tape instead of going unnoticed.
+// (ODE/RKMK/Core/TapeParameters.h) and always subtracted. Subtracting a zero
+// gust returns the same bits, so no test for it is needed; the one there was
+// left the gust off the tape in calm air, where the derivative of a step with
+// respect to it (ADR-0011) then came out as zero, and had the tape recorded
+// again whenever a gust appeared or died out.
 // ------------------------------------------------------------------------------
 
 #pragma once
@@ -78,11 +78,9 @@ namespace Aetherion::FlightDynamics {
         const S gust_u = ODE::RKMK::Core::TapeParameter<S>(gust.u_mps);
         const S gust_v = ODE::RKMK::Core::TapeParameter<S>(gust.v_mps);
         const S gust_w = ODE::RKMK::Core::TapeParameter<S>(gust.w_mps);
-        if (gust_u != S(0.0) || gust_v != S(0.0) || gust_w != S(0.0)) {
-            v_rel(0) -= gust_u;
-            v_rel(1) -= gust_v;
-            v_rel(2) -= gust_w;
-        }
+        v_rel(0) -= gust_u;
+        v_rel(1) -= gust_v;
+        v_rel(2) -= gust_w;
         return v_rel;
     }
 
@@ -102,11 +100,9 @@ namespace Aetherion::FlightDynamics {
         const S gust_p = ODE::RKMK::Core::TapeParameter<S>(gust.p_rad_s);
         const S gust_q = ODE::RKMK::Core::TapeParameter<S>(gust.q_rad_s);
         const S gust_r = ODE::RKMK::Core::TapeParameter<S>(gust.r_rad_s);
-        if (gust_p != S(0.0) || gust_q != S(0.0) || gust_r != S(0.0)) {
-            omega_B(0) -= gust_p;
-            omega_B(1) -= gust_q;
-            omega_B(2) -= gust_r;
-        }
+        omega_B(0) -= gust_p;
+        omega_B(1) -= gust_q;
+        omega_B(2) -= gust_r;
         return omega_B;
     }
 

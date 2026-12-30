@@ -108,9 +108,9 @@ if(AETHERION_ENABLE_MUTATION_TESTING AND (NOT AETHERION_BUILD_TESTS OR BUILD_DOC
   message(FATAL_ERROR "Mutation testing requires AETHERION_BUILD_TESTS=ON and BUILD_DOCS=OFF.")
 endif()
 
-if(AETHERION_BUILD_PX4_BRIDGE AND NOT (AETHERION_BUILD_FMUS AND AETHERION_BUILD_DYNAMICS))
-  message(FATAL_ERROR "AETHERION_BUILD_PX4_BRIDGE=ON needs AETHERION_BUILD_FMUS=ON and AETHERION_BUILD_DYNAMICS=ON: \
-the bridge drives the plant FMUs.")
+if(AETHERION_BUILD_PX4_BRIDGE AND NOT (AETHERION_BUILD_FMUS AND AETHERION_BUILD_DYNAMICS AND AETHERION_WITH_AD))
+  message(FATAL_ERROR "AETHERION_BUILD_PX4_BRIDGE=ON needs AETHERION_BUILD_FMUS=ON, AETHERION_BUILD_DYNAMICS=ON and \
+AETHERION_WITH_AD=ON: the bridge drives the plant FMUs.")
 endif()
 
 # Coverage instrumentation requires tests to be built.
@@ -123,6 +123,14 @@ endif()
 # ==============================================================================
 # Summary
 # ==============================================================================
+
+# Components that record tapes at run time (ADR-0007). The simulation layer, its examples and the plant FMUs step with
+# the implicit Radau IIA integrator.
+if(NOT AETHERION_WITH_AD AND AETHERION_BUILD_DYNAMICS)
+  message(
+    STATUS "[Aetherion] Disabled because AETHERION_WITH_AD=OFF: Radau IIA integrators, SixDoFStepper, TrimSolver, "
+           "TwoStageRocketSimulator, FMUs F16Plant and TwoStageRocket, examples except EkfReplay")
+endif()
 
 if(NOT AETHERION_BUILD_DYNAMICS)
   foreach(_aetherion_option AETHERION_BUILD_SIMULATION AETHERION_BUILD_FMUS AETHERION_BUILD_EXAMPLES)
@@ -143,6 +151,7 @@ message(STATUS "  C++ standard             : 23")
 message(STATUS "")
 message(STATUS "  Build targets")
 message(STATUS "    Shared library         : ${AETHERION_BUILD_SHARED}")
+message(STATUS "    Automatic diff. (CppAD): ${AETHERION_WITH_AD}")
 message(STATUS "    Dynamics               : ${AETHERION_BUILD_DYNAMICS}")
 message(STATUS "    Simulation layer       : ${AETHERION_BUILD_SIMULATION}")
 message(STATUS "    FMUs                   : ${AETHERION_BUILD_FMUS}")

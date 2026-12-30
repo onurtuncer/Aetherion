@@ -10,6 +10,9 @@
     "ecos",
     "MAVLink"
   ],
+  "generated_headers": [
+    "Aetherion/Config.h"
+  ],
   "enforced_scopes": [
     "public",
     "src"

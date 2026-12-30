@@ -6,11 +6,14 @@
 // License-Filename: LICENSE
 // ------------------------------------------------------------------------------
 
+#include <Aetherion/Config.h>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
 
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 #include <cmath>
 #include <numbers>
 #include <vector>
@@ -135,6 +138,7 @@ TEST_CASE("MakeLaunchStateECI - equator straight up, zero roll", "[coordinate][l
 // 4. CppAD: r0 sensitivity w.r.t altitude (h)
 // ============================================================================
 
+#if AETHERION_HAS_AD
 TEST_CASE("MakeLaunchStateECI - CppAD derivatives w.r.t altitude", "[coordinate][launch][CppAD][altitude]")
 {
     using AD = CppAD::AD<double>;
@@ -191,11 +195,13 @@ TEST_CASE("MakeLaunchStateECI - CppAD derivatives w.r.t altitude", "[coordinate]
     REQUIRE(J_ad[1] == Approx(dr_fd[1]).epsilon(1e-6));
     REQUIRE(J_ad[2] == Approx(dr_fd[2]).epsilon(1e-6));
 }
+#endif
 
 // ============================================================================
 // 5. CppAD: direction sensitivity w.r.t azimuth and zenith
 // ============================================================================
 
+#if AETHERION_HAS_AD
 TEST_CASE("MakeLaunchStateECI - CppAD derivatives of dir0_eci w.r.t azimuth, zenith",
     "[coordinate][launch][CppAD][direction]")
 {
@@ -266,3 +272,4 @@ TEST_CASE("MakeLaunchStateECI - CppAD derivatives of dir0_eci w.r.t azimuth, zen
     REQUIRE(J_ad[4] == Approx(ddir_daz_fd[2]).epsilon(1e-5));  // d(dir_z)/daz
     REQUIRE(J_ad[5] == Approx(ddir_dzen_fd[2]).epsilon(1e-5)); // d(dir_z)/dzen
 }
+#endif

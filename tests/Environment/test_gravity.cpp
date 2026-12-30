@@ -6,16 +6,26 @@
 // License-Filename: LICENSE
 // ------------------------------------------------------------------------------
 
+#include <Aetherion/Config.h>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
 
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 #include <vector>
 #include <cmath>
 #include <numbers>
 
 #include <Aetherion/Environment/Gravity.h>
+
+// The scalars every value test runs with.
+#if AETHERION_HAS_AD
+#define AETHERION_TEST_SCALARS double, CppAD::AD<double>
+#else
+#define AETHERION_TEST_SCALARS double
+#endif
 
 using Catch::Approx;
 using Aetherion::Environment::CentralGravity;
@@ -24,7 +34,9 @@ using Aetherion::Environment::Vec3;
 
 // Helpers to extract doubles from scalars
 inline static double ToDouble(double x) { return x; }
+#if AETHERION_HAS_AD
 inline static double ToDouble(const CppAD::AD<double>& x) { return CppAD::Value(x); }
+#endif
 
 // Norm of a Vec3<double>
 inline static double Norm(const Vec3<double>& v)
@@ -93,7 +105,7 @@ TEST_CASE("CentralGravity - surface magnitude & direction", "[gravity][central]"
 
 TEMPLATE_TEST_CASE("CentralGravity - values for Scalar=double and AD<double>",
     "[gravity][central][template]",
-    double, CppAD::AD<double>)
+    AETHERION_TEST_SCALARS)
 {
     using Scalar = TestType;
 
@@ -145,6 +157,7 @@ central_gravity_fd_jacobian(const Vec3<double>& r0, double h)
     return J;
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("CentralGravity - CppAD Jacobian vs finite differences",
     "[gravity][central][CppAD][derivatives]")
 {
@@ -191,6 +204,7 @@ TEST_CASE("CentralGravity - CppAD Jacobian vs finite differences",
         }
     }
 }
+#endif
 
 // ============================================================================
 // 4. J2: reduces to central gravity when J2 = 0
@@ -246,7 +260,7 @@ TEST_CASE("J2 - perturbation is small relative to central gravity",
 
 TEMPLATE_TEST_CASE("J2 - values for Scalar=double and AD<double>",
     "[gravity][J2][template]",
-    double, CppAD::AD<double>)
+    AETHERION_TEST_SCALARS)
 {
     using Scalar = TestType;
 
@@ -299,6 +313,7 @@ j2_fd_jacobian(const Vec3<double>& r0, double h)
     return J;
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("J2 - CppAD Jacobian vs finite differences",
     "[gravity][J2][CppAD][derivatives]")
 {
@@ -346,3 +361,4 @@ TEST_CASE("J2 - CppAD Jacobian vs finite differences",
         }
     }
 }
+#endif

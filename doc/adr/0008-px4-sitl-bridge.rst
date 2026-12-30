@@ -90,7 +90,8 @@ Build and dependencies
 ~~~~~~~~~~~~~~~~~~~~~~
 
 * ``option(AETHERION_BUILD_PX4_BRIDGE ... OFF)``. It requires
-  ``AETHERION_BUILD_FMUS=ON``. The default build and the installed package
+  ``AETHERION_BUILD_FMUS=ON`` and ``AETHERION_WITH_AD=ON`` (ADR-0007: the plant
+  FMUs need tapes). The default build and the installed package
   are unchanged.
 * MAVLink enters as the generated C headers only, pinned to a commit under
   ``vendor/mavlink``. The generated code is MIT licensed.

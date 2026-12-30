@@ -8,26 +8,28 @@ add_executable(
   test_rigidBody
   test_AerodynamicWrench.cpp
   test_GravitationalWrench.cpp
-  test_SixDofStepper.cpp
+  test_ExplicitStepper.cpp
   test_SE3StateInit.cpp
   test_Config.cpp
-  test_SpatialInertiaSignConvention.cpp
   test_SpatialInertiaContract.cpp
-  test_GravityWrenchOrigin.cpp
-  test_ConvergenceOrder.cpp
-  test_ConstraintDrift.cpp
-  test_ManifoldFactorial.cpp)
+  test_GravityWrenchOrigin.cpp)
+
+# These step with the implicit integrator (ADR-0007).
+if(AETHERION_WITH_AD)
+  target_sources(
+    test_rigidBody
+    PRIVATE test_SixDofStepper.cpp
+            test_SpatialInertiaSignConvention.cpp
+            test_ConvergenceOrder.cpp
+            test_ConstraintDrift.cpp
+            test_ManifoldFactorial.cpp)
+endif()
 
 target_compile_features(test_rigidBody PRIVATE cxx_std_23)
 
 target_compile_options(test_rigidBody PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/bigobj>)
 
-target_link_libraries(
-  test_rigidBody
-  PRIVATE Aetherion
-          Catch2::Catch2WithMain
-          CppAD::cppad
-          Eigen3::Eigen)
+target_link_libraries(test_rigidBody PRIVATE Aetherion Catch2::Catch2WithMain Eigen3::Eigen)
 
 # The paper benchmarks write their CSVs into the EUCASS paper in the separate AetherionPapers repository, assumed to be
 # checked out next to this one.
