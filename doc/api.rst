@@ -114,6 +114,36 @@ scaling set, ``NewtonResult::r0_norm``, ``r_norm``, ``dx_norm`` and the
 integrators' ``residual_norm`` are reported in the scaled norm. Leaving both
 vectors empty keeps the behaviour of earlier versions exactly.
 
+**Derivative of a step** — ``RadauIIA_RKMK_ProductSE3::linearize`` and
+``SixDoFStepper::linearize`` return the step together with its derivative
+(:ref:`step_sensitivity`, :doc:`howto/linearize_step`). They need a Euclidean
+field that declares its tape parameters.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 60
+
+   * - Member of the result
+     - Meaning
+   * - ``step()``
+     - The nominal step, bit for bit that of ``step(...)``.
+   * - ``status()``, ``ok()``, ``diagnostics()``
+     - Whether there is a derivative; if not, why, and which coordinate.
+   * - ``layout()``
+     - Name, SI unit and frame of every row and column.
+   * - ``A()``, ``B()``, ``P()``
+     - Blocks for state, controls and parameters. Throw unless ``ok()``.
+   * - ``forward(a, b, c)``
+     - :math:`Aa+Bb+Pc` with one linear solve.
+   * - ``reverse(l)``
+     - :math:`A^{\mathsf T}l`, :math:`B^{\mathsf T}l`, :math:`P^{\mathsf T}l`
+       with one transposed solve.
+
+``SensitivityRequest`` holds the inputs and the limits: ``probe_radius``
+(default 10⁻⁶) and ``kink_tolerance`` (10⁻⁶) for the smoothness check,
+``solve.min_rcond`` (10⁻¹²) and ``solve.max_backward_error`` (10⁻¹²) for the
+linear solves.
+
 **Integrator concept hierarchy** — four C++20 concepts constrain every
 component of the integration stack:
 

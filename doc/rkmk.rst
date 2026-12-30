@@ -577,6 +577,81 @@ The nonlinearities enter through :math:`\exp(\eta_i)` and :math:`\dexp^{-1}_{-\e
 (plus whatever nonlinearities are in :math:`\Omega` and :math:`f`). This is exactly
 where algorithmic differentiation (e.g. CppAD) is helpful.
 
+.. _step_sensitivity:
+
+The derivative of a step
+------------------------
+
+A Jacobian of the equations of motion says how the *rates* change with the
+state. It does not say how the *state after a step* changes, because it leaves
+out what happens inside the step. Shooting methods, parameter identification and
+covariance propagation need the latter, for the step that is actually flown.
+
+What is differentiated
+^^^^^^^^^^^^^^^^^^^^^^
+
+Write one step as :math:`X_+ = \Phi_h(X, u, p)` with :math:`X = (g, y) \in
+SE(3)\times\R^n`. A pose has no components that can be varied independently, so
+it is perturbed on the right, in body axes, and the change of the result is read
+in the chart of the nominal result:
+
+.. math::
+
+   F(a,b,c) = \Phi_h(X\oplus a,\,u+b,\,p+c)\ominus X_+ ,\qquad
+   [A\;B\;P] = DF(0,0,0),
+
+with :math:`X\oplus(\xi,\eta)=(g\operatorname{Exp}\xi,\,y+\eta)` and
+:math:`X'\ominus X=(\operatorname{Log}(g^{-1}g'),\,y'-y)`.
+
+Rows and state columns are rotation [rad], translation [m] in body axes, then
+:math:`y`. A stored quaternion therefore gives three columns, not four. For a
+body moving with constant twist, the pose block is
+:math:`\operatorname{Ad}_{G^{-1}}` of the step's increment :math:`G`: the start
+perturbation carried along to the end.
+
+Because the charts of consecutive steps meet at the same state, derivatives
+compose by multiplication: two steps give :math:`A_2A_1`, and a parameter shared
+by both gives :math:`A_2P_1+P_2`.
+
+How it is computed
+^^^^^^^^^^^^^^^^^^
+
+An implicit step solves :math:`R(Z,q)=0` for its stages :math:`Z` and then forms
+the result :math:`H(Z,q)`, where :math:`q=(a,b,c)`. The derivative follows from
+the equations at the accepted stages, not from the Newton iterations that found
+them:
+
+.. math::
+
+   K w = -R_q v,\quad DF\,v = H_q v + H_Z w
+   \qquad\text{and}\qquad
+   K^{\mathsf T}\mu = H_Z^{\mathsf T}\lambda,\quad
+   DF^{\mathsf T}\lambda = H_q^{\mathsf T}\lambda - R_q^{\mathsf T}\mu ,
+
+with :math:`K=R_Z`. The first pair gives the effect of one perturbation, the
+second the gradient of one output; both use the same factorization of :math:`K`.
+Newton's last factorization is not used, because it belongs to an earlier
+iterate. The error of the derivative is of the size of the stage error, so a
+loose Newton tolerance gives a loose derivative.
+
+When there is no derivative
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+A step can be computed at points where it cannot be differentiated: on a
+breakpoint of a linear table, at a clamp, at the edge of an atmosphere layer.
+Automatic differentiation returns a number there all the same, the slope of
+whichever branch was taken. ``linearize`` looks a small distance to both sides
+along every coordinate. If a recorded comparison comes out differently, or the
+derivative jumps by an amount that does not shrink with the distance, it reports
+the step as not differentiable. The step itself is still good.
+
+The mass handed to the force models is held fixed during a step
+(``VectorField.h``), and so it is in the derivative: the mass column shows only
+the mass equation.
+
+:ref:`adr-0011` and :ref:`adr-0012` record the decisions;
+:doc:`howto/linearize_step` shows the use.
+
 Quaternion normalization vs. Lie-group integration
 --------------------------------------------------
 

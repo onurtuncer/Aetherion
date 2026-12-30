@@ -47,6 +47,8 @@
 #pragma once
 
 #include <concepts>
+#include <cstddef>
+#include <vector>
 
 #include <Eigen/Dense>
 
@@ -54,6 +56,7 @@
 #include <Aetherion/FlightDynamics/Policies/AeroPolicies.h>
 #include <Aetherion/FlightDynamics/Policies/PropulsionPolicies.h>
 #include <Aetherion/FlightDynamics/Policies/MassPolicies.h>
+#include <Aetherion/ODE/RKMK/Core/TapeCoordinates.h>
 #include <Aetherion/ODE/RKMK/Core/TapeParameters.h>
 #include <Aetherion/RigidBody/KinematicsXiField.h>
 #include <Aetherion/RigidBody/InertialParameters.h>
@@ -245,6 +248,27 @@ namespace Aetherion::RigidBody {
             aero.forEachTapeParameter(visit);
             thrust.forEachTapeParameter(visit);
             mass_model.forEachTapeParameter(visit);
+        }
+
+        /// @brief Names and SI units of the tape parameters, for the
+        ///        derivative of a step (ADR-0011). A policy that names none
+        ///        contributes none; a quantity two policies store under one
+        ///        name, such as the gust, is one coordinate.
+        [[nodiscard]] std::vector<ODE::RKMK::Core::TapeCoordinate> tapeCoordinates() const
+            requires ODE::RKMK::Core::TapeParameterised<Gravity> && ODE::RKMK::Core::TapeParameterised<Aero> && ODE::RKMK::Core::TapeParameterised<Thrust> && ODE::RKMK::Core::TapeParameterised<MassMdot>
+        {
+            std::vector<ODE::RKMK::Core::TapeCoordinate> all;
+            std::size_t offset = 0;
+            const auto add = [&](const auto& policy) {
+                if constexpr (requires { policy.tapeCoordinates(); })
+                    ODE::RKMK::Core::AppendTapeCoordinates(all, policy.tapeCoordinates(), offset);
+                policy.forEachTapeParameter([&offset](const double& /*value*/) { ++offset; });
+            };
+            add(gravity);
+            add(aero);
+            add(thrust);
+            add(mass_model);
+            return all;
         }
 
         /// @brief True when @p other would put the same constants on a tape, bit for bit.
