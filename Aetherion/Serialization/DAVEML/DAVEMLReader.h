@@ -29,8 +29,12 @@
 
 #pragma once
 
+#include <Aetherion/Serialization/DAVEML/DAVEMLImport.h>
+
+#include <limits>
 #include <string>
 #include <unordered_map>
+#include <vector>
 #include <stdexcept>
 
 namespace Aetherion::Serialization {
@@ -43,32 +47,41 @@ namespace Aetherion::Serialization {
     /// values.  Input variables can be set with @c setInput().
     ///
     /// Unit conversions are applied by @c getValueSI(); they cover:
-    ///   @c slugft2 → kg·m², @c slug → kg, @c ft → m, @c pct → dimensionless.
+    /// the units listed in doc/daveml.rst; any other is an error.
     class DAVEMLReader
     {
     public:
         /// @brief Load and parse the given DAVE-ML file.
-        /// @throws std::runtime_error  if the file cannot be opened or parsed.
-        explicit DAVEMLReader(const std::string& path);
+        ///
+        /// Unless @p mode is Unchecked the file is validated (ADR-0014) and one
+        /// with lookup tables is rejected, since this reader would skip them.
+        /// @throws DAVEMLImportError  if the file is rejected.
+        /// @throws std::runtime_error if a calculation is outside this reader's subset.
+        explicit DAVEMLReader(const std::string& path, DAVEMLImportMode mode = DAVEMLImportMode::Strict);
 
-        /// @brief Returns the initial value in the units declared in the file.
+        /// @brief Returns the current value in the units declared in the file.
         /// @throws std::out_of_range   if @p varID is not found.
+        /// @throws std::runtime_error  if it has no value yet: an input without
+        ///         an initialValue, or something calculated from one (strict mode).
         double getValue(const std::string& varID) const;
 
         /// @brief Returns the value converted to SI units.
         ///
-        /// Conversion table:
-        ///   slugft2 → × 1.355 817 948  (kg·m²)
-        ///   slug    → × 14.593 902 937 (kg)
-        ///   ft      → × 0.3048         (m)
-        ///   pct     → × 0.01
-        ///   all other units → × 1.0    (assumed already SI or dimensionless)
-        ///
+        /// The known units are listed in doc/daveml.rst. SI and dimensionless
+        /// units convert by 1, percent by 0.01, degrees to radians.
         /// @throws std::out_of_range   if @p varID is not found.
+        /// @throws std::runtime_error  for a unit that is not known, in any mode:
+        ///         it used to be returned unconverted.
         double getValueSI(const std::string& varID) const;
 
-        /// @brief Override the value of an input variable (for re-evaluating
-        ///        calculated outputs).  Has no effect on constants.
+        /// @brief Returns the value converted to @p units.
+        /// @throws std::runtime_error if the file's units have another dimension.
+        double getValueIn(const std::string& varID, const std::string& units) const;
+
+        /// @brief Override the value of an input variable and re-evaluate what is
+        ///        calculated from it. The value is held to minValue / maxValue.
+        /// @throws std::out_of_range if @p varID is not found; ignored in
+        ///         Unchecked mode.
         void setInput(const std::string& varID, double value);
 
         /// @brief Returns @c true if the given @p varID exists in the file.
@@ -77,17 +90,27 @@ namespace Aetherion::Serialization {
         /// @brief Evaluate a simple MathML \<apply\> tree; returns the result.
         double evalMathML(const std::string& xml) const;
 
+        /// @brief Values read as zero because the file gives none (legacy mode).
+        [[nodiscard]] const std::vector<DAVEMLDiagnostic>& fallbacks() const noexcept { return m_fallbacks; }
+
         /// @brief Internal per-variable record — public for .cpp helper access.
         struct VarEntry
         {
             double value{ 0.0 };
             std::string units;
             bool isCalculated{ false };
+            bool hasValue{ false };
+            double minVal{ -std::numeric_limits<double>::infinity() };
+            double maxVal{ std::numeric_limits<double>::infinity() };
             std::string mathmlXml; ///< serialised MathML for re-evaluation
         };
 
     private:
+        const VarEntry& entry(const std::string& varID) const;
+
         std::unordered_map<std::string, VarEntry> m_vars;
+        DAVEMLImportMode m_mode;
+        std::vector<DAVEMLDiagnostic> m_fallbacks;
     };
 
 } // namespace Aetherion::Serialization

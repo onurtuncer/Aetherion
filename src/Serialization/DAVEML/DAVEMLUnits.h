@@ -6,7 +6,7 @@
 // License-Filename: LICENSE
 // ------------------------------------------------------------------------------
 //
-// DAVEMLUnits.h -- private table of the unit strings the check runner converts.
+// DAVEMLUnits.h -- private table of the unit strings that can be converted.
 // ------------------------------------------------------------------------------
 
 #pragma once
@@ -38,6 +38,7 @@ namespace Aetherion::Serialization::DAVEMLDetail {
         Unit{ "rad_s", { 0, 0, -1, 1 }, 1.0 },
         Unit{ "deg_s", { 0, 0, -1, 1 }, kRadPerDeg },
         Unit{ "sec", { 0, 0, 1, 0 }, 1.0 },
+        Unit{ "kg_s", { 1, 0, -1, 0 }, 1.0 },
         Unit{ "m", { 0, 1, 0, 0 }, 1.0 },
         Unit{ "ft", { 0, 1, 0, 0 }, 0.3048 },
         Unit{ "m2", { 0, 2, 0, 0 }, 1.0 },
@@ -49,11 +50,21 @@ namespace Aetherion::Serialization::DAVEMLDetail {
         Unit{ "slug", { 1, 0, 0, 0 }, 14.593902937206364 },
         Unit{ "kgm2", { 1, 2, 0, 0 }, 1.0 },
         Unit{ "slugft2", { 1, 2, 0, 0 }, 1.355817948329279 },
+        Unit{ "slug*ft^2", { 1, 2, 0, 0 }, 1.355817948329279 },
+        Unit{ "slug-ft2", { 1, 2, 0, 0 }, 1.355817948329279 },
         Unit{ "N", { 1, 1, -2, 0 }, 1.0 },
         Unit{ "lbf", { 1, 1, -2, 0 }, 4.448221615260751 },
         Unit{ "Nm", { 1, 2, -2, 0 }, 1.0 },
         Unit{ "ftlbf", { 1, 2, -2, 0 }, 1.355817948329279 },
     };
+
+    /// Factor to the SI unit of the same dimension, or nothing if the string is unknown.
+    inline std::optional<double> toSIFactor(std::string_view units)
+    {
+        const auto it = std::ranges::find(kUnits, units, &Unit::name);
+        if (it == kUnits.end()) return std::nullopt;
+        return it->toSI;
+    }
 
     /// Factor that takes a value in @p from to @p to. Identical strings need no
     /// table entry; otherwise both must be known and have the same dimension.

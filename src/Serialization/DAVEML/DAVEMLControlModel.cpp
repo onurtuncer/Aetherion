@@ -8,10 +8,34 @@
 
 #include <Aetherion/Serialization/DAVEML/DAVEMLControlModel.h>
 
+#include <array>
+
 namespace Aetherion::Serialization {
 
-    DAVEMLControlModel::DAVEMLControlModel(const std::string& path)
-        : m_impl(path)
+    namespace {
+
+        constexpr std::array kInputs{
+            DAVEMLPort{ "throttle", "frac" }, DAVEMLPort{ "longStk", "frac" }, DAVEMLPort{ "latStk", "frac" },
+            DAVEMLPort{ "pedal", "frac" }, DAVEMLPort{ "sasOn", "nd" }, DAVEMLPort{ "apOn", "nd" },
+            DAVEMLPort{ "altCmd", "ft" }, DAVEMLPort{ "keasCmd", "nmi_h" },
+            DAVEMLPort{ "latOffset", "ft", false }, DAVEMLPort{ "baseChiCmd", "deg", false },
+            DAVEMLPort{ "altMsl", "ft" }, DAVEMLPort{ "Vequiv", "nmi_h" }, DAVEMLPort{ "alpha", "deg" },
+            DAVEMLPort{ "beta", "deg" }, DAVEMLPort{ "phi", "deg" }, DAVEMLPort{ "theta", "deg" },
+            DAVEMLPort{ "psi", "deg" }, DAVEMLPort{ "pb", "rad_s" }, DAVEMLPort{ "qb", "rad_s" },
+            DAVEMLPort{ "rb", "rad_s" }, DAVEMLPort{ "throttleTrim", "frac" }, DAVEMLPort{ "longStkTrim", "frac" },
+            DAVEMLPort{ "ownshipN_deg", "deg", false }, DAVEMLPort{ "ownshipE_deg", "deg", false },
+            DAVEMLPort{ "circlePoleSW", "nd", false }
+        };
+        constexpr std::array kOutputs{
+            DAVEMLPort{ "el", "deg" }, DAVEMLPort{ "ail", "deg" }, DAVEMLPort{ "rdr", "deg" },
+            DAVEMLPort{ "PWR", "pct" }
+        };
+
+    } // namespace
+
+    DAVEMLControlModel::DAVEMLControlModel(const std::string& path, DAVEMLImportMode mode)
+        : m_impl(path, mode)
+        , m_binding(m_impl.bind("DAVEMLControlModel", kInputs, kOutputs))
     {}
 
     DAVEMLControlModel::Outputs
@@ -19,6 +43,7 @@ namespace Aetherion::Serialization {
     {
         std::unordered_map<std::string, double> vars;
         vars.reserve(64);
+        for (const auto& id : m_binding.zeroInputs) vars[id] = 0.0;
 
         // ── Pilot controls ────────────────────────────────────────────────────────
         vars["throttle"] = in.throttle_frac;

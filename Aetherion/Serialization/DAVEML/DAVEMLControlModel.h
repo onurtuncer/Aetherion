@@ -104,8 +104,17 @@ namespace Aetherion::Serialization {
         // ── Construction ──────────────────────────────────────────────────────────
 
         /// @brief Parse the DAVE-ML control / GNC file and build the evaluation graph.
-        /// @throws std::runtime_error on XML parse failure or missing data.
-        explicit DAVEMLControlModel(const std::string& path);
+        ///
+        /// The file must declare every input and output above in the units
+        /// given. Five inputs are optional, because only one of the two bundled
+        /// files has them: latOffset and baseChiCmd (F16_control.dml),
+        /// ownshipN_deg, ownshipE_deg and circlePoleSW (F16_gnc.dml). A value
+        /// supplied for one the file does not declare has no effect.
+        /// @throws DAVEMLImportError if the file is rejected or does not fit.
+        explicit DAVEMLControlModel(const std::string& path, DAVEMLImportMode mode = DAVEMLImportMode::Strict);
+
+        /// @brief What was replaced by zero; empty unless loaded in legacy mode.
+        [[nodiscard]] const DAVEMLBinding& binding() const noexcept { return m_binding; }
 
         // ── Evaluation ────────────────────────────────────────────────────────────
 
@@ -116,6 +125,7 @@ namespace Aetherion::Serialization {
 
     private:
         DAVEMLAeroModel m_impl; ///< Shared evaluator (parses DML, runs topo eval)
+        DAVEMLBinding m_binding;
     };
 
 } // namespace Aetherion::Serialization

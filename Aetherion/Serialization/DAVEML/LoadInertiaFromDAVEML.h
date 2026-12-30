@@ -22,8 +22,10 @@
 //   DYCG   - CG offset, y (RT  positive) [ft → m]
 //   DZCG   - CG offset, z (DN  positive) [ft → m]
 //
-// If a varID is absent the corresponding field defaults to zero (e.g. for
-// symmetric aircraft where Ixy = Iyz = 0 are not listed).
+// XMASS, XIXX, XIYY and XIZZ are required. A product of inertia or CG offset
+// that is absent is zero (e.g. for symmetric aircraft where Ixy = Iyz = 0 are
+// not listed). Units must have the dimension of the field; the ones above are
+// those of the F-16 file.
 //
 // Optional: supply an override for any DAVE-ML input variable (e.g. to
 // evaluate the F-16 inertia at a specific CG position).
@@ -32,8 +34,10 @@
 #pragma once
 
 #include <Aetherion/RigidBody/InertialParameters.h>
+#include <Aetherion/Serialization/DAVEML/DAVEMLImport.h>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace Aetherion::Serialization {
 
@@ -44,10 +48,15 @@ namespace Aetherion::Serialization {
     ///                 evaluating calculated outputs (e.g. @c {"CG_PCT_MAC", 35.0}).
     ///                 The values are interpreted in the units declared in the file.
     /// @return         InertialParameters populated in SI units.
-    /// @throws std::runtime_error  if the file cannot be read or a required
-    ///                             varID evaluation fails.
+    /// @param mode     In legacy mode a missing required varID is zero.
+    /// @param fallbacks If given, receives one entry per value replaced by zero.
+    /// @throws std::runtime_error  if the file is rejected (DAVEMLImportError), a
+    ///                             required varID is missing, or units do not fit.
+    /// @throws std::out_of_range   if @p inputs names a variable the file lacks.
     RigidBody::InertialParameters LoadInertiaFromDAVEML(
         const std::string& path,
-        const std::unordered_map<std::string, double>& inputs = {});
+        const std::unordered_map<std::string, double>& inputs = {},
+        DAVEMLImportMode mode = DAVEMLImportMode::Strict,
+        std::vector<DAVEMLDiagnostic>* fallbacks = nullptr);
 
 } // namespace Aetherion::Serialization

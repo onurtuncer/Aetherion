@@ -43,6 +43,7 @@
 
 #include <limits>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 #include <unordered_map>
@@ -91,18 +92,36 @@ namespace Aetherion::Serialization {
 
         /// @brief Parse the DAVE-ML aero file and build the evaluation graph.
         /// @throws std::runtime_error  on XML parse failure or missing data.
-        /// Does not validate the file against the import profile: a missing
-        /// input or output reads as zero. New code should ask for
-        /// DAVEMLImportMode::Strict.
-        explicit DAVEMLAeroModel(const std::string& path);
-
-        /// @brief Build the model in the given import mode (ADR-0014).
         ///
-        /// Strict rejects a file outside the profile, and the model then
-        /// requires every input that has no initialValue and every output of
-        /// evaluate(): what the other mode reads as zero is an error.
-        /// @throws DAVEMLImportError  in strict mode, listing every violation.
-        DAVEMLAeroModel(const std::string& path, DAVEMLImportMode mode);
+        /// The file is validated against the import profile unless @p mode is
+        /// Unchecked (ADR-0014). An input without an initialValue must then be
+        /// supplied to every evaluation.
+        /// @throws DAVEMLImportError  if the file is rejected, listing every violation.
+        explicit DAVEMLAeroModel(const std::string& path, DAVEMLImportMode mode = DAVEMLImportMode::Strict);
+
+        // ── Binding ───────────────────────────────────────────────────────────────
+
+        /// @brief Check the variables an adapter exchanges with this file, once,
+        ///        when the adapter is built.
+        ///
+        /// @p inputs are what the adapter supplies, @p outputs what it reads.
+        /// Reported are: a required port the file does not declare, a port whose
+        /// units in the file differ from the adapter's, and an input the file
+        /// needs that the adapter does not supply.
+        /// @param adapter Name used in the message.
+        /// @throws DAVEMLImportError in strict mode for any of them; in legacy
+        ///         mode for a unit mismatch only, the rest being returned.
+        [[nodiscard]] DAVEMLBinding bind(std::string_view adapter, std::span<const DAVEMLPort> inputs,
+            std::span<const DAVEMLPort> outputs) const;
+
+        /// @brief Bind the ports of evaluate(): the nine F-16 inputs, the six
+        ///        coefficients and the reference geometry. Adapters built on
+        ///        evaluate() call this so that an unfit file fails when they are
+        ///        constructed; evaluate() itself fails in the same way.
+        [[nodiscard]] DAVEMLBinding bindAero() const;
+
+        /// @brief Findings of the import; empty in Unchecked mode.
+        [[nodiscard]] const DAVEMLImportReport& importReport() const noexcept { return m_report; }
 
         // ── Reference geometry (read from file) ───────────────────────────────────
         [[nodiscard]] double srefFt2() const noexcept { return m_srefFt2; } ///< Reference wing area [ft²]
@@ -150,6 +169,7 @@ namespace Aetherion::Serialization {
         struct EvalStep
         {
             std::string varID;
+            std::string units;
             std::string mathmlXml; ///< non-empty when type == Calc or OutputCalc
             bool isTable{ false };
             bool isInput{ false };
@@ -186,7 +206,10 @@ namespace Aetherion::Serialization {
         std::unordered_map<std::string, BpVec> m_bps;        ///< bpID → breakpoints
         std::unordered_map<std::string, GridTable> m_tables; ///< varID → table
         std::vector<EvalStep> m_steps;                       ///< topo-sorted graph
-        bool m_strict{ false };                              ///< a missing value is an error, not zero
+        DAVEMLImportMode m_mode;                             ///< how missing values are treated
+        DAVEMLImportReport m_report;                         ///< what the import found
+        std::vector<std::string> m_aeroZeroInputs;           ///< legacy fallbacks of evaluate()
+        std::string m_aeroUnfit;                             ///< why evaluate() cannot be used; empty if it can
 
         /// Evaluate step @p k into @p vars.
         template <class S>

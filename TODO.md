@@ -380,8 +380,7 @@ untouched. ctest in `out/build/windows-release`: 760/760.
       1e-5, for double and for a replayed CppAD tape (GCC 13 Release). A 1e-5
       error seeded in `cz`, in the table or in the reference value, fails the
       nominal shot and names the signal.
-- [ ] Bind the adapters' outputs at load, and make an SI request for an unknown
-      unit an error (`DAVEMLReader::getValueSI` returns it unconverted).
-- [ ] Legacy mode that reports each fallback.
-- [ ] Move the production callers (F-16 and rocket models, propulsion and
-      control wrappers, `DAVEMLReader`, FMUs) to strict import.
+- [x] Adapters bind their inputs and outputs, with units, at construction; an SI
+      request for an unknown unit is an error.
+- [x] Legacy mode that reports each fallback.
+- [x] Strict import is the default, so every production caller uses it.

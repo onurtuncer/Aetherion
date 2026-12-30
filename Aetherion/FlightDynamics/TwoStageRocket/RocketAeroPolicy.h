@@ -47,6 +47,7 @@
 #include <Aetherion/Math/Lie/SE3.h>
 
 #include <Eigen/Dense>
+#include <array>
 #include <memory>
 #include <numbers>
 #include <unordered_map>
@@ -74,10 +75,14 @@ namespace Aetherion::Examples::TwoStageRocket {
 
         RocketAeroPolicy() = default;
 
+        /// @throws Serialization::DAVEMLImportError if the file lacks one of the
+        ///         ports below or declares it in other units.
         explicit RocketAeroPolicy(
             const std::shared_ptr<const Serialization::DAVEMLAeroModel>& model)
             : m_model(model)
-        {}
+        {
+            if (m_model) m_binding = m_model->bind("RocketAeroPolicy", kInputs, kOutputs);
+        }
 
         // ── Environment (optional; defaults to calm air on a standard day) ────────
 
@@ -149,6 +154,7 @@ namespace Aetherion::Examples::TwoStageRocket {
             }
 
             std::unordered_map<std::string, S> vars;
+            for (const auto& id : m_binding.zeroInputs) vars[id] = S(0);
             vars["alpha"] = alpha_deg;
             vars["beta"] = beta_deg;
             const auto c = m_model->evaluateRaw<S>(std::move(vars));
@@ -192,7 +198,16 @@ namespace Aetherion::Examples::TwoStageRocket {
         }
 
     private:
+        using Port = Serialization::DAVEMLPort;
+        static constexpr std::array kInputs{ Port{ "alpha", "deg" }, Port{ "beta", "deg" } };
+        static constexpr std::array kOutputs{
+            Port{ "totalCoefficientOfLift", "nd" }, Port{ "totalCoefficientOfDrag", "nd" },
+            Port{ "aeroBodyForceCoefficient_Y", "nd" }, Port{ "aeroBodyMomentCoefficient_Pitch", "nd" },
+            Port{ "aeroBodyMomentCoefficient_Yaw", "nd" }
+        };
+
         std::shared_ptr<const Serialization::DAVEMLAeroModel> m_model;
+        Serialization::DAVEMLBinding m_binding;
         Eigen::Vector3d m_windECEF{ Eigen::Vector3d::Zero() }; ///< Steady wind, ECEF [m/s]
         Environment::AtmosphereOffsets m_atm{};                ///< ISA + dT, dP_sl
     };

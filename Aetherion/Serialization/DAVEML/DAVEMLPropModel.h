@@ -37,7 +37,9 @@
 #pragma once
 
 #include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
+#include <array>
 #include <string>
+#include <utility>
 
 namespace Aetherion::Serialization {
 
@@ -74,9 +76,15 @@ namespace Aetherion::Serialization {
         // ── Construction ──────────────────────────────────────────────────────────
 
         /// @brief Load and parse the DAVE-ML propulsion file.
-        explicit DAVEMLPropModel(const std::string& path)
-            : m_engine(path)
+        /// @throws DAVEMLImportError if the file is rejected, or does not declare
+        ///         the ports below in these units.
+        explicit DAVEMLPropModel(const std::string& path, DAVEMLImportMode mode = DAVEMLImportMode::Strict)
+            : m_engine(path, mode)
+            , m_binding(m_engine.bind("DAVEMLPropModel", kInputs, kOutputs))
         {}
+
+        /// @brief What was replaced by zero; empty unless loaded in legacy mode.
+        [[nodiscard]] const DAVEMLBinding& binding() const noexcept { return m_binding; }
 
         // ── Evaluation ────────────────────────────────────────────────────────────
 
@@ -86,6 +94,7 @@ namespace Aetherion::Serialization {
         Outputs<S> evaluate(const Inputs<S>& in) const
         {
             std::unordered_map<std::string, S> vars;
+            for (const auto& id : m_binding.zeroInputs) vars[id] = S(0.0);
             vars["PWR"] = in.pwr_pct;
             vars["ALT"] = in.alt_ft;
             vars["RMACH"] = in.mach;
@@ -115,7 +124,16 @@ namespace Aetherion::Serialization {
         }
 
     private:
+        static constexpr std::array kInputs{
+            DAVEMLPort{ "PWR", "pct" }, DAVEMLPort{ "ALT", "ft" }, DAVEMLPort{ "RMACH", "nd" }
+        };
+        static constexpr std::array kOutputs{
+            DAVEMLPort{ "FEX", "lbf" }, DAVEMLPort{ "FEY", "lbf" }, DAVEMLPort{ "FEZ", "lbf" },
+            DAVEMLPort{ "TEL", "ftlbf" }, DAVEMLPort{ "TEM", "ftlbf" }, DAVEMLPort{ "TEN", "ftlbf" }
+        };
+
         DAVEMLAeroModel m_engine; ///< General DAVE-ML evaluation engine
+        DAVEMLBinding m_binding;
     };
 
 } // namespace Aetherion::Serialization

@@ -62,7 +62,7 @@ DAVEMLReader
 A **lightweight, zero-dependency XML reader** for ``.dml`` files that
 contain only constant ``<variableDef>`` elements and simple MathML
 arithmetic (no gridded tables, no ``<piecewise>`` branching, no
-comparisons).
+comparisons). A file with tables is rejected.
 
 *Supported MathML operators:*
 ``<times>``, ``<plus>``, ``<minus>``, ``<divide>``, ``<power>``,
@@ -92,17 +92,22 @@ Key methods:
    * - Method
      - Description
    * - ``getValue(varID)``
-     - Return the variable's value in its native (file) units.
+     - Return the variable's value in its native (file) units. Throws if the
+       file gives it none and it has not been set.
    * - ``getValueSI(varID)``
      - Return the value after converting to SI
-       (slug→kg, slug·ft²→kg·m², ft→m, pct→–).
+       by the table below. Throws for a unit that is not in it.
+   * - ``getValueIn(varID, units)``
+     - Return the value converted to ``units``. Throws if the dimensions
+       differ.
    * - ``setInput(varID, value)``
      - Override an input variable and re-evaluate all downstream
-       calculated variables that depend on it.
+       calculated variables that depend on it. Throws if the file does not
+       declare it.
    * - ``hasVar(varID)``
      - Return ``true`` if the identifier is present in the file.
 
-Unit conversion factors applied by ``getValueSI``:
+Units known to ``getValueSI`` and ``getValueIn``:
 
 .. list-table::
    :header-rows: 1
@@ -114,15 +119,31 @@ Unit conversion factors applied by ``getValueSI``:
    * - ``slug``
      - kg
      - 14.593 902 937
-   * - ``slugft2``
+   * - ``slugft2``, ``slug*ft^2``, ``slug-ft2``
      - kg·m²
      - 1.355 817 948
-   * - ``ft``
-     - m
-     - 0.304 8
+   * - ``ft``, ``ft2``
+     - m, m²
+     - 0.304 8, 0.304 8²
+   * - ``ft_s``, ``nmi_h``
+     - m/s
+     - 0.304 8, 1852/3600
+   * - ``lbf``
+     - N
+     - 4.448 221 615
+   * - ``ftlbf``
+     - N·m
+     - 1.355 817 948
+   * - ``deg``, ``deg_s``
+     - rad, rad/s
+     - π/180
    * - ``pct``
      - (dimensionless)
      - 0.01
+   * - ``nd``, ``frac``, ``rad``, ``rad_s``, ``sec``, ``m``, ``m2``, ``m_s``,
+       ``kg``, ``kgm2``, ``kg_s``, ``N``, ``Nm``
+     - the same
+     - 1
 
 
 .. _daveml_aero:
@@ -495,9 +516,10 @@ does, and is independent of the revision of any model file.
 
 ``ValidateDAVEML(path)`` checks a file against the profile and returns a
 ``DAVEMLImportReport`` with every violation: element, identifier, offending
-value and reason. ``DAVEMLAeroModel(path, DAVEMLImportMode::Strict)`` runs the
-same check and throws ``DAVEMLImportError`` instead of building a model from a
-rejected file.
+value and reason. ``DAVEMLAeroModel``, ``DAVEMLPropModel``,
+``DAVEMLControlModel``, ``DAVEMLReader`` and ``LoadInertiaFromDAVEML`` run the
+same check when they load a file, and throw ``DAVEMLImportError`` for a
+rejected one.
 
 .. list-table:: Elements and attributes
    :header-rows: 1
@@ -601,27 +623,68 @@ treats it as a required input.
 
 No DTD validation is performed and nothing is fetched from the network.
 
-.. list-table:: What a missing value does
+.. _daveml_binding:
+
+Binding and import modes
+------------------------
+
+A wrapper exchanges a fixed set of variables with its file, in fixed units.
+``DAVEMLAeroModel::bind`` checks them once, when the wrapper is constructed: a
+required variable the file does not declare, one it declares in units that are
+not numerically the same, and an input the file needs that the wrapper does not
+supply. ``DAVEMLPropModel``, ``DAVEMLControlModel``, ``RocketStageModel`` and
+``RocketAeroPolicy`` bind their own ports. ``F16AeroPolicy`` and ``TrimSolver``
+bind those of ``evaluate()``: its nine inputs, the six coefficients, and
+``sref`` [ft²], ``cbar`` [ft] and ``bspan`` [ft].
+
+.. list-table:: Variables that may be absent
    :header-rows: 1
-   :widths: 50 25 25
+   :widths: 30 35 35
+
+   * - Wrapper
+     - Variables
+     - Then
+   * - ``DAVEMLControlModel``
+     - ``latOffset``, ``baseChiCmd``, ``ownshipN_deg``, ``ownshipE_deg``,
+       ``circlePoleSW``
+     - the value in ``Inputs`` has no effect
+   * - ``LoadInertiaFromDAVEML``
+     - ``XIZX``, ``XIXY``, ``XIYZ``, ``DXCG``, ``DYCG``, ``DZCG``
+     - zero
+
+The import mode is the last constructor argument.
+
+.. list-table:: Import modes
+   :header-rows: 1
+   :widths: 34 22 22 22
 
    * - Case
-     - ``Strict``
+     - ``Strict`` (default)
+     - ``Legacy``
      - ``Unchecked``
-   * - Input not supplied, with ``initialValue``
+   * - File outside the profile
+     - throws
+     - throws
+     - read as far as it can be
+   * - Port in other units
+     - throws
+     - throws
+     - used unconverted
+   * - Required port or input missing
+     - throws
+     - zero, reported
+     - zero, unreported
+   * - Input with ``initialValue`` not supplied
      - ``initialValue``
      - ``initialValue``
-   * - Input not supplied, without ``initialValue``
-     - throws
-     - zero
-   * - Output of ``evaluate()`` not defined by the file
-     - throws
-     - zero
+     - ``initialValue``
 
-``Unchecked`` is what the one-argument constructor does. The F-16 and rocket
-models, the propulsion and control wrappers and the FMUs still use it;
-``DAVEMLReader`` has no strict mode. Moving them is the open part of
-:ref:`adr-0014`.
+What ``Legacy`` replaced is listed by ``binding().fallbacks`` of the wrapper,
+``fallbacks()`` of the reader, or the last argument of
+``LoadInertiaFromDAVEML``. A model loaded in that mode is not verified, even if
+its check cases pass. ``Unchecked`` exists for tests of the evaluator on
+fragments of a file. ``evaluateRaw`` has no wrapper, so outside ``Unchecked``
+it throws for any missing input that has no ``initialValue``.
 
 .. _daveml_check_cases:
 

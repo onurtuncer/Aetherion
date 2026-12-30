@@ -121,7 +121,9 @@ namespace Aetherion::FlightDynamics {
             : m_aero(&aero)
             , m_prop(&prop)
             , m_xcg_ft(xcg_from_ac_ft)
-        {}
+        {
+            (void)aero.bindAero(); // throws if the file is not an aero model evaluate() can use
+        }
 
         /// @brief Trim on a non-standard day (ISA + dT, sea-level pressure offset).
         /// Must match the offsets given to the F16AeroPolicy the trim is used with.

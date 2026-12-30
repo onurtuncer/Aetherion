@@ -29,8 +29,16 @@ namespace Aetherion::Serialization {
     /// @brief How a file is taken in.
     enum class DAVEMLImportMode : std::uint8_t
     {
-        Strict,   ///< Validate against the profile; reject what it does not cover.
-        Unchecked ///< Historical behaviour: no validation, missing values read as zero.
+        /// Validate against the profile and reject what it does not cover. Every
+        /// input and output an adapter needs must be there. The default.
+        Strict,
+        /// Validate likewise, but let an adapter replace a missing input or
+        /// output by zero. Each replacement is reported in DAVEMLBinding.
+        /// It never admits an unsupported construct or a unit mismatch.
+        Legacy,
+        /// No validation; every missing value reads as zero, unreported. For
+        /// tests of the evaluator on fragments, not for models.
+        Unchecked
     };
 
     enum class DAVEMLSeverity : std::uint8_t
@@ -71,6 +79,21 @@ namespace Aetherion::Serialization {
 
     private:
         DAVEMLImportReport m_report;
+    };
+
+    /// @brief One variable an adapter exchanges with a file, in fixed units.
+    struct DAVEMLPort
+    {
+        std::string_view varID;
+        std::string_view units;
+        bool required{ true }; ///< false: the adapter documents what its absence means
+    };
+
+    /// @brief What binding an adapter to a file replaced by zero (Legacy only).
+    struct DAVEMLBinding
+    {
+        std::vector<std::string> zeroInputs;     ///< required by the file, not supplied by the adapter
+        std::vector<DAVEMLDiagnostic> fallbacks; ///< one warning per replaced input or output
     };
 
     /// @brief Check a file against the profile without building a model.
