@@ -150,7 +150,8 @@ namespace Aetherion::ODE::RKMK::Core {
             double largest = increment<double>(m_Z).template head<3>().norm();
             for (int i = 0; i < kStages; ++i) {
                 Eigen::Vector3d eta = Eigen::Vector3d::Zero();
-                for (Eigen::Index j = 0; j < kStages; ++j) eta += m_tableau.A(i, static_cast<int>(j)) * m_Z.template segment<3>(j * kState);
+                for (int j = 0; j < kStages; ++j)
+                    eta += m_tableau.A(i, j) * m_Z.template segment<3>(Eigen::Index{ j } * kState);
                 largest = std::max(largest, eta.norm());
             }
             return largest < std::numbers::pi;
