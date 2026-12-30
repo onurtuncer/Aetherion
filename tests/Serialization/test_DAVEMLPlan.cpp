@@ -1,0 +1,171 @@
+// ------------------------------------------------------------------------------
+// Project: Aetherion
+// Copyright(c) 2026, Onur Tuncer, PhD, Istanbul Technical University
+//
+// SPDX-License-Identifier: MIT
+// License-Filename: LICENSE
+// ------------------------------------------------------------------------------
+//
+// ADR-0015: a model evaluates the same whatever order its file declares things
+// in, an expression that is not selected cannot spoil a result, two uses of one
+// table keep limits of their own, and evaluations do not see each other.
+
+#include <Aetherion/Config.h>
+#include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+
+#if AETHERION_HAS_AD
+#include <cppad/cppad.hpp>
+#endif
+
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <random>
+#include <string>
+#include <system_error>
+#include <thread>
+#include <unordered_map>
+#include <vector>
+
+using namespace Aetherion::Serialization;
+using Catch::Matchers::ContainsSubstring;
+
+namespace {
+
+    using Raw = std::unordered_map<std::string, double>;
+
+    DAVEMLAeroModel load(const std::string& tag, const std::string& body)
+    {
+        const auto path = std::filesystem::temp_directory_path() / ("_ae_test_daveml_plan_" + tag + ".dml");
+        std::ofstream(path) << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<DAVEfunc>\n"
+                            << body << "\n</DAVEfunc>\n";
+        struct Remove
+        {
+            const std::filesystem::path& path;
+            ~Remove()
+            {
+                std::error_code ignored;
+                std::filesystem::remove(path, ignored);
+            }
+        } const remove{ path };
+        return DAVEMLAeroModel(path.string(), DAVEMLImportMode::Unchecked);
+    }
+
+    std::string input(const std::string& id)
+    {
+        return std::format(R"(<variableDef name="{0}" varID="{0}" units="nd"><isInput/></variableDef>)", id);
+    }
+    std::string calculated(const std::string& id, const std::string& math)
+    {
+        return std::format(R"(<variableDef name="{0}" varID="{0}" units="nd"><calculation><math>{1}</math></calculation></variableDef>)", id, math);
+    }
+    std::string binary(const std::string& op, const std::string& a, const std::string& b)
+    {
+        return std::format("<apply><{}/>{}{}</apply>", op, a, b);
+    }
+    std::string ci(const std::string& id) { return "<ci>" + id + "</ci>"; }
+
+    std::string joined(const std::vector<std::string>& parts)
+    {
+        std::string out;
+        for (const auto& p : parts) out += p + "\n";
+        return out;
+    }
+
+} // namespace
+
+TEST_CASE("DAVE-ML plan: the order of declaration does not matter", "[daveml_aero][plan]")
+{
+    // x -> c1 = x / 3 -> c2 = c1 / 3 + x -> ... : rounding shows any stale or repeated step.
+    constexpr int kLength = 12;
+    std::vector<std::string> parts{ input("x") };
+    for (int i = 1; i <= kLength; ++i) {
+        const std::string before = i == 1 ? "x" : std::format("c{}", i - 1);
+        parts.push_back(calculated(std::format("c{}", i),
+            binary("plus", binary("divide", ci(before), "<cn>3</cn>"), ci("x"))));
+    }
+    double expected = 0.7;
+    for (int i = 0; i < kLength; ++i) expected = expected / 3.0 + 0.7;
+
+    const auto evaluated = [&](const std::string& tag) {
+        const auto model = load(tag, joined(parts));
+        CHECK(model.evaluateRaw(Raw{ { "x", -4.0 } }).at("c12") != expected); // then with another input
+        return model.evaluateRaw(Raw{ { "x", 0.7 } }).at("c12");
+    };
+    CHECK(evaluated("forward") == expected);
+    std::ranges::reverse(parts);
+    CHECK(evaluated("backward") == expected);
+    std::mt19937 g(3);
+    for (int n = 0; n < 5; ++n) {
+        std::ranges::shuffle(parts, g);
+        CHECK(evaluated("shuffled") == expected);
+    }
+}
+
+TEST_CASE("DAVE-ML plan: an expression that is not selected is not evaluated", "[daveml_aero][plan]")
+{
+    // x > 0: 1 / x, otherwise 0; and the missing variable of the second piece is never read.
+    const auto model = load("inactive", input("x") + calculated("y", "<piecewise><piece>" + binary("divide", "<cn>1</cn>", ci("x")) + binary("gt", ci("x"), "<cn>0</cn>") + "</piece><piece>" + ci("ghost") + binary("lt", ci("x"), "<cn>-5</cn>") + "</piece><otherwise><cn>0</cn></otherwise></piecewise>"));
+    CHECK(model.evaluateRaw(Raw{ { "x", 4.0 } }).at("y") == 0.25);
+    CHECK(model.evaluateRaw(Raw{ { "x", 0.0 } }).at("y") == 0.0);
+    REQUIRE_THROWS_WITH(model.evaluateRaw(Raw{ { "x", -6.0 } }), ContainsSubstring("ghost"));
+
+#if AETHERION_HAS_AD
+    // The derivative at the point where the other branch would be infinite.
+    using AD = CppAD::AD<double>;
+    std::vector<AD> x{ 0.0 };
+    CppAD::Independent(x);
+    const std::vector<AD> y{ model.evaluateRaw(std::unordered_map<std::string, AD>{ { "x", x[0] } }).at("y") };
+    CppAD::ADFun<double> f(x, y);
+    CHECK(f.Reverse(1, std::vector<double>{ 1.0 })[0] == 0.0);
+#endif
+}
+
+TEST_CASE("DAVE-ML plan: two uses of one table keep limits of their own", "[daveml_aero][plan]")
+{
+    const std::string function = R"(<function name="{0}">
+        <independentVarRef varID="x" extrapolate="{1}"/><dependentVarRef varID="{0}"/>
+        <functionDefn><griddedTableRef gtID="square"/></functionDefn></function>)";
+    const auto model = load("shared", input("x") + R"(
+        <variableDef name="held" varID="held" units="nd"/><variableDef name="free" varID="free" units="nd"/>
+        <breakpointDef bpID="b"><bpVals>0, 1, 2</bpVals></breakpointDef>
+        <griddedTableDef gtID="square"><breakpointRefs><bpRef bpID="b"/></breakpointRefs>
+            <dataTable>0, 1, 4</dataTable></griddedTableDef>)" +
+                                          std::vformat(function, std::make_format_args("held", "neither")) + std::vformat(function, std::make_format_args("free", "both")));
+    const auto at = [&](double x) { return model.evaluateRaw(Raw{ { "x", x } }); };
+    CHECK((at(1.5).at("held") == 2.5 && at(1.5).at("free") == 2.5));
+    CHECK((at(3.0).at("held") == 4.0 && at(3.0).at("free") == 7.0));
+    CHECK((at(-1.0).at("held") == 0.0 && at(-1.0).at("free") == -1.0));
+}
+
+TEST_CASE("DAVE-ML plan: evaluations of one model do not see each other", "[daveml_aero][plan]")
+{
+    // The F-16 file, evaluated by several threads at points of their own, against one after the other.
+    const DAVEMLAeroModel model(DAVEML_AERO_FILE);
+    const DAVEMLAeroModel copy = model; // shares the plan
+    constexpr int kThreads = 4, kPoints = 200;
+    const auto point = [](int thread, int k) {
+        DAVEMLAeroModel::Inputs<double> in;
+        in.vt_fps = 300.0 + thread;
+        in.alpha_deg = -15.0 + 0.3 * k + thread;
+        in.beta_deg = 0.1 * (k % 60) - 3.0;
+        in.q_rps = 0.01 * thread;
+        in.el_deg = 10.0 - 0.1 * k;
+        return in;
+    };
+    std::vector<std::vector<double>> together(kThreads, std::vector<double>(kPoints));
+    {
+        std::vector<std::jthread> threads;
+        for (int t = 0; t < kThreads; ++t)
+            threads.emplace_back([&, t] {
+                for (int k = 0; k < kPoints; ++k) together[t][k] = (t % 2 ? copy : model).evaluate(point(t, k)).cm;
+            });
+    }
+    for (int t = 0; t < kThreads; ++t)
+        for (int k = 0; k < kPoints; ++k) REQUIRE(together[t][k] == model.evaluate(point(t, k)).cm);
+}

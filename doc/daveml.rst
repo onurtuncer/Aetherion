@@ -200,7 +200,9 @@ explicit saturation limits.
 
 *Evaluation order* is established once at construction time using
 **Kahn's topological sort** of the variable dependency graph, ensuring
-each calculated output is evaluated after all its inputs are ready.
+each calculated output is evaluated after all its inputs are ready. Ties
+follow the order of declaration. The file is lowered to indexed operations when it
+is loaded, so evaluation reads no XML and looks up no name (:ref:`adr-0015`).
 
 *CppAD strategy* — the class is templated on a scalar type ``S``.  A
 tape records one region of the model: the ``<piece>`` taken by every

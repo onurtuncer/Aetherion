@@ -49,8 +49,12 @@ catch_discover_tests(test_daveml_reader)
 # DAVE-ML aero model smoke tests
 set(DAVEML_F16_AERO "${PROJECT_SOURCE_DIR}/data/F16_S119_source/F16_aero.dml")
 
-add_executable(test_daveml_aero_model test_DAVEMLAeroModel.cpp test_DAVEMLAeroModelErrors.cpp
-                                      test_DAVEMLAeroModelLimits.cpp)
+add_executable(
+  test_daveml_aero_model
+  test_DAVEMLAeroModel.cpp
+  test_DAVEMLAeroModelErrors.cpp
+  test_DAVEMLAeroModelLimits.cpp
+  test_DAVEMLPlan.cpp)
 
 # Records tapes (ADR-0007).
 if(AETHERION_WITH_AD)
