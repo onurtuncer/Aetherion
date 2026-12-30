@@ -71,10 +71,11 @@ output goes to ``px4.log``.
 Use Hemerion's sensors
 ----------------------
 
-Copy ``tools/px4_bridge/profiles/f16.json``, add the sensor FMUs and the
-decoder under ``sensors.fmus``, and set the channels they supply to ``"fmu"``.
-:doc:`../px4_bridge` has the format and an example. Pass the file with
-``--profile``.
+``examples/f16_px4/fly_bridge.py`` in Hemerion puts its IMU, barometer, GNSS and
+magnetometer FMUs into this profile and starts ``fly.py``. For other sensors, copy
+``tools/px4_bridge/profiles/f16.json``, add the sensor FMUs and the decoder under
+``sensors.fmus``, set the channels they supply to ``"fmu"``, and pass the file with
+``--profile``. :doc:`../px4_bridge` has the format.
 
 PX4 on another computer
 -----------------------

@@ -18,6 +18,7 @@
 #include <filesystem>
 #include <map>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -26,13 +27,39 @@ namespace Aetherion::Px4Bridge {
     using ParameterValue = std::variant<bool, double, std::string>;
     using Parameters = std::map<std::string, ParameterValue>;
 
+    /// Where an input gets its value: scale * port + offset. Only a Real port
+    /// may have a scale or an offset.
+    struct InputSource
+    {
+        std::string from; ///< "instance:port"
+        double scale{ 1.0 };
+        double offset{ 0.0 };
+
+        InputSource() = default;
+        InputSource(std::string port, double factor = 1.0, double shift = 0.0) // NOLINT(google-explicit-constructor)
+            : from(std::move(port))
+            , scale(factor)
+            , offset(shift)
+        {
+        }
+        InputSource(const char* port) // NOLINT(google-explicit-constructor)
+            : from(port)
+        {
+        }
+    };
+    using Inputs = std::map<std::string, InputSource>; ///< Input port -> its source.
+
     struct FmuSpec
     {
         std::string name; ///< Instance name, used in connections.
         std::filesystem::path file;
         std::string minVersion; ///< Empty for no floor.
         Parameters parameters;
-        std::map<std::string, std::string> inputs; ///< Input port -> "instance:port" that feeds it.
+        Inputs inputs;        ///< Set before every step.
+        Inputs initialInputs; ///< Set once, from the state at the start.
+        /// Steps of the run in one step of this FMU. Above 1 it is stepped at the
+        /// start of its interval, before the plant, with the values there.
+        int every{ 1 };
     };
 
     struct Profile

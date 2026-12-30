@@ -401,7 +401,7 @@ untouched. ctest in `out/build/windows-release`: 760/760.
 - [x] Tuned F-16 airframe file: 20 of 20 seeds within the limits at 2.9 m/s RMS
       (`1e-3`), and no climb at the handover.
 - [ ] Other flight conditions and manoeuvres; actuator lag in `F16Plant`.
-- [ ] Hemerion's sensor and GNC FMUs through a profile (in Hemerion).
+- [x] Hemerion's sensor and GNC FMUs through a profile (launcher in Hemerion).
 - [ ] 1-cosine gust, wind that varies with height, altitude-scheduled turbulence.
 
 ## ADR-0007: build without CppAD (done 2026-12-30)

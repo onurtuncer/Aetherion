@@ -63,8 +63,10 @@ Step *k* ends at :math:`t_k = k\cdot 4` ms and does the following in this order:
 
 #. Plant inputs: from the hold controller in ``HOLD``, from PX4's answer to step
    *k* − 1 in ``PX4``.
-#. Plant, then the sensor FMUs in the order of the profile. Each may read the
-   plant and the FMUs before it.
+#. Sensor FMUs with ``every`` above 1 whose interval starts here, from the plant
+   at the start of the step. They hold their outputs until their next step.
+#. Plant, then the other sensor FMUs in the order of the profile. Each may read
+   the plant and the FMUs before it.
 #. ``HIL_SENSOR``, ``HIL_GPS`` when there is a new fix, and
    ``HIL_STATE_QUATERNION``, all from the state at :math:`t_k`.
 #. Wait for the ``HIL_ACTUATOR_CONTROLS`` stamped :math:`t_k`.
@@ -134,6 +136,16 @@ a complete example.
      - Set during initialisation.
    * - ``inputs``
      - Input port → ``"instance:port"``. Real, Integer, Boolean and String ports.
+       For another unit, a Real port takes ``{"from": "instance:port", "scale": 1,
+       "offset": 0}``: scale × port + offset. A sensor FMU can also read
+       ``field:x_ut``, ``field:y_ut`` and ``field:z_ut``: the World Magnetic
+       Model's field at the vehicle on ``sensors.date``, body axes, in µT.
+   * - ``initial_inputs``
+     - Sensor FMUs only: the same, but set once, from the state at the start.
+   * - ``every``
+     - Sensor FMUs only: steps of the run in one step of this FMU, 1 if left out.
+       Above 1, its inputs can come from the plant and the field only, and it cannot be the
+       decoder.
 
 Sensors from FMUs, as an example:
 

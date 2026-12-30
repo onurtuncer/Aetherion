@@ -25,6 +25,16 @@
 
 namespace Aetherion::Px4Bridge {
 
+    class Fmu;
+
+    /// Where connections may read: FMUs by instance name, and "field", the
+    /// magnetic field at the vehicle, which no plant supplies.
+    struct Sources
+    {
+        std::map<std::string, const Fmu*> fmus;
+        std::map<std::string, double> field; ///< Port -> value.
+    };
+
     /// @brief One loaded and initialised FMU.
     class Fmu final
     {
@@ -48,12 +58,17 @@ namespace Aetherion::Px4Bridge {
         [[nodiscard]] double real(const std::string& port) const;
         [[nodiscard]] int integer(const std::string& port) const;
         void setReal(const std::string& port, double value);
-        /// @brief Copies the inputs of the spec from @p sources ("instance" -> FMU).
-        void connect(const std::map<std::string, const Fmu*>& sources);
+        /// @brief Copies the inputs of the spec from @p sources (instance and port).
+        void connect(const Sources& sources);
+        /// @brief The same for the inputs that are set once.
+        void connectInitial(const Sources& sources);
+        /// @brief Steps of the run in one step of this FMU.
+        [[nodiscard]] int every() const noexcept;
         void step(double t_s, double h_s);
 
     private:
         struct Impl;
+        void copy(const Inputs& inputs, const Sources& sources);
         std::unique_ptr<Impl> m;
     };
 
@@ -85,12 +100,15 @@ namespace Aetherion::Px4Bridge {
     private:
         [[nodiscard]] Truth readTruth() const;
         [[nodiscard]] Measurements combine() const;
+        /// @brief Updates the magnetic field, if an input reads it.
+        void updateField();
 
         Profile m_profile;
         StepClock m_clock;
+        bool m_needsField{ false };
         std::unique_ptr<Fmu> m_plant, m_hold;
         std::vector<std::unique_ptr<Fmu>> m_sensors;
-        std::map<std::string, const Fmu*> m_byName;
+        Sources m_all; ///< Every FMU by its name, and the field.
         std::optional<ActuatorMap> m_actuators;
         std::optional<IdealProjection> m_ideal;
         std::optional<MeasurementPorts> m_decoder;
