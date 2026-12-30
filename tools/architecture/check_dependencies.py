@@ -11,6 +11,8 @@ that violate the declared DAG must be listed in baseline_violations.json
 * a baseline entry that no longer occurs (stale: remove it, the debt shrank),
 * a source file that matches no component rule (unclassified),
 * an unresolved Aetherion include (dangling edge),
+* an ecos or MAVLink include in Aetherion/ or src/: only the PX4 bridge and the
+  tests use them (ADR-0008).
 * a CppAD include in Aetherion/ or src/ that an AD-free build would reach, and
   any test for the presence of the CppAD headers (ADR-0007).
 
@@ -273,6 +275,10 @@ def main(argv=None):
         print(f"UNCLASSIFIED {f}"); rc = 1
     for f, i in res["unresolved"]:
         print(f"UNRESOLVED   {f} includes {i}"); rc = 1
+    for ext in cfg.get("bridge_only_externals", []):
+        for f in sorted(res["externals"].get(ext, ())):
+            if f.startswith(("Aetherion/", "src/")):
+                print(f"FORBIDDEN    {f} includes {ext}, which only tools/px4_bridge may use (ADR-0008)"); rc = 1
     for f, n, why in cppad_guard_problems(root, cfg, res["comp"]):
         print(f"UNGUARDED    {f}:{n} {why}"); rc = 1
     for f, n, line in fmu_cmake_source_edges(root):

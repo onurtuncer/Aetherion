@@ -6,6 +6,10 @@
     "tests",
     "tools/estimator_codegen"
   ],
+  "bridge_only_externals": [
+    "ecos",
+    "MAVLink"
+  ],
   "generated_headers": [
     "Aetherion/Config.h"
   ],
@@ -237,6 +241,8 @@
     "cppad": "CppAD",
     "nlohmann": "nlohmann_json",
     "fmu4cpp": "fmu4cpp",
+    "ecos": "ecos",
+    "mavlink": "MAVLink",
     "spdlog": "spdlog",
     "pugixml.hpp": "pugixml",
     "cppad/cg": "CppADCodeGen"

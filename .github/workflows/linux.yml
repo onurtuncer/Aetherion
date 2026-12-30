@@ -44,7 +44,9 @@ jobs:
         run: python -m pip install fmpy numpy
 
       - name: Configure (GCC Release)
-        run: cmake --preset=gcc-release -DAETHERION_REQUIRE_FMPY=ON -DPython3_EXECUTABLE="$(which python)"
+        run: >
+          cmake --preset=gcc-release -DAETHERION_REQUIRE_FMPY=ON -DPython3_EXECUTABLE="$(which python)"
+          -DAETHERION_BUILD_PX4_BRIDGE=ON
 
       - name: Build
         run: cmake --build --preset=gcc-release

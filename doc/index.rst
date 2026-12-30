@@ -51,6 +51,7 @@ Flight Dynamics with Spatial Vector Algebra
    howto/run_tests
    howto/run_fmu
    howto/daveml
+   howto/fly_f16_with_px4_bridge
    howto/linearize_step
    howto/fly_f16_with_px4_probe
    howto/add_px4_airframe
@@ -61,6 +62,7 @@ Flight Dynamics with Spatial Vector Algebra
 
    api
    fmus
+   px4_bridge
    px4_measurement_contract
    frames_notation
    unified_notation

@@ -46,6 +46,11 @@ target_link_libraries(AetherionEstimation INTERFACE Aetherion::Math Aetherion::E
 target_link_libraries(AetherionReplay INTERFACE Aetherion::Estimation)
 target_link_libraries(Aetherion INTERFACE Aetherion::Dynamics Aetherion::Estimation Aetherion::Replay)
 
+# The PX4 bridge and the FMU loader (ADR-0008).
+add_library(libecos INTERFACE)
+add_library(aetherion_px4_bridge_core INTERFACE)
+target_link_libraries(aetherion_px4_bridge_core INTERFACE Aetherion::Environment libecos)
+
 # One deliberately forbidden edge per case.
 if(CASE STREQUAL "ok" OR CASE STREQUAL "ad_free_ok")
   # nothing added
@@ -66,6 +71,14 @@ elseif(CASE STREQUAL "fmu_to_dynamics")
   target_link_libraries(AetherionFMU INTERFACE Aetherion::Dynamics)
 elseif(CASE STREQUAL "fmu_to_estimation_transitive")
   target_link_libraries(AetherionFMU INTERFACE Aetherion::Replay)
+elseif(CASE STREQUAL "bridge_to_dynamics")
+  target_link_libraries(aetherion_px4_bridge_core INTERFACE Aetherion::Dynamics)
+elseif(CASE STREQUAL "bridge_to_estimation_transitive")
+  target_link_libraries(aetherion_px4_bridge_core INTERFACE Aetherion::Replay)
+elseif(CASE STREQUAL "dynamics_to_bridge")
+  target_link_libraries(AetherionDynamics INTERFACE aetherion_px4_bridge_core)
+elseif(CASE STREQUAL "environment_to_ecos")
+  target_link_libraries(AetherionEnvironment INTERFACE libecos)
 elseif(CASE STREQUAL "ad_free_cppad")
   target_link_libraries(AetherionMath INTERFACE CppAD::cppad)
 elseif(CASE STREQUAL "ad_free_cppad_transitive")

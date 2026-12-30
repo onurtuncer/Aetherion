@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "name": "f16",
+  "px4": {
+    "airframe": 22016,
+    "versions": [
+      "v1.18"
+    ]
+  },
+  "step_us": 4000,
+  "plant": {
+    "fmu": "F16Plant/F16Plant.fmu",
+    "min_version": "0.24.0"
+  },
+  "truth": {
+    "latitude_deg": "out.lat_deg",
+    "longitude_deg": "out.lon_deg",
+    "altitude_m": "out.alt_m",
+    "yaw_rad": "out.yaw_rad",
+    "pitch_rad": "out.pitch_rad",
+    "roll_rad": "out.roll_rad",
+    "p_rad_s": "out.p_rad_s",
+    "q_rad_s": "out.q_rad_s",
+    "r_rad_s": "out.r_rad_s",
+    "v_north_m_s": "out.v_north_m_s",
+    "v_east_m_s": "out.v_east_m_s",
+    "v_down_m_s": "out.v_down_m_s",
+    "f_x_m_s2": "out.specificForce_x_m_s2",
+    "f_y_m_s2": "out.specificForce_y_m_s2",
+    "f_z_m_s2": "out.specificForce_z_m_s2",
+    "static_pressure_Pa": "out.P_Pa",
+    "temperature_K": "out.T_K",
+    "dynamic_pressure_Pa": "out.qbar_Pa",
+    "true_airspeed_m_s": "out.vt_m_s"
+  },
+  "hold": {
+    "fmu": "F16Autopilot/F16Autopilot.fmu",
+    "min_version": "0.24.0",
+    "inputs": {
+      "fb.alt_m": "out.alt_m",
+      "fb.vt_m_s": "out.vt_m_s",
+      "fb.rho_kg_m3": "out.rho_kg_m3",
+      "fb.alpha_deg": "out.alpha_deg",
+      "fb.beta_deg": "out.beta_deg",
+      "fb.roll_rad": "out.roll_rad",
+      "fb.pitch_rad": "out.pitch_rad",
+      "fb.yaw_rad": "out.yaw_rad",
+      "fb.p_rad_s": "out.p_rad_s",
+      "fb.q_rad_s": "out.q_rad_s",
+      "fb.r_rad_s": "out.r_rad_s",
+      "fb.lat_deg": "out.lat_deg",
+      "fb.lon_deg": "out.lon_deg"
+    }
+  },
+  "actuators": [
+    {
+      "channel": 1,
+      "port": "ctrl.ail_deg",
+      "scale": -21.5,
+      "from_trim": true,
+      "min": -21.5,
+      "max": 21.5
+    },
+    {
+      "channel": 2,
+      "port": "ctrl.el_deg",
+      "scale": -25.0,
+      "from_trim": true,
+      "min": -25.0,
+      "max": 25.0
+    },
+    {
+      "channel": 3,
+      "port": "ctrl.rdr_deg",
+      "scale": -30.0,
+      "from_trim": true,
+      "min": -30.0,
+      "max": 30.0
+    },
+    {
+      "channel": 4,
+      "port": "ctrl.pwr_pct",
+      "scale": 100.0,
+      "min": 0.0,
+      "max": 100.0
+    }
+  ],
+  "sensors": {
+    "channels": {
+      "imu": "ideal",
+      "baro": "ideal",
+      "gnss": "ideal",
+      "mag": "ideal",
+      "diffp": "ideal"
+    },
+    "date": 2026.75,
+    "seed": 1
+  },
+  "scenarios": {
+    "calm": {},
+    "1e-2": {
+      "plant": {
+        "turb.sigma_u_mps": 1.8,
+        "turb.sigma_v_mps": 1.8,
+        "turb.sigma_w_mps": 1.8,
+        "turb.seed": 1
+      }
+    },
+    "1e-3": {
+      "plant": {
+        "turb.sigma_u_mps": 2.9,
+        "turb.sigma_v_mps": 2.9,
+        "turb.sigma_w_mps": 2.9,
+        "turb.seed": 1
+      }
+    },
+    "1e-5": {
+      "plant": {
+        "turb.sigma_u_mps": 7.0,
+        "turb.sigma_v_mps": 7.0,
+        "turb.sigma_w_mps": 7.0,
+        "turb.seed": 1
+      }
+    }
+  }
+}

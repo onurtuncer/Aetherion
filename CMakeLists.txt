@@ -104,6 +104,11 @@ include(Dependencies)
 # ------------------------------------------------------------------------------
 add_subdirectory(src)
 
+# PX4 SITL bridge (ADR-0008), a host tool over the plant FMUs.
+if(AETHERION_BUILD_PX4_BRIDGE)
+  add_subdirectory(tools/px4_bridge)
+endif()
+
 # Host-side estimator code generator (ADR-0001, step 4) and the estimator maps the golden-vector tests share with it.
 if(AETHERION_BUILD_TESTS OR AETHERION_WITH_CPPADCG)
   add_subdirectory(tools/estimator_codegen)

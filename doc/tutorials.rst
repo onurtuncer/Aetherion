@@ -54,10 +54,10 @@ documentation by what the reader is trying to do:
        :doc:`howto/use_installed_package`, :doc:`howto/build_without_dynamics`,
        :doc:`howto/regenerate_figures`, :doc:`howto/run_tests`,
        :doc:`howto/run_fmu`, :doc:`howto/daveml`,
-       :doc:`howto/fly_f16_with_px4_probe`, :doc:`howto/add_px4_airframe`
+       :doc:`howto/fly_f16_with_px4_bridge`, :doc:`howto/add_px4_airframe`
    * - Reference
      - look a fact up
-     - :doc:`api`, :doc:`fmus`, :doc:`px4_measurement_contract`, notation and frames, models and policies
+     - :doc:`api`, :doc:`fmus`, :doc:`px4_bridge`, :doc:`px4_measurement_contract`, notation and frames, models and policies
    * - Explanation
      - understand why
      - the mathematics (spatial algebra, Lie groups, RKMK, sensor fusion),

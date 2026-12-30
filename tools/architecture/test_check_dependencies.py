@@ -56,6 +56,20 @@ class NegativeFixtures(unittest.TestCase):
         self.assertIn("STALE", out)
 
 
+class BridgeOnlyExternals(unittest.TestCase):
+    """ADR-0008: no component sees a MAVLink or ecos header."""
+
+    def test_component_including_mavlink_or_ecos_is_rejected(self):
+        for include, name in (("mavlink/protocol.h", "MAVLink"), ("ecos/model.hpp", "ecos")):
+            with self.subTest(include=include), tempfile.TemporaryDirectory() as t:
+                f = Path(t) / "Aetherion/Environment/X.h"
+                f.parent.mkdir(parents=True)
+                f.write_text(f"#include <{include}>\n")
+                rc, out = run(t, EMPTY)
+                self.assertEqual(rc, 1)
+                self.assertIn(f"includes {name}", out)
+
+
 class CppADGuards(unittest.TestCase):
     """ADR-0007: an AD-free build must not reach a CppAD include."""
 

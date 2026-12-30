@@ -60,6 +60,9 @@ option(AETHERION_BUILD_FMUS
        "Build the FMU targets under src/FMU (F16Plant, F16Autopilot, TwoStageRocket, DraglessSphere). \
 The FeedThrough smoke-test FMU is built as part of AETHERION_BUILD_TESTS." ${PROJECT_IS_TOP_LEVEL})
 
+option(AETHERION_BUILD_PX4_BRIDGE "Build aetherion_px4_bridge, which flies a plant FMU with PX4 SITL (ADR-0008). \
+Needs AETHERION_BUILD_FMUS=ON and the ecos submodule." OFF)
+
 # Passed through to the fmu4cpp vendor subdirectory.
 option(FMU4CPP_BUILD_TESTS "Build fmu4cpp's own internal tests (vendored; should normally be OFF)" OFF)
 
@@ -105,6 +108,11 @@ if(AETHERION_ENABLE_MUTATION_TESTING AND (NOT AETHERION_BUILD_TESTS OR BUILD_DOC
   message(FATAL_ERROR "Mutation testing requires AETHERION_BUILD_TESTS=ON and BUILD_DOCS=OFF.")
 endif()
 
+if(AETHERION_BUILD_PX4_BRIDGE AND NOT (AETHERION_BUILD_FMUS AND AETHERION_BUILD_DYNAMICS AND AETHERION_WITH_AD))
+  message(FATAL_ERROR "AETHERION_BUILD_PX4_BRIDGE=ON needs AETHERION_BUILD_FMUS=ON, AETHERION_BUILD_DYNAMICS=ON and \
+AETHERION_WITH_AD=ON: the bridge drives the plant FMUs.")
+endif()
+
 # Coverage instrumentation requires tests to be built.
 if(AETHERION_ENABLE_COVERAGE AND NOT AETHERION_BUILD_TESTS)
   message(WARNING "[Aetherion] AETHERION_ENABLE_COVERAGE=ON has no effect when \
@@ -147,6 +155,7 @@ message(STATUS "    Automatic diff. (CppAD): ${AETHERION_WITH_AD}")
 message(STATUS "    Dynamics               : ${AETHERION_BUILD_DYNAMICS}")
 message(STATUS "    Simulation layer       : ${AETHERION_BUILD_SIMULATION}")
 message(STATUS "    FMUs                   : ${AETHERION_BUILD_FMUS}")
+message(STATUS "    PX4 bridge             : ${AETHERION_BUILD_PX4_BRIDGE}")
 message(STATUS "    Tests                  : ${AETHERION_BUILD_TESTS}")
 message(STATUS "    Examples               : ${AETHERION_BUILD_EXAMPLES}")
 message(STATUS "    Documentation          : ${BUILD_DOCS}")
