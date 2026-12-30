@@ -4,7 +4,7 @@
 ADR-0002: Reference frames, units and conventions
 =================================================
 
-:Status: Proposed
+:Status: Accepted, partly implemented (see :doc:`evidence`)
 :Date: 2026-12-08
 :Depends on: :ref:`adr-0001`
 

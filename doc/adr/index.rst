@@ -10,6 +10,10 @@ architectural choices. A proposed ADR is not an implemented capability.
 Accepted ADRs govern subsequent changes; superseded decisions remain in
 the record with a reference to their replacement.
 
+The status line of each record gives the decision first (proposed or accepted)
+and then how much of it is implemented. For ADR-0001 to ADR-0006 the remaining
+acceptance criteria are listed in :doc:`evidence`.
+
 .. toctree::
    :maxdepth: 1
 
