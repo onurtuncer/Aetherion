@@ -21,18 +21,25 @@
 
 #include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
 #include <Aetherion/Serialization/DAVEML/DAVEMLCheckRunner.h>
+#include <Aetherion/Serialization/DAVEML/DAVEMLControlModel.h>
 #include <Aetherion/Serialization/DAVEML/DAVEMLImport.h>
+#include <Aetherion/Serialization/DAVEML/DAVEMLPropModel.h>
+#include <Aetherion/Serialization/DAVEML/DAVEMLReader.h>
+#include <Aetherion/Serialization/DAVEML/LoadInertiaFromDAVEML.h>
 
 #include <cppad/cppad.hpp>
 
 #include <algorithm>
+#include <array>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <stdexcept>
 #include <string>
 #include <system_error>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 using namespace Aetherion::Serialization;
 using Catch::Matchers::ContainsSubstring;
@@ -80,6 +87,17 @@ namespace {
         INFO("fixture text not found: " << from);
         REQUIRE(at != std::string::npos);
         return text.replace(at, from.size(), to);
+    }
+
+    std::string replacedAll(std::string text, const std::string& from, const std::string& to)
+    {
+        std::size_t count = 0;
+        for (auto at = text.find(from); at != std::string::npos; at = text.find(from, at + to.size())) {
+            text.replace(at, from.size(), to);
+            ++count;
+        }
+        REQUIRE(count > 0);
+        return text;
     }
 
     // y = f(x) + bias, f linear on [0, 2]; one check case at x = 1 (57.29... deg).
@@ -286,38 +304,111 @@ TEST_CASE("DAVE-ML import: all violations are listed at once", "[daveml_import]"
     CHECK_FALSE(ValidateDAVEML(f.path() + ".missing").ok());
 }
 
-TEST_CASE("DAVE-ML strict model: a missing input or output is an error, not zero", "[daveml_import]")
+TEST_CASE("DAVE-ML model: strict is the default, and a missing input is an error, not zero", "[daveml_import]")
 {
     using AD = CppAD::AD<double>;
     const TempFile f("strict", kValid);
-    const DAVEMLAeroModel strict(f.path(), DAVEMLImportMode::Strict);
-    const DAVEMLAeroModel unchecked(f.path());
+    const DAVEMLAeroModel strict(f.path());
+    const DAVEMLAeroModel unchecked(f.path(), DAVEMLImportMode::Unchecked);
 
     CHECK_THROWS_WITH(strict.evaluateRaw(std::unordered_map<std::string, double>{}), ContainsSubstring("'x'"));
     CHECK_THROWS_WITH(strict.evaluateRaw(std::unordered_map<std::string, AD>{}), ContainsSubstring("'x'"));
     const auto all = strict.evaluateRaw(std::unordered_map<std::string, double>{ { "x", 1.0 } });
     CHECK_THAT(all.at("y"), WithinAbs(10.5, 1e-12));
-    CHECK_THROWS_WITH(strict.evaluate(DAVEMLAeroModel::Inputs<double>{}), ContainsSubstring("not supplied"));
-
-    // The one-argument constructor keeps its behaviour until its callers move.
     CHECK_THAT(unchecked.evaluateRaw(std::unordered_map<std::string, double>{}).at("y"), WithinAbs(0.5, 1e-12));
+
+    // Not an aero model: evaluate() names what is missing instead of returning zeros.
+    CHECK_THROWS_WITH(strict.evaluate(DAVEMLAeroModel::Inputs<double>{}),
+        ContainsSubstring("'cz'") && ContainsSubstring("'alpha'") && ContainsSubstring("'x'"));
+
+    const TempFile discrete("legacy_discrete",
+        replaced(kValid, "extrapolate=\"neither\"", "interpolate=\"discrete\""));
+    CHECK_THROWS_AS(DAVEMLAeroModel(discrete.path()), DAVEMLImportError);
+    CHECK_THROWS_AS(DAVEMLAeroModel(discrete.path(), DAVEMLImportMode::Legacy), DAVEMLImportError);
 }
 
-TEST_CASE("DAVE-ML strict model: the F-16 evaluates as in the unchecked mode", "[daveml_import][daveml_data]")
+TEST_CASE("DAVE-ML binding: an adapter's ports are checked when it is bound", "[daveml_import]")
 {
-    const DAVEMLAeroModel strict(kAero, DAVEMLImportMode::Strict);
-    const DAVEMLAeroModel unchecked(kAero);
-    DAVEMLAeroModel::Inputs<double> in;
-    in.vt_fps = 565.0;
-    in.alpha_deg = 2.7;
-    in.beta_deg = 1.3;
-    in.q_rps = 0.05;
-    in.el_deg = -2.0;
-    const auto a = strict.evaluate(in);
-    const auto b = unchecked.evaluate(in);
-    CHECK(a.cx == b.cx);
-    CHECK(a.cz == b.cz);
-    CHECK(a.cm == b.cm);
+    const TempFile f("bind", kValid);
+    const DAVEMLAeroModel strict(f.path());
+    const DAVEMLAeroModel legacy(f.path(), DAVEMLImportMode::Legacy);
+    const std::array x{ DAVEMLPort{ "x", "rad" } };
+    const std::array y{ DAVEMLPort{ "y", "frac" } }; // nd in the file: the same number
+    const std::array xDegrees{ DAVEMLPort{ "x", "deg" } };
+    const std::array missing{ DAVEMLPort{ "y", "nd" }, DAVEMLPort{ "z", "nd" } };
+    const std::array optional{ DAVEMLPort{ "y", "nd" }, DAVEMLPort{ "z", "nd", false } };
+
+    CHECK(strict.bind("test", x, y).fallbacks.empty());
+    CHECK(strict.bind("test", x, optional).fallbacks.empty());
+    CHECK_THROWS_WITH(strict.bind("test", x, missing),
+        ContainsSubstring("'z'") && ContainsSubstring("does not declare"));
+    CHECK_THROWS_WITH(strict.bind("test", {}, y), ContainsSubstring("'x'") && ContainsSubstring("does not supply"));
+    CHECK_THROWS_WITH(strict.bind("test", xDegrees, y), ContainsSubstring("exchanges this input in 'deg'"));
+
+    // Legacy reports each replacement, and still refuses the wrong units.
+    const auto binding = legacy.bind("test", {}, missing);
+    CHECK(binding.zeroInputs == std::vector<std::string>{ "x" });
+    CHECK(binding.fallbacks.size() == 2);
+    CHECK_THROWS_AS(legacy.bind("test", xDegrees, y), DAVEMLImportError);
+}
+
+TEST_CASE("DAVE-ML adapters: a file that does not fit fails when it is loaded", "[daveml_import][daveml_data]")
+{
+    const std::string prop = read(kProp);
+    const std::string inertia = read(kData + "/F16_S119_source/F16_inertia.dml");
+    const std::string control = read(kData + "/F16_S119_source/F16_control.dml");
+
+    CHECK_NOTHROW(DAVEMLPropModel(kProp));
+    CHECK_NOTHROW(DAVEMLControlModel(kData + "/F16_S119_source/F16_control.dml"));
+    CHECK_NOTHROW(DAVEMLControlModel(kData + "/F16_S119_source/F16_gnc.dml"));
+    CHECK_NOTHROW(DAVEMLAeroModel(kAero).bindAero());
+    CHECK_THROWS_AS(DAVEMLAeroModel(kProp).bindAero(), DAVEMLImportError);
+
+    // The thrust output under another name used to be zero thrust.
+    const TempFile renamed("prop_renamed", replacedAll(prop, "FEX", "FEXX"));
+    CHECK_THROWS_WITH(DAVEMLPropModel(renamed.path()), ContainsSubstring("'FEX'"));
+    const DAVEMLPropModel legacy(renamed.path(), DAVEMLImportMode::Legacy);
+    REQUIRE(legacy.binding().fallbacks.size() == 1);
+    CHECK(legacy.binding().fallbacks.front().identifier == "FEX");
+    CHECK(legacy.evaluate(DAVEMLPropModel::Inputs<double>{ 50.0, 0.0, 0.0 }).fx_N == 0.0);
+
+    const TempFile newtons("prop_units", replacedAll(prop, "units=\"lbf\"", "units=\"N\""));
+    CHECK_THROWS_WITH(DAVEMLPropModel(newtons.path()), ContainsSubstring("exchanges this output in 'lbf'"));
+
+    const TempFile sticks("control_renamed", replacedAll(control, "altMsl", "altitude"));
+    CHECK_THROWS_WITH(DAVEMLControlModel(sticks.path()),
+        ContainsSubstring("'altMsl'") && ContainsSubstring("'altitude'"));
+
+    const TempFile noMass("inertia_renamed", replacedAll(inertia, "XMASS", "MASS"));
+    CHECK_THROWS_WITH(LoadInertiaFromDAVEML(noMass.path()), ContainsSubstring("XMASS"));
+    std::vector<DAVEMLDiagnostic> fallbacks;
+    CHECK(LoadInertiaFromDAVEML(noMass.path(), {}, DAVEMLImportMode::Legacy, &fallbacks).mass_kg == 0.0);
+    CHECK(fallbacks.size() == 1);
+    const TempFile weight("inertia_units", replaced(inertia, "units=\"slug\"", "units=\"lbf\""));
+    CHECK_THROWS_WITH(LoadInertiaFromDAVEML(weight.path()), ContainsSubstring("do not convert to 'kg'"));
+    CHECK_THROWS_AS(LoadInertiaFromDAVEML(kData + "/F16_S119_source/F16_inertia.dml", { { "CG_PCT", 30.0 } }),
+        std::out_of_range);
+}
+
+TEST_CASE("DAVEMLReader: tables are refused, and a chain of calculations settles", "[daveml_import]")
+{
+    const TempFile table("reader_table", kValid);
+    CHECK_THROWS_WITH(DAVEMLReader(table.path()), ContainsSubstring("lookup tables"));
+
+    // v0 = 1, v(k) = v(k-1) + 1, declared from the last to the first. A single
+    // pass over the unordered map left some of them stale.
+    std::string body;
+    for (int k = 20; k > 0; --k)
+        body += "<variableDef varID=\"v" + std::to_string(k) +
+                "\" units=\"nd\"><calculation><math xmlns=\"http://www.w3.org/1998/Math/MathML\">"
+                "<apply><plus/><ci>v" +
+                std::to_string(k - 1) + "</ci><cn>1</cn></apply></math></calculation></variableDef>\n";
+    const TempFile chain("reader_chain", R"(<DAVEfunc xmlns="http://daveml.org/2010/DAVEML">)" + body +
+                                             R"(<variableDef varID="v0" units="nd" initialValue="1"/></DAVEfunc>)");
+    DAVEMLReader r(chain.path());
+    CHECK(r.getValue("v20") == 21.0);
+    r.setInput("v0", 5.0);
+    CHECK(r.getValue("v20") == 25.0);
 }
 
 TEST_CASE("DAVE-ML check cases: what cannot be compared is a failure", "[daveml_import]")

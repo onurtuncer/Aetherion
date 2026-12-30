@@ -8,10 +8,13 @@
 
 #include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
 
+#include "DAVEMLUnits.h"
+
 #include <pugixml.hpp>
 #include <cppad/cppad.hpp> // for CppAD::Value, CppAD::CondExpLt
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 #include <limits>
@@ -355,6 +358,7 @@ namespace Aetherion::Serialization {
             bool isInput{ false };
             bool isConst{ false };
             double constVal{ 0.0 };
+            std::string units;
             std::string mathmlXml; // non-empty if calculated
             std::set<std::string> deps;
             bool hasMinMax{ false };
@@ -406,6 +410,7 @@ namespace Aetherion::Serialization {
             if (varID.empty()) continue;
             VarInfo vi;
 
+            vi.units = node.attribute("units").as_string();
             if (node.child("isInput")) vi.isInput = true;
 
             auto iv = node.attribute("initialValue");
@@ -632,6 +637,7 @@ namespace Aetherion::Serialization {
             const auto& vi = it->second;
             DAVEMLAeroModel::EvalStep step;
             step.varID = id;
+            step.units = vi.units;
             step.isInput = vi.isInput;
             step.isConst = vi.isConst;
             step.constVal = vi.constVal;
@@ -657,21 +663,32 @@ namespace Aetherion::Serialization {
         std::vector<std::unique_ptr<pugi::xml_document>> docs;
     };
 
-    static const std::string& requireValid(const std::string& path, DAVEMLImportMode mode)
+    // ── What evaluate() exchanges with the file ────────────────────────────────
+    static constexpr std::array kAeroInputs{
+        DAVEMLPort{ "vt", "ft_s" }, DAVEMLPort{ "alpha", "deg" }, DAVEMLPort{ "beta", "deg" },
+        DAVEMLPort{ "p", "rad_s" }, DAVEMLPort{ "q", "rad_s" }, DAVEMLPort{ "r", "rad_s" },
+        DAVEMLPort{ "el", "deg" }, DAVEMLPort{ "ail", "deg" }, DAVEMLPort{ "rdr", "deg" }
+    };
+    static constexpr std::array kAeroOutputs{
+        DAVEMLPort{ "cx", "nd" }, DAVEMLPort{ "cy", "nd" }, DAVEMLPort{ "cz", "nd" },
+        DAVEMLPort{ "cl", "nd" }, DAVEMLPort{ "cm", "nd" }, DAVEMLPort{ "cn", "nd" },
+        DAVEMLPort{ "sref", "ft2" }, DAVEMLPort{ "cbar", "ft" }, DAVEMLPort{ "bspan", "ft" }
+    };
+
+    static DAVEMLImportReport importReportOf(const std::string& path, DAVEMLImportMode mode)
     {
-        if (mode == DAVEMLImportMode::Strict)
-            if (auto report = ValidateDAVEML(path); !report.ok()) throw DAVEMLImportError(std::move(report));
-        return path;
+        if (mode != DAVEMLImportMode::Unchecked) return ValidateDAVEML(path);
+        DAVEMLImportReport report;
+        report.file = path;
+        return report;
     }
 
     DAVEMLAeroModel::DAVEMLAeroModel(const std::string& path, DAVEMLImportMode mode)
-        : DAVEMLAeroModel(requireValid(path, mode))
+        : m_mode(mode)
+        , m_report(importReportOf(path, mode))
     {
-        m_strict = mode == DAVEMLImportMode::Strict;
-    }
+        if (!m_report.ok()) throw DAVEMLImportError(m_report);
 
-    DAVEMLAeroModel::DAVEMLAeroModel(const std::string& path)
-    {
         pugi::xml_document doc;
         auto res = doc.load_file(path.c_str());
         if (!res)
@@ -696,6 +713,61 @@ namespace Aetherion::Serialization {
             math->docs[k]->load_string(m_steps[k].mathmlXml.c_str());
         }
         m_math = std::move(math);
+
+        // Most files are not aero models; that is only an error once evaluate() is used.
+        try {
+            m_aeroZeroInputs = bindAero().zeroInputs;
+        } catch (const DAVEMLImportError& e) {
+            m_aeroUnfit = e.what();
+        }
+    }
+
+    // =============================================================================
+    // DAVEMLAeroModel — binding
+    // =============================================================================
+
+    DAVEMLBinding DAVEMLAeroModel::bindAero() const
+    {
+        return bind("aero coefficients", kAeroInputs, kAeroOutputs);
+    }
+
+    DAVEMLBinding DAVEMLAeroModel::bind(std::string_view adapter, std::span<const DAVEMLPort> inputs,
+        std::span<const DAVEMLPort> outputs) const
+    {
+        DAVEMLBinding binding;
+        if (m_mode == DAVEMLImportMode::Unchecked) return binding;
+        const auto severity = m_mode == DAVEMLImportMode::Legacy ? DAVEMLSeverity::Warning : DAVEMLSeverity::Error;
+        auto report = m_report;
+        report.diagnostics.clear();
+
+        const auto check = [&](const DAVEMLPort& port, const char* kind) {
+            const std::string id(port.varID);
+            const auto step = std::ranges::find(m_steps, id, &EvalStep::varID);
+            if (step == m_steps.end()) {
+                if (port.required)
+                    report.diagnostics.push_back({ severity, "variableDef", id, "",
+                        std::format("{} needs this {}, which the file does not declare", adapter, kind) });
+                return;
+            }
+            const auto factor = DAVEMLDetail::unitFactor(step->units, port.units);
+            if (!factor || *factor != 1.0)
+                report.diagnostics.push_back({ DAVEMLSeverity::Error, "variableDef", id, step->units,
+                    std::format("{} exchanges this {} in '{}'", adapter, kind, port.units) });
+        };
+        for (const auto& port : inputs) check(port, "input");
+        for (const auto& port : outputs) check(port, "output");
+
+        for (const auto& step : m_steps) {
+            const bool hasValue = step.isTable || step.isConst || !step.mathmlXml.empty();
+            if (hasValue || std::ranges::find(inputs, step.varID, &DAVEMLPort::varID) != inputs.end()) continue;
+            report.diagnostics.push_back({ severity, "variableDef", step.varID, "",
+                std::format("the file needs this input, which {} does not supply", adapter) });
+            binding.zeroInputs.push_back(step.varID);
+        }
+
+        if (!report.ok()) throw DAVEMLImportError(std::move(report));
+        binding.fallbacks = std::move(report.diagnostics);
+        return binding;
     }
 
     template <class S>
@@ -719,7 +791,7 @@ namespace Aetherion::Serialization {
         else if (step.isConst)
             vars[id] = S(step.constVal);
         if (!vars.contains(id)) {
-            if (m_strict)
+            if (m_mode != DAVEMLImportMode::Unchecked)
                 throw std::runtime_error(
                     std::format("DAVEMLAeroModel: input '{}' was not supplied and has no initialValue", id));
             vars[id] = S(0.0);
@@ -736,8 +808,11 @@ namespace Aetherion::Serialization {
     DAVEMLAeroModel::Outputs<S>
     DAVEMLAeroModel::evaluate(const Inputs<S>& in) const
     {
+        if (!m_aeroUnfit.empty()) throw std::runtime_error(m_aeroUnfit);
+
         std::unordered_map<std::string, S> vars;
         vars.reserve(m_steps.size() + 16);
+        for (const auto& id : m_aeroZeroInputs) vars[id] = S(0.0);
 
         // Seed inputs (DAVE-ML standard variable names from the aero file)
         vars["vt"] = in.vt_fps;
@@ -756,11 +831,7 @@ namespace Aetherion::Serialization {
         Outputs<S> out;
         auto get = [&](const char* id) -> S {
             auto it = vars.find(id);
-            if (it != vars.end()) return it->second;
-            if (m_strict)
-                throw std::runtime_error(
-                    std::format("DAVEMLAeroModel: the file does not define output '{}'", id));
-            return S(0.0);
+            return it != vars.end() ? it->second : S(0.0); // bound at load; zero in legacy or unchecked mode
         };
         out.cx = get("cx");
         out.cy = get("cy");

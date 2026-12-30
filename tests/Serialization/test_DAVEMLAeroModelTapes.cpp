@@ -113,7 +113,7 @@ namespace {
 TEST_CASE("DAVEMLAeroModel tape: a piecewise branch is recorded and its change is reported",
     "[daveml_aero][cppad][regression]")
 {
-    DAVEMLAeroModel m(writeDML("piecewise", kPiecewiseDML));
+    DAVEMLAeroModel m(writeDML("piecewise", kPiecewiseDML), DAVEMLImportMode::Unchecked);
     auto f = tapeRaw(m, +1.0);
 
     // Inside the recorded region the tape is the model.
@@ -135,7 +135,7 @@ TEST_CASE("DAVEMLAeroModel tape: a piecewise branch is recorded and its change i
 TEST_CASE("DAVEMLAeroModel tape: a table segment is recorded and its change is reported",
     "[daveml_aero][cppad][regression]")
 {
-    DAVEMLAeroModel m(writeDML("table", kTableDML));
+    DAVEMLAeroModel m(writeDML("table", kTableDML), DAVEMLImportMode::Unchecked);
     auto f = tapeRaw(m, 0.5);
 
     // Same segment: exact value and exact derivative, no change reported.

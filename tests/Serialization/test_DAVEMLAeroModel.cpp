@@ -315,7 +315,7 @@ TEST_CASE("DAVEMLAeroModel: non-zero pitch rate q affects cm", "[daveml_aero][sm
 TEST_CASE("DAVEMLAeroModel: evaluateRaw abs of positive value", "[daveml_aero][mathml]")
 {
     const auto path = writeMathOpDML();
-    DAVEMLAeroModel m(path);
+    DAVEMLAeroModel m(path, DAVEMLImportMode::Unchecked);
     std::filesystem::remove(path);
 
     auto result = m.evaluateRaw(std::unordered_map<std::string, double>{ { "in_x", 4.0 } });
@@ -325,7 +325,7 @@ TEST_CASE("DAVEMLAeroModel: evaluateRaw abs of positive value", "[daveml_aero][m
 TEST_CASE("DAVEMLAeroModel: evaluateRaw abs of negative value", "[daveml_aero][mathml]")
 {
     const auto path = writeMathOpDML();
-    DAVEMLAeroModel m(path);
+    DAVEMLAeroModel m(path, DAVEMLImportMode::Unchecked);
     std::filesystem::remove(path);
 
     auto result = m.evaluateRaw(std::unordered_map<std::string, double>{ { "in_x", -3.0 } });
@@ -335,7 +335,7 @@ TEST_CASE("DAVEMLAeroModel: evaluateRaw abs of negative value", "[daveml_aero][m
 TEST_CASE("DAVEMLAeroModel: evaluateRaw sqrt", "[daveml_aero][mathml]")
 {
     const auto path = writeMathOpDML();
-    DAVEMLAeroModel m(path);
+    DAVEMLAeroModel m(path, DAVEMLImportMode::Unchecked);
     std::filesystem::remove(path);
 
     auto result = m.evaluateRaw(std::unordered_map<std::string, double>{ { "in_x", 9.0 } });
@@ -345,7 +345,7 @@ TEST_CASE("DAVEMLAeroModel: evaluateRaw sqrt", "[daveml_aero][mathml]")
 TEST_CASE("DAVEMLAeroModel: evaluateRaw sin at zero", "[daveml_aero][mathml]")
 {
     const auto path = writeMathOpDML();
-    DAVEMLAeroModel m(path);
+    DAVEMLAeroModel m(path, DAVEMLImportMode::Unchecked);
     std::filesystem::remove(path);
 
     auto result = m.evaluateRaw(std::unordered_map<std::string, double>{ { "in_x", 0.0 } });
@@ -355,7 +355,7 @@ TEST_CASE("DAVEMLAeroModel: evaluateRaw sin at zero", "[daveml_aero][mathml]")
 TEST_CASE("DAVEMLAeroModel: evaluateRaw cos at zero", "[daveml_aero][mathml]")
 {
     const auto path = writeMathOpDML();
-    DAVEMLAeroModel m(path);
+    DAVEMLAeroModel m(path, DAVEMLImportMode::Unchecked);
     std::filesystem::remove(path);
 
     auto result = m.evaluateRaw(std::unordered_map<std::string, double>{ { "in_x", 0.0 } });
@@ -365,7 +365,7 @@ TEST_CASE("DAVEMLAeroModel: evaluateRaw cos at zero", "[daveml_aero][mathml]")
 TEST_CASE("DAVEMLAeroModel: evaluateRaw tan at zero", "[daveml_aero][mathml]")
 {
     const auto path = writeMathOpDML();
-    DAVEMLAeroModel m(path);
+    DAVEMLAeroModel m(path, DAVEMLImportMode::Unchecked);
     std::filesystem::remove(path);
 
     auto result = m.evaluateRaw(std::unordered_map<std::string, double>{ { "in_x", 0.0 } });
@@ -375,7 +375,7 @@ TEST_CASE("DAVEMLAeroModel: evaluateRaw tan at zero", "[daveml_aero][mathml]")
 TEST_CASE("DAVEMLAeroModel: evaluateRaw atan2 via csymbol", "[daveml_aero][mathml]")
 {
     const auto path = writeMathOpDML();
-    DAVEMLAeroModel m(path);
+    DAVEMLAeroModel m(path, DAVEMLImportMode::Unchecked);
     std::filesystem::remove(path);
 
     // Default: in_y=3, in_x=4 → atan2(3,4)
@@ -386,7 +386,7 @@ TEST_CASE("DAVEMLAeroModel: evaluateRaw atan2 via csymbol", "[daveml_aero][mathm
 TEST_CASE("DAVEMLAeroModel: evaluateRaw lt true", "[daveml_aero][mathml]")
 {
     const auto path = writeMathOpDML();
-    DAVEMLAeroModel m(path);
+    DAVEMLAeroModel m(path, DAVEMLImportMode::Unchecked);
     std::filesystem::remove(path);
 
     auto result = m.evaluateRaw(std::unordered_map<std::string, double>{ { "in_x", 4.0 } });
@@ -396,7 +396,7 @@ TEST_CASE("DAVEMLAeroModel: evaluateRaw lt true", "[daveml_aero][mathml]")
 TEST_CASE("DAVEMLAeroModel: evaluateRaw lt false", "[daveml_aero][mathml]")
 {
     const auto path = writeMathOpDML();
-    DAVEMLAeroModel m(path);
+    DAVEMLAeroModel m(path, DAVEMLImportMode::Unchecked);
     std::filesystem::remove(path);
 
     auto result = m.evaluateRaw(std::unordered_map<std::string, double>{ { "in_x", 6.0 } });
@@ -406,7 +406,7 @@ TEST_CASE("DAVEMLAeroModel: evaluateRaw lt false", "[daveml_aero][mathml]")
 TEST_CASE("DAVEMLAeroModel: evaluateRaw gt true", "[daveml_aero][mathml]")
 {
     const auto path = writeMathOpDML();
-    DAVEMLAeroModel m(path);
+    DAVEMLAeroModel m(path, DAVEMLImportMode::Unchecked);
     std::filesystem::remove(path);
 
     auto result = m.evaluateRaw(std::unordered_map<std::string, double>{ { "in_x", 4.0 } });
@@ -416,7 +416,7 @@ TEST_CASE("DAVEMLAeroModel: evaluateRaw gt true", "[daveml_aero][mathml]")
 TEST_CASE("DAVEMLAeroModel: evaluateRaw leq equal boundary", "[daveml_aero][mathml]")
 {
     const auto path = writeMathOpDML();
-    DAVEMLAeroModel m(path);
+    DAVEMLAeroModel m(path, DAVEMLImportMode::Unchecked);
     std::filesystem::remove(path);
 
     auto result = m.evaluateRaw(std::unordered_map<std::string, double>{ { "in_x", 4.0 } });
@@ -426,7 +426,7 @@ TEST_CASE("DAVEMLAeroModel: evaluateRaw leq equal boundary", "[daveml_aero][math
 TEST_CASE("DAVEMLAeroModel: evaluateRaw geq equal boundary", "[daveml_aero][mathml]")
 {
     const auto path = writeMathOpDML();
-    DAVEMLAeroModel m(path);
+    DAVEMLAeroModel m(path, DAVEMLImportMode::Unchecked);
     std::filesystem::remove(path);
 
     auto result = m.evaluateRaw(std::unordered_map<std::string, double>{ { "in_x", 4.0 } });
@@ -436,7 +436,7 @@ TEST_CASE("DAVEMLAeroModel: evaluateRaw geq equal boundary", "[daveml_aero][math
 TEST_CASE("DAVEMLAeroModel: evaluateRaw eq true", "[daveml_aero][mathml]")
 {
     const auto path = writeMathOpDML();
-    DAVEMLAeroModel m(path);
+    DAVEMLAeroModel m(path, DAVEMLImportMode::Unchecked);
     std::filesystem::remove(path);
 
     auto result = m.evaluateRaw(std::unordered_map<std::string, double>{ { "in_x", 4.0 } });
@@ -446,7 +446,7 @@ TEST_CASE("DAVEMLAeroModel: evaluateRaw eq true", "[daveml_aero][mathml]")
 TEST_CASE("DAVEMLAeroModel: evaluateRaw piecewise otherwise branch", "[daveml_aero][mathml]")
 {
     const auto path = writeMathOpDML();
-    DAVEMLAeroModel m(path);
+    DAVEMLAeroModel m(path, DAVEMLImportMode::Unchecked);
     std::filesystem::remove(path);
 
     auto result = m.evaluateRaw(std::unordered_map<std::string, double>{ { "in_x", 4.0 } });
@@ -456,7 +456,7 @@ TEST_CASE("DAVEMLAeroModel: evaluateRaw piecewise otherwise branch", "[daveml_ae
 TEST_CASE("DAVEMLAeroModel: evaluateRaw piecewise piece branch", "[daveml_aero][mathml]")
 {
     const auto path = writeMathOpDML();
-    DAVEMLAeroModel m(path);
+    DAVEMLAeroModel m(path, DAVEMLImportMode::Unchecked);
     std::filesystem::remove(path);
 
     auto result = m.evaluateRaw(std::unordered_map<std::string, double>{ { "in_x", -1.0 } });

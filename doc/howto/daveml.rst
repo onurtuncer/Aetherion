@@ -49,8 +49,9 @@ For a file of constants and simple arithmetic, use ``DAVEMLReader``:
    }
 
 ``getValue`` returns the value in the file's own units and ``getValueSI``
-converts slug, slug·ft², ft and percent. A file with lookup tables or
-``<piecewise>`` branching is outside this reader; use the evaluator below.
+converts to SI; the known units are in :ref:`daveml_reader`, and any other is an
+error. A file with lookup tables or ``<piecewise>`` branching is outside this
+reader; use the evaluator below.
 
 Evaluate a table-driven model
 -----------------------------
@@ -71,16 +72,32 @@ full MathML arithmetic. For the F-16 aerodynamic database:
 
    auto out = model.evaluate(in);          // out.cx, cy, cz, cl, cm, cn
 
-This constructor does not check the file. For a file you did not write, or one
-you have edited, ask for a strict import:
+The constructor throws ``DAVEMLImportError`` if the file contains anything
+Aetherion does not support or cannot resolve, and lists all of it; the rules are
+in :ref:`daveml_profile`. ``evaluate`` needs the F-16 file's variables. For a
+file that names them differently, use ``evaluateRaw`` below.
 
-.. code-block:: cpp
+If a file that used to load is now rejected
+-------------------------------------------
 
-   DAVEMLAeroModel model("my_vehicle.dml", DAVEMLImportMode::Strict);
+Read the message first: each line names the element, the identifier and the
+reason.
 
-It throws ``DAVEMLImportError``, listing everything in the file that Aetherion
-does not support or cannot resolve, and the model then refuses to evaluate with
-an input missing. The rules are in :ref:`daveml_profile`.
+* *Unknown element, attribute or operator, or an unsupported table*: the value
+  computed before was wrong or ignored that part. Change the file.
+* *Needs this output, which the file does not declare*, or *the file needs this
+  input*: the variable was read as zero. Add or rename it in the file. If zero
+  is right and the file cannot be changed, load it with
+  ``DAVEMLImportMode::Legacy`` and check what was replaced:
+
+  .. code-block:: cpp
+
+     DAVEMLPropModel prop("old_engine.dml", DAVEMLImportMode::Legacy);
+     for (const auto& f : prop.binding().fallbacks)
+         std::cerr << f.identifier << ": " << f.reason << '\n';
+
+* *Exchanges this input in 'deg'*: the units were ignored. Convert the variable
+  in the file.
 
 Run the check cases in a file
 -----------------------------
@@ -129,14 +146,16 @@ value, so it works for any file:
 
 .. code-block:: cpp
 
-   std::unordered_map<std::string, double> vars{{"vt", 300.0}, {"alpha", 5.0}};
+   std::unordered_map<std::string, double> vars{
+       {"vt", 300.0}, {"alpha", 5.0}, {"beta", 0.0}, {"p", 0.0}, {"q", 0.0},
+       {"r", 0.0},    {"el", 0.0},    {"ail", 0.0},  {"rdr", 0.0}};
    auto all = model.evaluateRaw(vars);        // every variable of the file, by identifier
    double cz = all.at("cz");
 
 The identifiers are those of the file's ``<variableDef>`` elements. The inputs
 of ``F16_aero.dml`` are ``vt``, ``alpha``, ``beta``, ``p``, ``q``, ``r``, ``el``,
 ``ail`` and ``rdr``, in the units of the typed ``Inputs`` struct; an input you
-leave out takes the file's initial value, or zero if it has none. A supplied
+leave out takes the file's initial value, and is an error if it has none. A supplied
 input is clamped to the ``minValue`` and ``maxValue`` its definition declares.
 
 Add or change a data file

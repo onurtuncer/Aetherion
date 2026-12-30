@@ -9,11 +9,29 @@
 #include <Aetherion/FlightDynamics/TwoStageRocket/RocketStageModel.h>
 
 #include <algorithm>
+#include <array>
 #include <limits>
 #include <stdexcept>
 #include <unordered_map>
 
 namespace Aetherion::Examples::TwoStageRocket {
+
+    namespace {
+
+        using Serialization::DAVEMLPort;
+
+        constexpr std::array kPropInputs{ DAVEMLPort{ "stg1firing", "nd" }, DAVEMLPort{ "stg2firing", "nd" } };
+        constexpr std::array kPropOutputs{ DAVEMLPort{ "thrust", "N" }, DAVEMLPort{ "mdot", "kg_s" } };
+        constexpr std::array kInertiaInputs{
+            DAVEMLPort{ "stagedFlag", "nd" }, DAVEMLPort{ "stg1fuelUsed", "kg" }, DAVEMLPort{ "stg2fuelUsed", "kg" }
+        };
+        constexpr std::array kInertiaOutputs{
+            DAVEMLPort{ "XMASS", "kg" }, DAVEMLPort{ "XIXX", "kgm2" }, DAVEMLPort{ "XIYY", "kgm2" },
+            DAVEMLPort{ "XIZZ", "kgm2" }, DAVEMLPort{ "XIZX", "kgm2" }, DAVEMLPort{ "XIXY", "kgm2" },
+            DAVEMLPort{ "XIYZ", "kgm2" }, DAVEMLPort{ "DXCG", "m" }
+        };
+
+    } // namespace
 
     RocketStageModel::RocketStageModel(
         std::shared_ptr<Serialization::DAVEMLAeroModel> inertiaDml,
@@ -23,6 +41,8 @@ namespace Aetherion::Examples::TwoStageRocket {
     {
         if (!m_inertiaDml) throw std::invalid_argument("RocketStageModel: inertiaDml is null");
         if (!m_propDml) throw std::invalid_argument("RocketStageModel: propDml is null");
+        m_propBinding = m_propDml->bind("RocketStageModel (propulsion)", kPropInputs, kPropOutputs);
+        m_inertiaBinding = m_inertiaDml->bind("RocketStageModel (inertia)", kInertiaInputs, kInertiaOutputs);
     }
 
     // ── propulsion ────────────────────────────────────────────────────────────────
@@ -36,6 +56,7 @@ namespace Aetherion::Examples::TwoStageRocket {
                               (t_sim >= stg2IgnitionTime_s - kEventTol_s);
 
         std::unordered_map<std::string, double> vars;
+        for (const auto& id : m_propBinding.zeroInputs) vars[id] = 0.0;
         vars["stg1firing"] = s1Firing ? 1.0 : 0.0;
         vars["stg2firing"] = s2Firing ? 1.0 : 0.0;
 
@@ -89,6 +110,7 @@ namespace Aetherion::Examples::TwoStageRocket {
     RigidBody::InertialParameters RocketStageModel::inertialParameters(const RocketFuelState& fuel) const
     {
         std::unordered_map<std::string, double> vars;
+        for (const auto& id : m_inertiaBinding.zeroInputs) vars[id] = 0.0;
         vars["stagedFlag"] = fuel.staged ? 1.0 : 0.0;
         vars["stg1fuelUsed"] = fuel.stg1FuelUsed_kg;
         vars["stg2fuelUsed"] = fuel.stg2FuelUsed_kg;
