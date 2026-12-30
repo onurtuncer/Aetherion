@@ -6,7 +6,7 @@
 
 # ADR-0001: Aetherion::Math must be usable on its own. This test links Math and nothing else from Aetherion (not the
 # aggregate), so a dependency of Math on any other component fails to link or compile.
-add_executable(test_math_target test_MathTarget.cpp)
+add_executable(test_math_target test_MathTarget.cpp test_Trace.cpp)
 
 target_compile_options(test_math_target PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
 

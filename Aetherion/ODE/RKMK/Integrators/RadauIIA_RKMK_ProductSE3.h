@@ -35,6 +35,8 @@
 #include <Eigen/Dense>
 #include <cppad/cppad.hpp>
 
+#include <Aetherion/Math/Trace.h>
+
 #include <Aetherion/ODE/RKMK/Core/Tableau.h>
 #include <Aetherion/ODE/RKMK/Core/Newton.h>
 #include <Aetherion/ODE/RKMK/Core/NewtonOptions.h>
@@ -103,6 +105,7 @@ namespace Aetherion::ODE::RKMK::Integrators {
             double h,
             const Core::NewtonOptions& opt = Core::NewtonOptions{}) const
         {
+            AETHERION_ZONE("Radau IIA step");
             const Eigen::Quaterniond q0 = Lie::detail::extract_q_double(g0);
             const Eigen::Vector3d p0 = Lie::detail::extract_p_double(g0);
 
@@ -114,6 +117,7 @@ namespace Aetherion::ODE::RKMK::Integrators {
             {
                 // const Eigen::Matrix<double, 6, 1> v0 =
                 //     xi_field_(t0, g0, x0).template head<6>();
+                AETHERION_ZONE("initial guess");
                 const Eigen::Matrix<double, 6, 1> xi0 = x0.template head<6>();
                 const Eigen::Matrix<double, 6, 1> v0 = xi_field_(t0, g0, xi0);
                 const VecE f0 = f_field_(t0, g0, x0);
@@ -150,6 +154,10 @@ namespace Aetherion::ODE::RKMK::Integrators {
             }
             out.converged = newton_res.converged;
             out.iters = newton_res.iters;
+            AETHERION_TRACE_COUNT("Newton iterations", out.iters);
+            AETHERION_TRACE_COUNT("residual evaluations", out.residual_evals);
+            AETHERION_TRACE_COUNT("Jacobian evaluations", out.jacobian_evals);
+            AETHERION_TRACE_COUNT("tape recordings", out.tapes_recorded);
 
             {
                 // Residual of the function itself (no tape) at the solution.
@@ -157,6 +165,7 @@ namespace Aetherion::ODE::RKMK::Integrators {
                 // judged here, with the solver's own tolerance, on the real one.
                 // The evaluator re-records its tape whenever a branch changes,
                 // so the two agree; this is the check that they did.
+                AETHERION_ZONE("residual check");
                 Residual residual_chk(q0, p0, x0d, t0, h, tableau_, xi_field_, f_field_);
                 // In the norm Newton judged by (scaled per component when the options ask for it).
                 out.residual_norm = Core::scaled_norm(residual_chk(sol), opt.residual_scale);

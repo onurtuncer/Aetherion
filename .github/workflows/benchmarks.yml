@@ -1,0 +1,85 @@
+name: Benchmarks
+
+# ADR-0017: the benchmark programs and the trace zones build in all four combinations of their options, the runner's
+# tests pass, and short runs work. The times of a shared runner are advisory: nothing here fails on a time.
+
+on:
+  push:
+    branches: [ main ]
+    # Documentation cannot change what this job checks, and the account runs at most 20 jobs at a time.
+    paths-ignore: ['doc/**', 'joss/**', '*.md']
+  pull_request:
+    paths-ignore: ['doc/**', 'joss/**', '*.md']
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      # No submodules: the benchmarks must not need ecos.
+      - uses: actions/checkout@v7
+
+      - name: Cache vcpkg dependencies
+        uses: ./.github/actions/vcpkg-cache
+
+      - name: Install dependencies
+        run: sudo apt update && sudo apt install -y gcc-13 g++-13 unzip
+
+      - name: Configure compiler alternatives
+        run: |
+          sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-13 100
+          sudo update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-13 100
+
+      - name: Test the runner
+        run: python3 benchmarks/tests/test_bench.py -v
+
+      # One after the other in one job: four jobs would take a fifth of the account's limit.
+      - name: Build all four combinations
+        run: |
+          for bench in ON OFF; do
+            for tracy in ON OFF; do
+              echo "::group::benchmarks $bench, Tracy $tracy"
+              dir=build/bench-$bench-tracy-$tracy
+              cmake --preset=gcc-release -B $dir -DAETHERION_BUILD_BENCHMARKS=$bench -DAETHERION_ENABLE_TRACY=$tracy \
+                -DAETHERION_BUILD_TESTS=OFF -DAETHERION_BUILD_EXAMPLES=OFF -DAETHERION_WITH_CPPADCG=OFF
+              targets="F16Plant_fmi2"
+              if [ $bench = ON ]; then targets="$targets aetherion_kernels aetherion_step_host"; fi
+              cmake --build $dir --target $targets
+              echo "::endgroup::"
+            done
+          done
+
+      - name: An ordinary build carries no trace of the tools
+        run: |
+          if ls build/bench-OFF-tracy-OFF/_deps | grep -Ei 'tracy|benchmark'; then exit 1; fi
+          if nm -DC build/bench-OFF-tracy-OFF/models/fmi2/F16Plant/binaries/linux64/F16Plant_fmi2.so | grep -i tracy; then exit 1; fi
+          if cmake --preset=gcc-release -B build/refused -DAETHERION_ENABLE_TRACY=ON -DAETHERION_INSTALL=ON; then
+            echo "::error::an instrumented library must not get install rules"
+            exit 1
+          fi
+
+      - name: Short runs, and the same results with trace zones
+        env:
+          AETHERION_BENCH_BUILD: build/bench-ON-tracy-OFF
+        run: |
+          python3 benchmarks/tests/test_bench.py RealRuns -v
+          for t in OFF ON; do
+            python3 benchmarks/bench.py steps --build build/bench-ON-tracy-$t --out runs/tracy-$t --steps 500
+          done
+          cmp runs/tracy-OFF/run.outputs.f64 runs/tracy-ON/run.outputs.f64
+
+      - name: Advisory times
+        run: |
+          python3 benchmarks/bench.py kernels --build build/bench-ON-tracy-OFF --out runs/kernels
+          python3 benchmarks/bench.py steps --build build/bench-ON-tracy-OFF --out runs/steps
+          # Hardware counters are usually not available here. That is an error message, never a zero.
+          python3 benchmarks/bench.py perf --build build/bench-ON-tracy-OFF --out runs/perf --steps 1000 || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-runs
+          path: runs

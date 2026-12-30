@@ -384,3 +384,12 @@ untouched. ctest in `out/build/windows-release`: 760/760.
       request for an unknown unit is an error.
 - [x] Legacy mode that reports each fallback.
 - [x] Strict import is the default, so every production caller uses it.
+
+## ADR-0017: benchmarks and profiling (started 2026-12-30)
+
+- [x] `benchmarks/`: kernels, step host, `bench.py`, Tracy zones, CI smoke job.
+- [x] F16Plant on Linux (two-core VM, GCC 13): p99 2.15 ms per 10 ms step in
+      turbulence.
+- [ ] A `perf stat` report on a computer that offers hardware counters.
+- [ ] A fixed machine for regression thresholds.
+- [ ] Add `linearize()` (ADR-0011) to the kernels once both are merged.

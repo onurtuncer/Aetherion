@@ -4,6 +4,7 @@
     "Aetherion",
     "src",
     "tests",
+    "benchmarks",
     "tools/estimator_codegen"
   ],
   "enforced_scopes": [
@@ -180,6 +181,10 @@
       "component": "Application"
     },
     {
+      "prefix": "benchmarks/",
+      "component": "Application"
+    },
+    {
       "prefix": "Aetherion/Aetherion.h",
       "component": "Aggregate"
     }
@@ -234,6 +239,8 @@
     "cppad": "CppAD",
     "nlohmann": "nlohmann_json",
     "fmu4cpp": "fmu4cpp",
+    "tracy": "Tracy",
+    "benchmark": "GoogleBenchmark",
     "spdlog": "spdlog",
     "pugixml.hpp": "pugixml",
     "cppad/cg": "CppADCodeGen"

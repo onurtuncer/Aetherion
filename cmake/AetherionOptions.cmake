@@ -88,6 +88,12 @@ Recommended for CI; avoid enabling in end-user builds." OFF)
 # versions. ON registers them with CTest under the label "paper"; the nightly paper workflow runs them in Release.
 option(AETHERION_PAPER_TESTS "Register the [.paper] studies with CTest (label: paper). Slow; use a Release build." OFF)
 
+# ADR-0017. Independent of each other and of the tests; neither tool is needed by an installed package.
+option(AETHERION_BUILD_BENCHMARKS "Build the benchmark programs under benchmarks/ (downloads Google Benchmark)" OFF)
+
+option(AETHERION_ENABLE_TRACY "Compile trace zones for the Tracy profiler into the library and the FMUs (downloads \
+Tracy). For tracing only: measure times in a build without it." OFF)
+
 # ==============================================================================
 # Derived / Enforced Constraints
 # ==============================================================================
@@ -103,6 +109,14 @@ set(FMU4CPP_TESTS OFF CACHE BOOL "" FORCE)
 
 if(AETHERION_ENABLE_MUTATION_TESTING AND (NOT AETHERION_BUILD_TESTS OR BUILD_DOCS))
   message(FATAL_ERROR "Mutation testing requires AETHERION_BUILD_TESTS=ON and BUILD_DOCS=OFF.")
+endif()
+
+if(AETHERION_ENABLE_TRACY AND AETHERION_INSTALL)
+  message(FATAL_ERROR "AETHERION_ENABLE_TRACY=ON builds an instrumented library that must not be installed or shipped. \
+Configure without AETHERION_INSTALL.")
+endif()
+if(AETHERION_BUILD_BENCHMARKS AND NOT AETHERION_BUILD_DYNAMICS)
+  message(FATAL_ERROR "AETHERION_BUILD_BENCHMARKS=ON needs AETHERION_BUILD_DYNAMICS=ON.")
 endif()
 
 # Coverage instrumentation requires tests to be built.
@@ -149,6 +163,8 @@ message(STATUS "    Static analysis        : ${ENABLE_STATIC_ANALYSIS}")
 message(STATUS "    Coverage               : ${AETHERION_ENABLE_COVERAGE}")
 message(STATUS "    Warnings as errors     : ${AETHERION_WARNINGS_AS_ERRORS}")
 message(STATUS "    Paper studies in CTest : ${AETHERION_PAPER_TESTS}")
+message(STATUS "    Benchmarks             : ${AETHERION_BUILD_BENCHMARKS}")
+message(STATUS "    Tracy zones            : ${AETHERION_ENABLE_TRACY}")
 message(STATUS "")
 message(STATUS "  Dependencies")
 message(STATUS "    vcpkg                  : ${AETHERION_USE_VCPKG}")

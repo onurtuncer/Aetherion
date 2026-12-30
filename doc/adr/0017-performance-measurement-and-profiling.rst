@@ -4,7 +4,7 @@
 ADR-0017: Performance measurement and profiling
 ===============================================
 
-:Status: Proposed
+:Status: Accepted, implemented except hardware counts and regression thresholds (see :ref:`adr-0017-status`)
 :Date: 2026-12-29
 :Depends on: :ref:`adr-0001`, :ref:`adr-0005`, :ref:`adr-0006`
 
@@ -175,3 +175,74 @@ Tool references
 * `Google Benchmark user guide <https://google.github.io/benchmark/user_guide.html>`_
 * `Tracy profiler <https://github.com/wolfpld/tracy>`_
 * `Linux perf stat manual <https://man7.org/linux/man-pages/man1/perf-stat.1.html>`_
+
+.. _adr-0017-status:
+
+Implementation status
+---------------------
+
+2026-12-30 (:doc:`../benchmarks`, :doc:`../howto/measure_performance`):
+
+* Both options, the kernels, the step host, the runner with manifests and
+  comparisons, the trace zones and a pull-request job are in place. The job never
+  fails on a time.
+* The host records the CPU time of each step beside its wall time, which separates
+  a slow step from a stalled computer.
+* The library has no SE(3) logarithm, so the kernel is that of SE\ :sub:`2`\ (3).
+  The adapter overhead of :ref:`adr-0015` cannot be measured before that ADR is
+  implemented.
+
+Reference case on Linux, for the first time: GCC 13 Release, two virtual Xeon
+processors at 2.8 GHz, one run each.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 36 13 13 13 13 12
+
+   * - Wall time of a step [ms]
+     - Median
+     - p95
+     - p99
+     - Maximum
+     - Over interval
+   * - ``case11-w20-8-10ms``
+     - 1.30
+     - 1.84
+     - 2.15
+     - 7.7
+     - 0 of 20 000
+   * - ``case11-calm-10ms``
+     - 0.76
+     - 1.19
+     - 1.27
+     - 8.1
+     - 0 of 20 000
+   * - ``case11-w20-8-4ms``
+     - 1.22
+     - 1.93
+     - 2.08
+     - 6.6
+     - 8 of 50 000
+
+Acceptance evidence:
+
+* *Repeatability.* The same build twice: identical results, median within 0.1 %,
+  but p95 and p99 25 to 35 % apart. Two kernel runs differed by up to 60 %. Small
+  differences cannot be shown on this machine.
+* *Trace.* In 3 000 turbulent steps the trace has 190 tape recordings, 5 997
+  Jacobians and 8 903 residuals. The solver's counters give the same numbers, and
+  no single step differs. A step with a recording takes 1.72 ms, one without
+  1.33 ms (medians, while tracing).
+* *Tracing overhead,* median CPU time of a step, three runs each: 1.27 to 1.30 ms
+  without zones, 1.32 to 1.35 ms while recording. With zones and no viewer 1.32
+  and 1.37 ms, and one run at 1.98 ms that the machine disturbed.
+* *Unchanged results.* All FMU outputs are bit-identical with and without zones,
+  and to the FMU before this change, calm and in turbulence.
+* *Refusals.* The tests cover incompatible runs, failed and missing steps, wrong
+  results, other solver settings, unavailable counters and an injected delay.
+
+Not done:
+
+* No valid ``perf`` report: the machine had neither ``perf`` nor the right to
+  install it. The parser is tested on recorded formats only.
+* No thresholds: they need a machine of its own.
