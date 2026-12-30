@@ -393,3 +393,16 @@ untouched. ctest in `out/build/windows-release`: 760/760.
 - [x] CI job `ad_free`, include and link checks with negative fixtures.
 - [ ] A Newton and trim Jacobian without tapes, if AD-free builds ever need the
       implicit integrators (a separate ADR).
+
+## ADR-0011 and ADR-0012: derivative of a step (started 2026-12-30)
+
+- [x] `linearize()` on `RadauIIA_RKMK_ProductSE3` and `SixDoFStepper`: step,
+      status, layout, `A()`, `B()`, `P()`, `forward`, `reverse`. Every F-16
+      column agrees with differences of complete steps.
+- [x] Gust no longer skipped when it is zero (`AirRelative.h`): the branch hid
+      it from the tape. Trajectories unchanged.
+- [ ] `linearize()` for `ExplicitRK4` and `RadauIIA_RKMK_SE3`.
+- [ ] Memory figures and a benchmark in the repository (with ADR-0017).
+- [ ] Checkpointing for long adjoint sweeps.
+- [ ] Tables with a breakpoint at symmetric trim have no derivative there;
+      ADR-0016 (smooth interpolation) decides what to do about it.

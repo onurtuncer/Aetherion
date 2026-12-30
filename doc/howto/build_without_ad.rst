@@ -43,6 +43,8 @@ What stays and what goes
      - ``TrimSolver``
    * - ``ExplicitRK4_RKMK_ProductSE3``, and ``SixDoFStepper`` with it
      - ``SixDoFStepper`` with its default integrator
+   * - The names and units of a model's inputs (``tapeCoordinates()``)
+     - ``linearize()``, the derivative of a step
    * - F16Autopilot FMU, ``EkfReplay`` example
      - F16Plant and TwoStageRocket FMUs, the other examples
    * - Generated estimator C code

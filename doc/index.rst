@@ -51,6 +51,7 @@ Flight Dynamics with Spatial Vector Algebra
    howto/run_tests
    howto/run_fmu
    howto/daveml
+   howto/linearize_step
    howto/fly_f16_with_px4_probe
    howto/add_px4_airframe
 

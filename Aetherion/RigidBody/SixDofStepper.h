@@ -32,6 +32,7 @@
 #include <Aetherion/RigidBody/KinematicsXiField.h>
 #include <Aetherion/ODE/RKMK/Concepts.h>
 #include <Aetherion/ODE/RKMK/Core/NewtonOptions.h>
+#include <Aetherion/ODE/RKMK/Core/StepLinearization.h>
 #include <Aetherion/Math/Lie/SE3.h>
 
 #if AETHERION_HAS_AD
@@ -40,7 +41,9 @@
 
 #include <Eigen/Core>
 
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace Aetherion::RigidBody {
 
@@ -200,6 +203,49 @@ namespace Aetherion::RigidBody {
                 Integrator current(KinematicsField{}, vf_);
                 return current.step(t0, s.g, pack(s), h, opt_);
             }
+        }
+
+        // ------------------------------------------------------------------
+        // linearize()
+        // ------------------------------------------------------------------
+        /// @brief Take the step of step() and differentiate it (ADR-0011).
+        ///
+        /// Rows and state columns are right perturbations of the pose in body
+        /// axes (rotation [rad], translation [m]), the body twist and the mass.
+        /// Controls and parameters are picked from
+        /// @c vectorField().tapeCoordinates(). The mass handed to the force
+        /// models is a constant of the step, as in step(), so the mass column
+        /// holds only the mass equation's own dependence.
+        [[nodiscard]] auto linearize(double t0, const StateD& s, double h,
+            const ODE::RKMK::Core::SensitivityRequest& request = {}) const
+            requires requires(Integrator& i, const VectorField& vf, const VecE& x) {
+                i.setVectorField(vf);
+                i.linearize(t0, s.g, x, h, request);
+            }
+        {
+            integrator_.setVectorField(vf_);
+            return integrator_.linearize(t0, s.g, pack(s), h, request, opt_, euclideanCoordinates());
+        }
+
+        /// @brief True if @p lin is the linearization of the step this stepper
+        ///        would take now; false after any change to the field or inputs.
+        template <class Linearization>
+        [[nodiscard]] bool describes(const Linearization& lin, double t0, const StateD& s, double h) const
+        {
+            integrator_.setVectorField(vf_);
+            return integrator_.describes(lin, t0, s.g, pack(s), h);
+        }
+
+        /// @brief Names and units of the Euclidean state, in the order of pack().
+        [[nodiscard]] static std::vector<ODE::RKMK::Core::TapeCoordinate> euclideanCoordinates()
+        {
+            std::vector<ODE::RKMK::Core::TapeCoordinate> all{ { "omega_x", "rad/s", "body", {} },
+                { "omega_y", "rad/s", "body", {} }, { "omega_z", "rad/s", "body", {} },
+                { "velocity_x", "m/s", "body", {} }, { "velocity_y", "m/s", "body", {} },
+                { "velocity_z", "m/s", "body", {} }, { "mass", "kg", "", {} } };
+            for (int i = RigidBody6DoFEuclidDim; i < EuclidDim; ++i)
+                all.push_back({ "extra_" + std::to_string(i), "", "", {} });
+            return all;
         }
 
         // ------------------------------------------------------------------

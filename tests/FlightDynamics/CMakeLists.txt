@@ -76,7 +76,7 @@ endif()
 
 # Records tapes (ADR-0007).
 if(AETHERION_WITH_AD)
-  add_executable(test_f16_environment test_F16Environment.cpp test_F16KeptTape.cpp)
+  add_executable(test_f16_environment test_F16Environment.cpp test_F16KeptTape.cpp test_F16StepSensitivity.cpp)
 
   target_compile_definitions(test_f16_environment PRIVATE "DAVEML_F16_AERO_FILE=\"${DAVEML_F16_AERO}\""
                                                           "DAVEML_F16_PROP_FILE=\"${DAVEML_F16_PROP}\"")

@@ -76,6 +76,12 @@ include(Catch)
 catch_discover_tests(test_so3)
 
 if(AETHERION_WITH_AD)
+  # Derivatives of a step (ADR-0011, ADR-0012)
+  add_executable(test_step_sensitivity test_StepSensitivity.cpp)
+  target_compile_options(test_step_sensitivity PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8 /bigobj>)
+  target_link_libraries(test_step_sensitivity PRIVATE Aetherion Catch2::Catch2WithMain Eigen3::Eigen)
+  catch_discover_tests(test_step_sensitivity)
+
   add_subdirectory(RKMK)
 endif()
 

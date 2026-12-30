@@ -4,7 +4,7 @@
 ADR-0012: Implicit differentiation and adjoint solves for RKMK integrators
 ==========================================================================
 
-:Status: Proposed
+:Status: Accepted, implemented except checkpointing and memory figures (see :ref:`adr-0012-status`)
 :Date: 2026-12-29
 :Depends on: :ref:`adr-0004`, :ref:`adr-0005`, :ref:`adr-0006`, :ref:`adr-0011`
 
@@ -101,3 +101,50 @@ Acceptance evidence required
   difference including running and terminal costs and a shared parameter.
   Publish factorization counts, memory and time for forward and reverse
   actions alongside the primal baseline.
+
+.. _adr-0012-status:
+
+Implementation status
+---------------------
+
+2026-12-30, in ``ODE/RKMK/Core/ImplicitDerivative.h`` and
+``LinearizeProductStep.h``:
+
+* The stage equations are recorded once more at the accepted stages with
+  :math:`Z` and :math:`q` as independent variables. :math:`K` is evaluated and
+  factored there, once per linearization. Nothing of Newton's is reused.
+* Both directions use that factorization and check the residual against the
+  original equations. A reciprocal condition number below 1e-12, a backward
+  error above 1e-12, or a value that is not finite gives
+  ``DerivativeSolveFailed``.
+* The closed-form system, tolerance refinement (error at most ten times the
+  Newton tolerance from 1e-3 to 1e-9), and the gradient of a trajectory cost
+  with a shared parameter are in ``test_StepSensitivity.cpp``.
+
+Cost for one F-16 step of 20 ms (GCC 13 Release, shared virtual machine, one
+run, so indicative only):
+
+.. list-table::
+   :header-rows: 1
+   :widths: 60 40
+
+   * - Operation
+     - Time
+   * - ``step`` alone
+     - 11.4 ms
+   * - ``linearize``, step included, 23 columns
+     - 25.9 ms
+   * - ``linearize``, step included, state only
+     - 22.9 ms
+   * - One ``forward``
+     - 8 µs
+   * - One ``reverse``
+     - 12 µs
+   * - All of ``A()``, ``B()``, ``P()``
+     - 97 µs
+
+The Newton tolerance was 1e-13, tighter than in flight, so the step is dearer
+than in the FMU. Most of the added time does not depend on the number of columns.
+
+Not done: memory figures, checkpoint schedules for long trajectories, and the
+single-precision stepper.
