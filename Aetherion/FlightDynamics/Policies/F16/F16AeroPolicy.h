@@ -47,6 +47,7 @@
 #include <Aetherion/Environment/GeometricAltitude.h>
 #include <Aetherion/Environment/WGS84.h>
 #include <Aetherion/Environment/detail/MathWrappers.h>
+#include <Aetherion/ODE/RKMK/Core/TapeCoordinates.h>
 #include <Aetherion/Spatial/Wrench.h>
 #include <Aetherion/Math/Lie/SE3.h>
 
@@ -54,6 +55,7 @@
 #include <memory>
 #include <cmath>
 #include <numbers>
+#include <vector>
 
 namespace Aetherion::FlightDynamics {
 
@@ -246,6 +248,18 @@ namespace Aetherion::FlightDynamics {
             visit(m_gust.p_rad_s);
             visit(m_gust.q_rad_s);
             visit(m_gust.r_rad_s);
+        }
+
+        /// @brief Names of the above, in the same order.
+        [[nodiscard]] static std::vector<ODE::RKMK::Core::TapeCoordinate> tapeCoordinates()
+        {
+            constexpr double kDegPerRad = 180.0 / std::numbers::pi;
+            return { { "elevator", "rad", "", { 0 }, kDegPerRad },
+                { "aileron", "rad", "", { 1 }, kDegPerRad },
+                { "rudder", "rad", "", { 2 }, kDegPerRad },
+                { "gust_u", "m/s", "body", { 3 } }, { "gust_v", "m/s", "body", { 4 } },
+                { "gust_w", "m/s", "body", { 5 } }, { "gust_p", "rad/s", "body", { 6 } },
+                { "gust_q", "rad/s", "body", { 7 } }, { "gust_r", "rad/s", "body", { 8 } } };
         }
 
         /// @brief True when @p other puts the same constants on a tape: the
