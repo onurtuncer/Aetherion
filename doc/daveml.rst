@@ -42,14 +42,17 @@ Fighting Falcon** aerodynamic, propulsion, inertia, and control-law data
 that originated in Stevens & Lewis [SL03]_ and were adapted by Morelli
 for NASA TM-2003-212145 [Mo03]_.
 
-AIAA S-119 conformance level supported: **DAVE-ML 2.0**.
+Aetherion supports a subset of DAVE-ML 2.0, not the whole standard. The subset
+is versioned and listed in :ref:`daveml_profile`.
 
 
 C++ Architecture
 ----------------
 
 The DAVE-ML subsystem lives under ``Aetherion/Serialization/DAVEML/`` and
-provides five public interfaces.
+provides five public interfaces, described first, and two functions that check
+a file: ``ValidateDAVEML`` (:ref:`daveml_profile`) and ``RunDAVEMLChecks``
+(:ref:`daveml_check_cases`).
 
 .. _daveml_reader:
 
@@ -481,6 +484,194 @@ The variable-ID-to-struct-member mapping is:
      - Vertical CG offset (zero for F-16)
 
 
+.. _daveml_profile:
+
+Import profile
+--------------
+
+The profile is the part of DAVE-ML the evaluator implements. Its version is
+``kDAVEMLProfileVersion``, currently **1.0**; it changes when the table below
+does, and is independent of the revision of any model file.
+
+``ValidateDAVEML(path)`` checks a file against the profile and returns a
+``DAVEMLImportReport`` with every violation: element, identifier, offending
+value and reason. ``DAVEMLAeroModel(path, DAVEMLImportMode::Strict)`` runs the
+same check and throws ``DAVEMLImportError`` instead of building a model from a
+rejected file.
+
+.. list-table:: Elements and attributes
+   :header-rows: 1
+   :widths: 40 20 40
+
+   * - Construct
+     - Support
+     - Notes
+   * - ``variableDef`` with ``initialValue``, ``minValue``, ``maxValue``,
+       ``isInput``, ``calculation``
+     - evaluated
+     - ``varID`` and ``units`` are required
+   * - ``breakpointDef``, ``griddedTableDef``, ``griddedTableRef``
+     - evaluated
+     - top level or inside ``functionDefn``; at least two strictly increasing
+       breakpoints per axis
+   * - ``independentVarRef`` with ``min``, ``max``, ``extrapolate``
+     - evaluated
+     - default ``extrapolate="neither"``
+   * - ``interpolate="linear"``
+     - evaluated
+     - also the default when the attribute is absent
+   * - ``interpolate`` = ``discrete``, ``floor``, ``ceiling``,
+       ``quadraticSpline``, ``cubicSpline``
+     - rejected
+     - planned in :ref:`adr-0016`
+   * - ``checkData/staticShot``
+     - evaluated
+     - by ``RunDAVEMLChecks`` only
+   * - ``fileHeader``, ``description``, ``provenance``, ``isOutput``,
+       ``isStdAIAA``, ``uncertainty``, ``sign``, ``symbol``, ``axisSystem``,
+       ``alias``
+     - metadata
+     - accepted, no effect on values
+   * - ``isControl``, ``isDisturbance``, ``isState``, ``isStateDeriv``
+     - rejected
+     - the evaluator has no control, disturbance or state variables
+   * - ``independentVarPts``, ``dependentVarPts``, ``griddedTable``,
+       ungridded tables
+     - rejected
+     -
+   * - Any other element or attribute
+     - rejected
+     - so a misspelt ``initialValue`` is an error
+
+.. list-table:: MathML
+   :header-rows: 1
+   :widths: 45 15 20 20
+
+   * - Operator
+     - Operands
+     - Values
+     - Derivatives
+   * - ``plus``, ``times``
+     - 1 or more
+     - yes
+     - yes
+   * - ``minus``
+     - 1 or 2
+     - yes
+     - yes
+   * - ``divide``, ``power``, ``csymbol`` ``atan2``
+     - 2
+     - yes
+     - yes
+   * - ``abs``, ``sqrt``, ``sin``, ``cos``, ``tan``
+     - 1
+     - yes
+     - yes; one-sided at a kink
+   * - ``lt``, ``gt``, ``leq``, ``geq``, ``eq``
+     - 2
+     - as a condition only
+     - recorded on the tape
+   * - ``piecewise``
+     - ``piece`` ..., ``otherwise``
+     - yes
+     - inside the selected branch
+   * - Linear table lookup
+     - 1 per axis
+     - yes
+     - inside a segment
+
+The check cases below verify values, on the ``double`` path and on a replayed
+CppAD tape. They do not verify derivatives.
+
+Strict import also rejects:
+
+* a root element or namespace other than DAVE-ML's, and MathML outside its own
+  namespace;
+* a duplicate or missing identifier, and a reference to one that is not
+  defined, in any branch of an expression whether or not it is ever selected;
+* a number with trailing characters, a non-finite or overflowing one, limits in
+  the wrong order, and a table whose size does not match its breakpoints;
+* a variable with two producers, an input that is also computed, and a
+  same-step cycle, which is reported with its path (``f -> y -> f``);
+* a ``piecewise`` that does not end with ``otherwise``.
+
+A variable with no value, producer or ``isInput`` is a *warning*:
+``twostage_inertia.dml`` declares its three inputs that way. A strict model
+treats it as a required input.
+
+No DTD validation is performed and nothing is fetched from the network.
+
+.. list-table:: What a missing value does
+   :header-rows: 1
+   :widths: 50 25 25
+
+   * - Case
+     - ``Strict``
+     - ``Unchecked``
+   * - Input not supplied, with ``initialValue``
+     - ``initialValue``
+     - ``initialValue``
+   * - Input not supplied, without ``initialValue``
+     - throws
+     - zero
+   * - Output of ``evaluate()`` not defined by the file
+     - throws
+     - zero
+
+``Unchecked`` is what the one-argument constructor does. The F-16 and rocket
+models, the propulsion and control wrappers and the FMUs still use it;
+``DAVEMLReader`` has no strict mode. Moving them is the open part of
+:ref:`adr-0014`.
+
+.. _daveml_check_cases:
+
+Embedded check cases
+--------------------
+
+``RunDAVEMLChecks(path, scalar)`` imports the file strictly, evaluates each
+``staticShot`` from its ``checkInputs`` alone, and compares every
+``checkOutputs`` signal with the absolute tolerance the file gives it:
+:math:`|y - y_\mathrm{ref}| \le \mathrm{tol}`. Signals are matched by the
+declared ``name`` and by units that convert; ``internalValues`` are matched by
+``varID``. An internal value has no tolerance, so its difference is reported
+and does not decide the result.
+
+``DAVEMLCheckReport::verified()`` is true if there is at least one shot, every
+signal could be compared and every output is within tolerance. An unmatched or
+ambiguous signal, an invalid tolerance, a non-finite value and an evaluation
+error each make it false, and so does a file without check cases.
+
+.. list-table:: Bundled files under profile 1.0
+   :header-rows: 1
+   :widths: 34 10 16 18 22
+
+   * - File
+     - Shots
+     - Outputs in tolerance
+     - Internal values
+     - Largest internal difference
+   * - ``F16_aero.dml``
+     - 16
+     - 144 of 144
+     - 800
+     - 3.6 × 10⁻¹⁵
+   * - ``F16_prop.dml``
+     - 9
+     - 54 of 54
+     - 39
+     - 1.8 × 10⁻¹²
+   * - ``F16_inertia.dml``, ``F16_control.dml``, ``F16_gnc.dml``,
+       ``twostage_aero.dml``, ``twostage_inertia.dml``, ``twostage_prop.dml``
+     - 0
+     - unverified
+     - 0
+     - --
+
+The ``double`` and tape results are the same to the digits shown (GCC 13,
+Release). The largest output difference in ``F16_prop.dml`` is 95 % of its
+tolerance of 10⁻⁵ lbf: the reference values are written to five decimals.
+
+
 F-16 DAVE-ML Data Files
 ------------------------
 
@@ -634,22 +825,22 @@ the table.
      - Tolerance
    * - ``cx``
      - −0.004
-     - ±1 × 10⁻⁴
+     - ±1 × 10⁻⁶
    * - ``cy``
      - 0.000
-     - ±1 × 10⁻⁴
+     - ±1 × 10⁻⁶
    * - ``cz``
      - −0.416
-     - ±1 × 10⁻⁴
+     - ±1 × 10⁻⁶
    * - ``cl``
      - 0.000
-     - ±1 × 10⁻⁴
+     - ±1 × 10⁻⁶
    * - ``cm``
      - −0.005
-     - ±1 × 10⁻⁴
+     - ±1 × 10⁻⁶
    * - ``cn``
      - 0.000
-     - ±1 × 10⁻⁴
+     - ±1 × 10⁻⁶
 
 **Revision history.** The file has undergone 14 revisions (A–P,
 2003–2013).  The most recent, revision P (2013-10-21), corrected

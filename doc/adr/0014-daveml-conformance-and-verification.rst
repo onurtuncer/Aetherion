@@ -4,7 +4,7 @@
 ADR-0014: DAVE-ML conformance profile, validation and embedded verification
 ===========================================================================
 
-:Status: Proposed
+:Status: Accepted, partly implemented (see :ref:`adr-0014-status`)
 :Date: 2026-12-29
 :Depends on: :ref:`adr-0002`, :ref:`adr-0005`, :ref:`adr-0006`
 
@@ -110,3 +110,21 @@ Acceptance evidence required
   missing required output, a cycle, bogus units and a discrete table
   presented to a linear-only profile. Promote a mode to supported only
   with positive fixtures for its semantics.
+
+.. _adr-0014-status:
+
+Implementation status
+---------------------
+
+2026-12-30, import profile 1.0 (:ref:`daveml_profile`):
+
+* Done: strict validation (points 1 to 3), required inputs at evaluation, the
+  embedded check runner, the capability table, and the acceptance evidence
+  above. All 25 shots and 198 outputs pass for double and for a replayed CppAD
+  tape, and all 839 internal values are accounted for. The eight bundled files
+  need no exemption.
+* Open: point 4 beyond required inputs (adapter outputs bound at load, and SI
+  requests that reject unknown units: ``DAVEMLReader::getValueSI`` still
+  returns such a value unconverted), point 5 (the legacy mode that reports
+  each fallback), and the migration of the production callers, which still
+  construct their models unchecked.

@@ -71,9 +71,37 @@ full MathML arithmetic. For the F-16 aerodynamic database:
 
    auto out = model.evaluate(in);          // out.cx, cy, cz, cl, cm, cn
 
-Check your build against the data: the repository's own test uses this operating
-point and expects the six coefficients to within 10\ :sup:`-4` of the check case
-(``tests/Serialization/test_DAVEMLAeroModel.cpp``).
+This constructor does not check the file. For a file you did not write, or one
+you have edited, ask for a strict import:
+
+.. code-block:: cpp
+
+   DAVEMLAeroModel model("my_vehicle.dml", DAVEMLImportMode::Strict);
+
+It throws ``DAVEMLImportError``, listing everything in the file that Aetherion
+does not support or cannot resolve, and the model then refuses to evaluate with
+an input missing. The rules are in :ref:`daveml_profile`.
+
+Run the check cases in a file
+-----------------------------
+
+Many DAVE-ML files carry their own reference values. Compare the evaluator with
+them:
+
+.. code-block:: cpp
+
+   #include "Aetherion/Serialization/DAVEML/DAVEMLCheckRunner.h"
+
+   #include <iostream>
+
+   const auto report = RunDAVEMLChecks("data/F16_S119_source/F16_aero.dml");
+   std::cout << report.format() << '\n';
+   if (!report.verified()) return 1;
+
+The first line gives the counts; each failure follows with its shot, signal,
+expected and actual value, and tolerance. Pass ``DAVEMLCheckScalar::CppADTape``
+as the second argument to check the values a recorded tape returns. A file
+without check cases is reported as not verified.
 
 Get derivatives
 ---------------
@@ -115,7 +143,7 @@ Add or change a data file
 -------------------------
 
 A new vehicle's data goes through the same readers: put the ``.dml`` under
-``data/``, check it with ``DAVEMLAeroModel`` against the check cases embedded in
-the file, and add a test alongside the existing ones in ``tests/Serialization/``.
-The tests skip when the data files are absent, so they stay usable in a tree
-without ``data/F16_S119_source/``.
+``data/``, add it to the list of bundled files in
+``tests/Serialization/test_DAVEMLImport.cpp`` so that it is imported strictly,
+and if it has check cases, run them there too. Those tests need the data files
+and fail without them; the older smoke tests in the same directory skip.

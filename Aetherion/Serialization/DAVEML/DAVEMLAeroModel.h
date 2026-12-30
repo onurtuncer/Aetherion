@@ -39,6 +39,8 @@
 
 #pragma once
 
+#include <Aetherion/Serialization/DAVEML/DAVEMLImport.h>
+
 #include <limits>
 #include <memory>
 #include <string>
@@ -89,7 +91,18 @@ namespace Aetherion::Serialization {
 
         /// @brief Parse the DAVE-ML aero file and build the evaluation graph.
         /// @throws std::runtime_error  on XML parse failure or missing data.
+        /// Does not validate the file against the import profile: a missing
+        /// input or output reads as zero. New code should ask for
+        /// DAVEMLImportMode::Strict.
         explicit DAVEMLAeroModel(const std::string& path);
+
+        /// @brief Build the model in the given import mode (ADR-0014).
+        ///
+        /// Strict rejects a file outside the profile, and the model then
+        /// requires every input that has no initialValue and every output of
+        /// evaluate(): what the other mode reads as zero is an error.
+        /// @throws DAVEMLImportError  in strict mode, listing every violation.
+        DAVEMLAeroModel(const std::string& path, DAVEMLImportMode mode);
 
         // ── Reference geometry (read from file) ───────────────────────────────────
         [[nodiscard]] double srefFt2() const noexcept { return m_srefFt2; } ///< Reference wing area [ft²]
@@ -173,6 +186,11 @@ namespace Aetherion::Serialization {
         std::unordered_map<std::string, BpVec> m_bps;        ///< bpID → breakpoints
         std::unordered_map<std::string, GridTable> m_tables; ///< varID → table
         std::vector<EvalStep> m_steps;                       ///< topo-sorted graph
+        bool m_strict{ false };                              ///< a missing value is an error, not zero
+
+        /// Evaluate step @p k into @p vars.
+        template <class S>
+        void evaluateStep(std::size_t k, std::unordered_map<std::string, S>& vars) const;
 
         /// The MathML of every calculated step, parsed once when the file is
         /// loaded (one document per entry of @c m_steps, none where the step
