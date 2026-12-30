@@ -1,0 +1,77 @@
+name: AD-free build
+
+# ADR-0007: Aetherion must configure, build, test, install and be consumed with AETHERION_WITH_AD=OFF, on a machine
+# without CppAD. Nothing here installs it, so an include or a link that creeps back in fails the build.
+
+on:
+  push:
+    branches: [ main ]
+    # Documentation cannot change what this job checks, and the account runs at most 20 jobs at a time.
+    paths-ignore: ['doc/**', 'joss/**', '*.md']
+  pull_request:
+    paths-ignore: ['doc/**', 'joss/**', '*.md']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  ad-free:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Cache vcpkg dependencies
+        uses: ./.github/actions/vcpkg-cache
+
+      - name: Install dependencies
+        run: sudo apt update && sudo apt install -y gcc-13 g++-13 libtbb-dev unzip
+
+      - name: Configure compiler alternatives
+        run: |
+          sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-13 100
+          sudo update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-13 100
+
+      - name: Check that code generation is refused without AD
+        run: |
+          if cmake --preset=gcc-release -B build/refused -DAETHERION_WITH_AD=OFF -DAETHERION_WITH_CPPADCG=ON > refused.log 2>&1; then
+            echo "::error::AETHERION_WITH_CPPADCG=ON must not configure with AETHERION_WITH_AD=OFF"
+            exit 1
+          fi
+          grep -q "needs AETHERION_WITH_AD=ON" refused.log
+
+      - name: Configure (AETHERION_WITH_AD=OFF)
+        run: >
+          cmake --preset=gcc-release -B build/ad-free
+          -DAETHERION_WITH_AD=OFF -DAETHERION_WITH_CPPADCG=OFF -DAETHERION_INSTALL=ON
+          -DCMAKE_INSTALL_PREFIX=${{ runner.temp }}/aetherion-install
+
+      - name: Check that CppAD is absent
+        run: |
+          if find build/ad-free/vcpkg_installed /usr/include /usr/local/include -path '*cppad/cppad.hpp' 2>/dev/null | grep .; then
+            echo "::error::CppAD is installed, so this job would not notice a stray include"
+            exit 1
+          fi
+
+      - name: Build
+        run: cmake --build build/ad-free
+
+      - name: Run tests
+        run: ctest --test-dir build/ad-free --output-on-failure --no-tests=error -j "$(nproc)"
+
+      - name: Install and relocate
+        run: |
+          cmake --install build/ad-free
+          mv "${{ runner.temp }}/aetherion-install" "${{ runner.temp }}/aetherion-moved"
+          if grep -rIl 'cppad/cppad.hpp' "${{ runner.temp }}/aetherion-moved/include/cppad" 2>/dev/null; then
+            echo "::error::the AD-free installation ships CppAD"
+            exit 1
+          fi
+
+      - name: Build and run a consumer against the moved installation
+        run: |
+          cmake -S tests/InstallConsumer/ADFree -B "${{ runner.temp }}/consumer" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="${{ runner.temp }}/aetherion-moved"
+          cmake --build "${{ runner.temp }}/consumer"
+          "${{ runner.temp }}/consumer/aetherion_ad_free_consumer"

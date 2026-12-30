@@ -31,7 +31,13 @@ endif()
 # builds the CppAD::cppad imported target from whatever prefix CppAD lives in --
 # the consumer's own (vcpkg, distribution package, …) if there is one, otherwise
 # the copy bundled with this installation.
-if(NOT TARGET CppAD::cppad)
+#
+# Aetherion_WITH_AD records whether this installation was built with automatic differentiation (ADR-0007). Without it
+# nothing here needs CppAD, and the implicit integrators, the trim solver and what is built on them are absent. Ask for
+# the component AD to get an error at configure time instead of at compile time:
+#   find_package(Aetherion REQUIRED COMPONENTS Dynamics AD)
+set(Aetherion_WITH_AD @AETHERION_WITH_AD@)
+if(Aetherion_WITH_AD AND NOT TARGET CppAD::cppad)
   set(_aetherion_saved_module_path "${CMAKE_MODULE_PATH}")
   set(_aetherion_saved_prefix_path "${CMAKE_PREFIX_PATH}")
   list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}")
@@ -68,6 +74,9 @@ endif()
 
 set(_aetherion_to_load "")
 foreach(_aetherion_component IN LISTS _aetherion_requested)
+  if(_aetherion_component STREQUAL "AD")
+    continue() # a property of the installation, not a target; set below
+  endif()
   if(_aetherion_component IN_LIST _aetherion_known_components)
     list(APPEND _aetherion_to_load ${_aetherion_component} ${_aetherion_requires_${_aetherion_component}})
   else()
@@ -96,6 +105,15 @@ foreach(_aetherion_component IN LISTS _aetherion_known_components)
     set(Aetherion_${_aetherion_component}_FOUND TRUE)
   endif()
 endforeach()
+if(Aetherion_WITH_AD)
+  set(Aetherion_AD_FOUND TRUE)
+else()
+  set(Aetherion_AD_FOUND FALSE)
+  if("AD" IN_LIST Aetherion_FIND_COMPONENTS AND Aetherion_FIND_REQUIRED_AD)
+    set(Aetherion_NOT_FOUND_MESSAGE
+        "This Aetherion was built with AETHERION_WITH_AD=OFF: it has no implicit integrators and no trim solver.")
+  endif()
+endif()
 # The aggregate links every component of the installation, so it is defined only when all of them are.
 if(_aetherion_load_all)
   include("${CMAKE_CURRENT_LIST_DIR}/AetherionAggregateTargets.cmake")

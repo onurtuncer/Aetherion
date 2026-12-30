@@ -30,6 +30,9 @@ FORBIDDEN = {
     "fmu_to_estimation_transitive": ("Aetherion::FMU", "Aetherion::Estimation"),
 }
 
+# ADR-0007: with AETHERION_WITH_AD=OFF no component links CppAD, directly or through another library.
+FORBIDDEN_AD_FREE = ("ad_free_cppad", "ad_free_cppad_transitive")
+
 
 def configure(case: str):
     build = Path(tempfile.mkdtemp(prefix=f"aeth_link_{case}_"))
@@ -45,9 +48,20 @@ def configure(case: str):
 @unittest.skipUnless(shutil.which("cmake"), "cmake not found")
 class LinkGuards(unittest.TestCase):
     def test_permitted_graph_configures(self):
-        r = configure("ok")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("case 'ok' accepted", r.stdout)
+        for case in ("ok", "ad_free_ok"):
+            with self.subTest(case=case):
+                r = configure(case)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIn(f"case '{case}' accepted", r.stdout)
+
+    def test_cppad_is_rejected_without_ad(self):
+        for case in FORBIDDEN_AD_FREE:
+            with self.subTest(case=case):
+                r = configure(case)
+                self.assertNotEqual(r.returncode, 0, f"{case} configured but must be rejected")
+                message = " ".join(r.stderr.split())
+                self.assertIn("ADR-0007", message)
+                self.assertIn("must not depend on CppAD::cppad", message)
 
     def test_forbidden_edges_are_rejected(self):
         for case, (guarded, forbidden) in FORBIDDEN.items():

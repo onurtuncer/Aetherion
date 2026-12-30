@@ -38,7 +38,11 @@
 #include <type_traits>
 
 #include <Eigen/Dense>
+
+#include <Aetherion/Config.h>
+#if AETHERION_HAS_AD
 #include <cppad/example/cppad_eigen.hpp> // Eigen NumTraits for CppAD::AD
+#endif
 
 #include <Aetherion/Math/Lie/SO3.h>
 #include <Aetherion/Spatial/Skew.h>

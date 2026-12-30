@@ -19,11 +19,14 @@
 //   - rotation() is derived from R on demand and always agrees with it;
 //   - the group law is branch-free, so a recorded AD tape stays valid at other points.
 
+#include <Aetherion/Config.h>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <Eigen/Geometry>
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 #include <numbers>
 
 #include <Aetherion/Math/Lie/SE3.h>
@@ -98,6 +101,7 @@ TEST_CASE("SE3 group law: a long product stays a rotation to roundoff without re
     CHECK(g.R.determinant() == Catch::Approx(1.0).margin(1e-10));
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("SE3 product is branch-free under CppAD: a tape recorded at one point is valid at another", "[se3][ad]")
 {
     using AD = CppAD::AD<double>;
@@ -147,3 +151,4 @@ TEST_CASE("SE3 product is branch-free under CppAD: a tape recorded at one point 
     for (int i = 0; i < 3; ++i)
         CHECK(y2[(9U + static_cast<std::size_t>(i))] == Catch::Approx(ref.p[i]).margin(1e-14));
 }
+#endif

@@ -116,6 +116,14 @@ endif()
 # Summary
 # ==============================================================================
 
+# Components that record tapes at run time (ADR-0007). The simulation layer, its examples and the plant FMUs step with
+# the implicit Radau IIA integrator.
+if(NOT AETHERION_WITH_AD AND AETHERION_BUILD_DYNAMICS)
+  message(
+    STATUS "[Aetherion] Disabled because AETHERION_WITH_AD=OFF: Radau IIA integrators, SixDoFStepper, TrimSolver, "
+           "TwoStageRocketSimulator, FMUs F16Plant and TwoStageRocket, examples except EkfReplay")
+endif()
+
 if(NOT AETHERION_BUILD_DYNAMICS)
   foreach(_aetherion_option AETHERION_BUILD_SIMULATION AETHERION_BUILD_FMUS AETHERION_BUILD_EXAMPLES)
     if(${_aetherion_option})
@@ -135,6 +143,7 @@ message(STATUS "  C++ standard             : 23")
 message(STATUS "")
 message(STATUS "  Build targets")
 message(STATUS "    Shared library         : ${AETHERION_BUILD_SHARED}")
+message(STATUS "    Automatic diff. (CppAD): ${AETHERION_WITH_AD}")
 message(STATUS "    Dynamics               : ${AETHERION_BUILD_DYNAMICS}")
 message(STATUS "    Simulation layer       : ${AETHERION_BUILD_SIMULATION}")
 message(STATUS "    FMUs                   : ${AETHERION_BUILD_FMUS}")

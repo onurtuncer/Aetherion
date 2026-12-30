@@ -22,12 +22,15 @@
 //      is loaded.
 // ------------------------------------------------------------------------------
 
+#include <Aetherion/Config.h>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 
 #include <filesystem>
 #include <fstream>
@@ -42,7 +45,9 @@ using Catch::Matchers::WithinAbs;
 
 namespace {
 
+#if AETHERION_HAS_AD
     using AD = CppAD::AD<double>;
+#endif
 
     /// `body` wrapped in a DAVEfunc element in a temp file named after `tag`,
     /// removed again when the loader returns or throws.
@@ -130,6 +135,7 @@ namespace {
         return m.evaluateRaw<double>({ { "x", x } }).at("y");
     }
 
+#if AETHERION_HAS_AD
     /// Tape y(x) at x0 with change tracking on.
     CppAD::ADFun<double> tapeY(const DAVEMLAeroModel& m, double x0)
     {
@@ -140,6 +146,7 @@ namespace {
         f.compare_change_count(1);
         return f;
     }
+#endif
 
 } // namespace
 
@@ -206,6 +213,7 @@ TEST_CASE("DAVEMLAeroModel limits: min and max narrow the input range in any mod
         ContainsSubstring("min > max"));
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("DAVEMLAeroModel limits: holding an input is a CondExp, so a tape stays valid across the limit",
     "[daveml_aero][limits][cppad]")
 {
@@ -232,6 +240,7 @@ TEST_CASE("DAVEMLAeroModel limits: holding an input is a CondExp, so a tape stay
         CHECK_THAT(g.Forward(0, std::vector<double>{ x })[0], WithinAbs(y(m, x), 1e-12));
     }
 }
+#endif
 
 TEST_CASE("DAVEMLAeroModel limits: variableDef minValue / maxValue apply to a supplied input",
     "[daveml_aero][limits][regression]")
@@ -255,6 +264,7 @@ TEST_CASE("DAVEMLAeroModel limits: variableDef minValue / maxValue apply to a su
         CHECK_THAT(hi.evaluateRaw<double>({ { "x", -1.0 } }).at("y"), WithinAbs(-1.0, 1e-12));
         CHECK_THAT(hi.evaluateRaw<double>({ { "x", 4.0 } }).at("y"), WithinAbs(2.0, 1e-12));
     }
+#if AETHERION_HAS_AD
     SECTION("AD: held value, zero slope, no re-recording")
     {
         const auto m = loadDML("in_ad", inputLimitDML(R"(minValue="0" maxValue="2")"));
@@ -265,6 +275,7 @@ TEST_CASE("DAVEMLAeroModel limits: variableDef minValue / maxValue apply to a su
         CHECK(f.compare_change_number() == 0);
         CHECK_THAT(f.Jacobian(std::vector<double>{ 1.0 })[0], WithinAbs(1.0, 1e-12));
     }
+#endif
     SECTION("through evaluate(): alpha held to the deck's range")
     {
         const auto m = loadDML("in_alpha", R"(

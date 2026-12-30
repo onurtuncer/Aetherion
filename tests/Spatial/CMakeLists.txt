@@ -19,12 +19,7 @@ add_executable(
 
 target_compile_options(test_spatial PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
 
-target_link_libraries(
-  test_spatial
-  PRIVATE Aetherion::Math
-          Catch2::Catch2WithMain
-          CppAD::cppad
-          Eigen3::Eigen)
+target_link_libraries(test_spatial PRIVATE Aetherion::Math Catch2::Catch2WithMain Eigen3::Eigen)
 
 include(Catch)
 catch_discover_tests(test_spatial)

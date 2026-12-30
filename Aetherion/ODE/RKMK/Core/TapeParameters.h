@@ -55,12 +55,18 @@
 #include <vector>
 
 #include <Eigen/Core>
+
+#include <Aetherion/Config.h>
+
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 
 namespace Aetherion::ODE::RKMK::Core {
 
     namespace detail {
 
+#if AETHERION_HAS_AD
         /// Addresses of the functor's parameters and the AD dynamic parameters
         /// standing for them, for the recording in progress on this thread.
         struct TapeParameterBinding
@@ -74,6 +80,7 @@ namespace Aetherion::ODE::RKMK::Core {
             thread_local const TapeParameterBinding* active = nullptr;
             return active;
         }
+#endif
 
         struct DiscardTapeParameter
         {
@@ -82,6 +89,7 @@ namespace Aetherion::ODE::RKMK::Core {
 
     } // namespace detail
 
+#if AETHERION_HAS_AD
     /// @brief Installs a parameter binding for the lifetime of the object (one recording).
     class TapeParameterScope final
     {
@@ -101,6 +109,7 @@ namespace Aetherion::ODE::RKMK::Core {
     private:
         const detail::TapeParameterBinding* m_previous;
     };
+#endif
 
     /// @brief The value of a double the functor holds, as scalar type @p S.
     ///
@@ -111,12 +120,14 @@ namespace Aetherion::ODE::RKMK::Core {
     template <class S>
     [[nodiscard]] inline S TapeParameter(const double& value)
     {
+#if AETHERION_HAS_AD
         if constexpr (std::is_same_v<S, CppAD::AD<double>>) {
             if (const detail::TapeParameterBinding* b = detail::activeTapeParameterBinding()) {
                 for (std::size_t i = 0; i < b->addresses.size(); ++i)
                     if (b->addresses[i] == &value) return b->values[i];
             }
         }
+#endif
         return S(value);
     }
 

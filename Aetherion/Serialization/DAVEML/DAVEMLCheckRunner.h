@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include <Aetherion/Config.h>
 #include <Aetherion/Serialization/DAVEML/DAVEMLImport.h>
 
 #include <cstddef>
@@ -28,7 +29,9 @@ namespace Aetherion::Serialization {
     enum class DAVEMLCheckScalar : std::uint8_t
     {
         Double,
-        CppADTape ///< Record AD<double> with the inputs independent, then replay the tape.
+#if AETHERION_HAS_AD
+        CppADTape, ///< Record AD<double> with the inputs independent, then replay the tape.
+#endif
     };
 
     /// @brief One compared value.

@@ -46,6 +46,7 @@ Flight Dynamics with Spatial Vector Algebra
    codegen
    howto/use_installed_package
    howto/build_without_dynamics
+   howto/build_without_ad
    howto/regenerate_figures
    howto/run_tests
    howto/run_fmu

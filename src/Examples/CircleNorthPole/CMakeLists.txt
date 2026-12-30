@@ -21,7 +21,7 @@ target_compile_definitions(
 
 target_include_directories(CircleNorthPole PRIVATE "${PROJECT_SOURCE_DIR}/vendor/Janus/ThirdParty/pugixml")
 
-target_link_libraries(CircleNorthPole PRIVATE Aetherion::Aetherion Aetherion::Simulation CppAD::cppad)
+target_link_libraries(CircleNorthPole PRIVATE Aetherion::Aetherion Aetherion::Simulation)
 
 # Copy NASA Atmos-15 reference CSVs next to the executable
 set(F16_REF_DIR "${PROJECT_SOURCE_DIR}/data/Atmos_15_CircleNorthPole")

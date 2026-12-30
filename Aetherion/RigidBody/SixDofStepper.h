@@ -24,14 +24,20 @@
 //
 #pragma once
 
+#include <Aetherion/Config.h>
+
 #include <Aetherion/RigidBody/InertialParameters.h>
 #include <Aetherion/RigidBody/State.h>
 #include <Aetherion/RigidBody/VectorField.h>
 #include <Aetherion/RigidBody/KinematicsXiField.h>
 #include <Aetherion/ODE/RKMK/Concepts.h>
 #include <Aetherion/ODE/RKMK/Core/NewtonOptions.h>
-#include <Aetherion/ODE/RKMK/Integrators/RadauIIA_RKMK_ProductSE3.h>
+#include <Aetherion/ODE/RKMK/Core/StepLinearization.h>
 #include <Aetherion/Math/Lie/SE3.h>
+
+#if AETHERION_HAS_AD
+#include <Aetherion/ODE/RKMK/Integrators/RadauIIA_RKMK_ProductSE3.h>
+#endif
 
 #include <Eigen/Core>
 
@@ -49,6 +55,26 @@ namespace Aetherion::RigidBody {
     // the base layout [nu_B | m] always occupies the first 7 slots.
     // --------------------------------------------------------------------------
     inline constexpr int RigidBody6DoFEuclidDim = 7;
+
+    namespace detail {
+#if AETHERION_HAS_AD
+        template <class VectorField, int EuclidDim>
+        using DefaultIntegrator =
+            ODE::RKMK::Integrators::RadauIIA_RKMK_ProductSE3<KinematicsXiField, VectorField, EuclidDim>;
+#else
+        /// Stands for the implicit integrator in a build without automatic
+        /// differentiation (ADR-0007). Another method is not substituted for
+        /// it: the caller names one.
+        template <class VectorField, int EuclidDim>
+        struct DefaultIntegrator
+        {
+            static_assert(sizeof(VectorField) == 0,
+                "SixDoFStepper's default integrator (implicit Radau IIA) needs automatic differentiation, but Aetherion "
+                "was built with AETHERION_WITH_AD=OFF. Name an explicit one as the third template argument, for example "
+                "ExplicitRK4_RKMK_ProductSE3, or rebuild with AETHERION_WITH_AD=ON.");
+        };
+#endif
+    } // namespace detail
 
     // --------------------------------------------------------------------------
     // SixDoFStepper<VectorField, EuclidDim, IntegratorPolicy>
@@ -72,6 +98,8 @@ namespace Aetherion::RigidBody {
     ///                        by @c pack() and ignored by @c unpack() — reserved for
     ///                        future augmented-state use (e.g. Kalman-filter bias states).
     /// @tparam IntegratorPolicy  Must satisfy @c IntegratorFor\<IP, KinematicsXiField, VF, EuclidDim\>.
+    ///                        The default needs a build with automatic differentiation
+    ///                        (AETHERION_WITH_AD); without it, name an explicit integrator.
     ///
     /// **Typical usage:**
     /// @code
@@ -85,8 +113,7 @@ namespace Aetherion::RigidBody {
     /// @endcode
     template <class VectorField,
         int EuclidDim = RigidBody6DoFEuclidDim,
-        class IntegratorPolicy = ODE::RKMK::Integrators::RadauIIA_RKMK_ProductSE3<
-            KinematicsXiField, VectorField, EuclidDim>>
+        class IntegratorPolicy = detail::DefaultIntegrator<VectorField, EuclidDim>>
         requires ODE::RKMK::KinematicsFieldOnSE3<KinematicsXiField, double> &&
                  ODE::RKMK::VectorFieldOnProductSE3<VectorField, EuclidDim, double> &&
                  ODE::RKMK::IntegratorFor<IntegratorPolicy, KinematicsXiField, VectorField, EuclidDim>

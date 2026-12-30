@@ -13,13 +13,25 @@
 
 #include <concepts>
 #include <Eigen/Dense>
-#include <cppad/cppad.hpp>
+#include <Aetherion/Config.h>
 #include <Aetherion/Math/Lie/SE3.h>
 #include <Aetherion/Spatial/Wrench.h>
+
+#if AETHERION_HAS_AD
+#include <cppad/cppad.hpp>
+#endif
 
 namespace Aetherion::FlightDynamics {
 
     namespace detail {
+        /// The scalar a policy is also evaluated with when a tape is recorded.
+        /// An AD-free build records none and checks @c double only.
+#if AETHERION_HAS_AD
+        using PolicyTapeScalar = CppAD::AD<double>;
+#else
+        using PolicyTapeScalar = double;
+#endif
+
         template <class P, class S>
         concept GravityPolicyFor =
             requires(const P& p,
@@ -51,7 +63,7 @@ namespace Aetherion::FlightDynamics {
     }
 
     // -------------------------------------------------------------------------
-    // Public concepts -- must satisfy both double and AD<double>.
+    // Public concepts -- must satisfy double and, in a build with AD, AD<double>.
     // -------------------------------------------------------------------------
 
     /// @brief Concept for a gravity wrench policy.
@@ -71,7 +83,7 @@ namespace Aetherion::FlightDynamics {
     template <class P>
     concept GravityPolicy =
         detail::GravityPolicyFor<P, double> &&
-        detail::GravityPolicyFor<P, CppAD::AD<double>>;
+        detail::GravityPolicyFor<P, detail::PolicyTapeScalar>;
 
     /// @brief Concept for an aerodynamic wrench policy.
     ///
@@ -88,7 +100,7 @@ namespace Aetherion::FlightDynamics {
     template <class P>
     concept AeroPolicy =
         detail::AeroPolicyFor<P, double> &&
-        detail::AeroPolicyFor<P, CppAD::AD<double>>;
+        detail::AeroPolicyFor<P, detail::PolicyTapeScalar>;
 
     /// @brief Concept for a propulsion wrench policy.
     ///
@@ -112,6 +124,6 @@ namespace Aetherion::FlightDynamics {
     template <class P>
     concept MassPolicy =
         detail::MassPolicyFor<P, double> &&
-        detail::MassPolicyFor<P, CppAD::AD<double>>;
+        detail::MassPolicyFor<P, detail::PolicyTapeScalar>;
 
 } // namespace Aetherion::FlightDynamics

@@ -16,11 +16,14 @@
 //   J2GravityPolicy        -- Central + J2 oblateness perturbation
 // ------------------------------------------------------------------------------
 
+#include <Aetherion/Config.h>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <Eigen/Dense>
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 #include <cmath>
 
 #include <Aetherion/FlightDynamics/Policies/GravityPolicies.h>
@@ -43,6 +46,7 @@ namespace {
 // ZeroGravityPolicy
 // =============================================================================
 
+#if AETHERION_HAS_AD
 TEST_CASE("ZeroGravityPolicy: returns zero wrench for any pose or mass",
     "[gravity][policy][zero]")
 {
@@ -74,6 +78,7 @@ TEST_CASE("ZeroGravityPolicy: returns zero wrench for any pose or mass",
             CHECK(CppAD::Value(w_ad.f(i)) == 0.0);
     }
 }
+#endif
 
 // =============================================================================
 // CentralGravityPolicy
@@ -165,6 +170,7 @@ TEST_CASE("CentralGravityPolicy: custom mu is applied",
     CHECK_THAT(w.f(3), WithinAbs(-g_custom * mass, 1e-6));
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("CentralGravityPolicy: AD<double> evaluation matches double result",
     "[gravity][policy][central][AD]")
 {
@@ -181,6 +187,7 @@ TEST_CASE("CentralGravityPolicy: AD<double> evaluation matches double result",
     CHECK_THAT(CppAD::Value(w_ad.f(4)), WithinAbs(0.0, 1e-12));
     CHECK_THAT(CppAD::Value(w_ad.f(5)), WithinAbs(0.0, 1e-12));
 }
+#endif
 
 // =============================================================================
 // J2GravityPolicy
@@ -249,6 +256,7 @@ TEST_CASE("J2GravityPolicy: zero moment regardless of position",
     }
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("J2GravityPolicy: AD<double> evaluation matches double result",
     "[gravity][policy][J2][AD]")
 {
@@ -266,3 +274,4 @@ TEST_CASE("J2GravityPolicy: AD<double> evaluation matches double result",
     REQUIRE(f3_ad < 0.0);
     CHECK(std::abs(f3_ad) > kGSurf * mass);
 }
+#endif

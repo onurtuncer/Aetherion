@@ -49,6 +49,8 @@
 
 #pragma once
 
+#include <Aetherion/Math/RequireAD.h>
+
 #include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
 #include <Aetherion/Serialization/DAVEML/DAVEMLPropModel.h>
 #include <Aetherion/Environment/Atmosphere.h>

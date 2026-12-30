@@ -7,6 +7,7 @@
 // License-Filename: LICENSE
 // ------------------------------------------------------------------------------
 
+#include <Aetherion/Config.h>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -14,7 +15,9 @@
 #include <cmath>
 #include <vector>
 
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 
 // Adjust include path to your project layout:
 #include <Aetherion/Aerodynamics/AerodynamicAngles.h>
@@ -88,6 +91,7 @@ TEST_CASE("Cos/Sin helpers match std for doubles", "[Aerodynamics][Angles]")
     REQUIRE(Aero::SinBeta(b) == Approx(std::sin(b)).margin(1e-15));
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("CppAD: alpha and beta derivatives wrt velocity components (analytic checks)", "[Aerodynamics][Angles][CppAD]")
 {
     using AD = CppAD::AD<double>;
@@ -191,3 +195,4 @@ TEST_CASE("CppAD: speed derivative equals v_i / speed (smooth)", "[Aerodynamics]
     REQUIRE(jac[1] == Approx(v / sp).margin(1e-12));
     REQUIRE(jac[2] == Approx(w / sp).margin(1e-12));
 }
+#endif

@@ -26,6 +26,8 @@
 //
 #pragma once
 
+#include <Aetherion/Math/RequireAD.h>
+
 #include <cassert>
 #include <concepts>
 #include <memory>

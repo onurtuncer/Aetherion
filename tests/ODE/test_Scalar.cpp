@@ -16,6 +16,8 @@
 //
 // This file includes ONLY Scalar.h (no SE3 header).
 //
+
+#include <Aetherion/Config.h>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
 
@@ -27,7 +29,9 @@
 #include <Eigen/Dense>
 #include <Eigen/Geometry>
 
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 
 #include <Aetherion/Math/Scalar.h>
 
@@ -208,6 +212,7 @@ TEST_CASE("Scalar.so3_ABC used in SE(3): p = J(w)v matches small-angle series", 
     REQUIRE((p - p_ser).norm() == Approx(0.0).margin(1e-15));
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("Scalar.so3_ABC: AD smoke test (CppAD::AD<double>)", "[scalar][so3_ABC][cppad]")
 {
     using AD = CppAD::AD<double>;
@@ -241,6 +246,7 @@ TEST_CASE("Scalar.so3_ABC: AD smoke test (CppAD::AD<double>)", "[scalar][so3_ABC
     REQUIRE(J.size() == 1);
     REQUIRE(std::isfinite(J[0]));
 }
+#endif
 
 TEST_CASE("Scalar.elementary wrappers: sin_s/cos_s/sqrt_s behave like std for double", "[scalar][wrappers]")
 {
@@ -256,6 +262,7 @@ TEST_CASE("Scalar.condexp_lt: behaves like a normal branch for double", "[scalar
     REQUIRE(Math::condexp_lt(2.0, 1.0, 10.0, 20.0) == Approx(20.0));
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("Scalar.tiny_s: a positive sqrt guard for every scalar, unchanged for double and AD<double>",
     "[scalar][tiny][adr0005]")
 {
@@ -273,6 +280,7 @@ TEST_CASE("Scalar.tiny_s: a positive sqrt guard for every scalar, unchanged for 
     // What the guard is for: d/dx sqrt(x + tiny) at x = 0 is finite.
     REQUIRE(std::isfinite(0.5F / std::sqrt(0.0F + Math::tiny_s<float>())));
 }
+#endif
 
 TEST_CASE("Scalar.so3_ABC used in SO(3) exp: matches Eigen::AngleAxis", "[scalar][so3][se3][eigen]")
 {

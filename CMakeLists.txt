@@ -255,6 +255,8 @@ if(AETHERION_INSTALL)
     PATTERN "*.hpp"
     # SE3.h includes SE3.inl; without it an installed Aetherion::Math cannot compile SE3.
     PATTERN "*.inl")
+  # The generated <Aetherion/Config.h>.
+  install(FILES "${PROJECT_BINARY_DIR}/generated/Aetherion/Config.h" DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/Aetherion)
 
   # fmu4cpp public headers → include/fmu4cpp/ and include/fmi2/ etc.
   install(
@@ -270,33 +272,37 @@ if(AETHERION_INSTALL)
   # nlohmann/json (single header) → include/nlohmann/json.hpp; public Serialization headers include it.
   install(FILES vendor/nlohmann/json.hpp DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/nlohmann)
 
-  # CppAD headers and cppad_lib → alongside Aetherion, so the installed SDK is self-contained (Aetherion's public
-  # headers include <cppad/cppad.hpp>). Sources are wherever find_package(CppAD) located them -- vcpkg's vcpkg_installed
-  # tree by default. AetherionConfig.cmake prefers a CppAD found on the consumer's own prefix and only falls back to
-  # these copies.
-  install(
-    DIRECTORY "${CppAD_INCLUDE_DIR}/cppad"
-    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
-    FILES_MATCHING
-    PATTERN "*.h"
-    PATTERN "*.hpp")
+  if(AETHERION_WITH_AD)
+    # CppAD headers and cppad_lib → alongside Aetherion, so the installed SDK is self-contained (Aetherion's public
+    # headers include <cppad/cppad.hpp>). Sources are wherever find_package(CppAD) located them -- vcpkg's
+    # vcpkg_installed tree by default. AetherionConfig.cmake prefers a CppAD found on the consumer's own prefix and only
+    # falls back to these copies.
+    install(
+      DIRECTORY "${CppAD_INCLUDE_DIR}/cppad"
+      DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+      FILES_MATCHING
+      PATTERN "*.h"
+      PATTERN "*.hpp")
 
-  # A shared CppAD from a distribution package is found as an unversioned symlink (libcppad_lib.so ->
-  # libcppad_lib.so.N). install(FILES) copies the link, not its target, which left the SDK with a dangling link (pre-DOI
-  # audit F07): install the file the link resolves to as well.
-  if(CppAD_LIBRARY_RELEASE)
-    install(FILES "${CppAD_LIBRARY_RELEASE}" DESTINATION ${CMAKE_INSTALL_LIBDIR})
-    get_filename_component(_aetherion_cppad_real "${CppAD_LIBRARY_RELEASE}" REALPATH)
-    if(NOT
-       _aetherion_cppad_real
-       STREQUAL
-       CppAD_LIBRARY_RELEASE)
-      install(FILES "${_aetherion_cppad_real}" DESTINATION ${CMAKE_INSTALL_LIBDIR})
+    # A shared CppAD from a distribution package is found as an unversioned symlink (libcppad_lib.so ->
+    # libcppad_lib.so.N). install(FILES) copies the link, not its target, which left the SDK with a dangling link
+    # (pre-DOI audit F07): install the file the link resolves to as well.
+    if(CppAD_LIBRARY_RELEASE)
+      install(FILES "${CppAD_LIBRARY_RELEASE}" DESTINATION ${CMAKE_INSTALL_LIBDIR})
+      get_filename_component(_aetherion_cppad_real "${CppAD_LIBRARY_RELEASE}" REALPATH)
+      if(NOT
+         _aetherion_cppad_real
+         STREQUAL
+         CppAD_LIBRARY_RELEASE)
+        install(FILES "${_aetherion_cppad_real}" DESTINATION ${CMAKE_INSTALL_LIBDIR})
+      endif()
     endif()
-  endif()
 
-  if(CppAD_LIBRARY_DEBUG)
-    install(FILES "${CppAD_LIBRARY_DEBUG}" DESTINATION ${CMAKE_INSTALL_LIBDIR}/debug)
+    if(CppAD_LIBRARY_DEBUG)
+      install(FILES "${CppAD_LIBRARY_DEBUG}" DESTINATION ${CMAKE_INSTALL_LIBDIR}/debug)
+    endif()
+    # AetherionConfig.cmake calls find_package(CppAD MODULE) — ship the module it needs.
+    install(FILES cmake/FindCppAD.cmake DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Aetherion)
   endif()
 
   # ── CMake integration ───────────────────────────────────────────────────────── fmu4cpp source template —
@@ -305,9 +311,6 @@ if(AETHERION_INSTALL)
           DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Aetherion/fmu4cpp/export/src/fmu4cpp)
 
   install(FILES cmake/generate_fmu.cmake DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Aetherion)
-
-  # AetherionConfig.cmake calls find_package(CppAD MODULE) — ship the module it needs.
-  install(FILES cmake/FindCppAD.cmake DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Aetherion)
 
   write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/AetherionConfigVersion.cmake" VERSION ${PROJECT_VERSION}
                                    COMPATIBILITY SameMajorVersion)

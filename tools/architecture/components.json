@@ -6,6 +6,9 @@
     "tests",
     "tools/estimator_codegen"
   ],
+  "generated_headers": [
+    "Aetherion/Config.h"
+  ],
   "enforced_scopes": [
     "public",
     "src"

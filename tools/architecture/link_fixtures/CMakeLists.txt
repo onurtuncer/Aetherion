@@ -22,6 +22,12 @@ endif()
 # aetherion_add_component() links these two; they are IMPORTED stubs so nothing needs to be found.
 add_library(Eigen3::Eigen INTERFACE IMPORTED)
 add_library(CppAD::cppad INTERFACE IMPORTED)
+# The ADR-0007 cases check a build without automatic differentiation, the others one with it.
+if(CASE MATCHES "^ad_free")
+  set(AETHERION_WITH_AD OFF)
+else()
+  set(AETHERION_WITH_AD ON)
+endif()
 include("${AETHERION_SOURCE_DIR}/cmake/AetherionComponents.cmake")
 
 aetherion_add_component(Math INTERFACE)
@@ -41,7 +47,7 @@ target_link_libraries(AetherionReplay INTERFACE Aetherion::Estimation)
 target_link_libraries(Aetherion INTERFACE Aetherion::Dynamics Aetherion::Estimation Aetherion::Replay)
 
 # One deliberately forbidden edge per case.
-if(CASE STREQUAL "ok")
+if(CASE STREQUAL "ok" OR CASE STREQUAL "ad_free_ok")
   # nothing added
 elseif(CASE STREQUAL "math_to_environment")
   target_link_libraries(AetherionMath INTERFACE Aetherion::Environment)
@@ -60,6 +66,13 @@ elseif(CASE STREQUAL "fmu_to_dynamics")
   target_link_libraries(AetherionFMU INTERFACE Aetherion::Dynamics)
 elseif(CASE STREQUAL "fmu_to_estimation_transitive")
   target_link_libraries(AetherionFMU INTERFACE Aetherion::Replay)
+elseif(CASE STREQUAL "ad_free_cppad")
+  target_link_libraries(AetherionMath INTERFACE CppAD::cppad)
+elseif(CASE STREQUAL "ad_free_cppad_transitive")
+  # Through a helper library, not a component.
+  add_library(helper INTERFACE)
+  target_link_libraries(helper INTERFACE CppAD::cppad)
+  target_link_libraries(AetherionDynamics INTERFACE helper)
 else()
   message(FATAL_ERROR "unknown CASE '${CASE}'")
 endif()

@@ -9,6 +9,8 @@
 //
 // Catch2 tests for: Aetherion/Math/Lie/SE3.h
 //
+
+#include <Aetherion/Config.h>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
 
@@ -19,7 +21,9 @@
 #include <Eigen/Dense>
 #include <Eigen/Geometry>
 
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 
 #include <Aetherion/Math/Lie/SE3.h>
 
@@ -249,6 +253,7 @@ TEST_CASE("SE3.dexp_inv: approximately inverts dexp series for small x", "[se3][
     REQUIRE((vinv - v).norm() == Approx(0.0).margin(5e-10));
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("SE3 with CppAD: Exp is tape-able (smoke test)", "[se3][cppad]")
 {
     using AD = CppAD::AD<double>;
@@ -278,6 +283,7 @@ TEST_CASE("SE3 with CppAD: Exp is tape-able (smoke test)", "[se3][cppad]")
     REQUIRE(J.size() == 6);
     for (double ji : J) REQUIRE(std::isfinite(ji));
 }
+#endif
 
 TEST_CASE("SE3.exp: lower-case alias is Exp", "[se3][exp]")
 {

@@ -16,11 +16,14 @@
 //                                               SteadyWindDragPolicy)
 // ------------------------------------------------------------------------------
 
+#include <Aetherion/Config.h>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <Eigen/Dense>
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 
 #include <numbers>
 
@@ -54,12 +57,14 @@ TEST_CASE("ConstantMassPolicy: mdot is always zero", "[FlightDynamics][mass][con
         }
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("ConstantMassPolicy: mdot is zero with AD<double>", "[FlightDynamics][mass][constant][AD]")
 {
     using AD = CppAD::AD<double>;
     Aetherion::FlightDynamics::ConstantMassPolicy p;
     CHECK(CppAD::Value(p.mdot(AD(5.0), AD(1000.0))) == 0.0);
 }
+#endif
 
 TEST_CASE("LinearBurnPolicy: mdot returns configured rate", "[FlightDynamics][mass][burn]")
 {
@@ -342,6 +347,7 @@ TEST_CASE("DragOnlyAeroPolicy: zero CD gives zero drag regardless of velocity",
     CHECK(w.f.isZero());
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("DragOnlyAeroPolicy: evaluates with AD<double> scalars",
     "[FlightDynamics][aero][dragonly][AD]")
 {
@@ -373,6 +379,7 @@ TEST_CASE("DragOnlyAeroPolicy: evaluates with AD<double> scalars",
     // drag must be negative in x (opposing +x relative motion)
     CHECK(CppAD::Value(w.f(3)) < 0.0);
 }
+#endif
 
 // =============================================================================
 // BrickDampingAeroPolicy — regression tests
@@ -492,6 +499,7 @@ TEST_CASE("BrickDampingAeroPolicy: drag part matches DragOnlyAeroPolicy",
         CHECK_THAT(wb.f(i), WithinAbs(0.0, 1e-15));
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("BrickDampingAeroPolicy: evaluates with AD<double>",
     "[FlightDynamics][aero][brickdamping][AD]")
 {
@@ -523,6 +531,7 @@ TEST_CASE("BrickDampingAeroPolicy: evaluates with AD<double>",
     // drag must be non-zero
     CHECK(CppAD::Value(w.f(3)) != 0.0);
 }
+#endif
 
 // =============================================================================
 // SteadyWindDragPolicy — regression tests
@@ -626,6 +635,7 @@ TEST_CASE("SteadyWindDragPolicy: ERA rotation applied correctly at nonzero t",
     }
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("SteadyWindDragPolicy: evaluates with AD<double>",
     "[FlightDynamics][aero][wind][AD]")
 {
@@ -654,6 +664,7 @@ TEST_CASE("SteadyWindDragPolicy: evaluates with AD<double>",
     // Moments must be zero
     CHECK_THAT(CppAD::Value(w.f(0)), WithinAbs(0.0, 1e-10));
 }
+#endif
 
 // =============================================================================
 // Regression: density is taken at the height above the WGS-84 ellipsoid.

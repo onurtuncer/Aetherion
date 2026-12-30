@@ -385,6 +385,15 @@ untouched. ctest in `out/build/windows-release`: 760/760.
 - [x] Legacy mode that reports each fallback.
 - [x] Strict import is the default, so every production caller uses it.
 
+## ADR-0007: build without CppAD (done 2026-12-30)
+
+- [x] `AETHERION_WITH_AD=OFF`: no CppAD searched for, linked, installed or asked
+      of a consumer. The explicit stepper, the policies, DAVE-ML and the
+      estimator remain.
+- [x] CI job `ad_free`, include and link checks with negative fixtures.
+- [ ] A Newton and trim Jacobian without tapes, if AD-free builds ever need the
+      implicit integrators (a separate ADR).
+
 ## ADR-0011 and ADR-0012: derivative of a step (started 2026-12-30)
 
 - [x] `linearize()` on `RadauIIA_RKMK_ProductSE3` and `SixDoFStepper`: step,

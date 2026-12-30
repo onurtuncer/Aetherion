@@ -29,7 +29,6 @@
 #pragma once
 
 #include <Aetherion/Math/Lie/SE3.h>
-#include <cppad/cppad.hpp>
 #include <Eigen/Core>
 
 namespace Aetherion::RigidBody {
