@@ -32,7 +32,7 @@
 //   Mz = Cn × qS × bspan
 //
 // Satisfies AeroPolicy for both S = double and S = CppAD::AD<double>.
-// The DAVE-ML evaluator (evaluateRaw<S>) handles both scalar types.
+// The DAVE-ML evaluator (evaluateBound<S>) handles both scalar types.
 // ------------------------------------------------------------------------------
 
 #pragma once
@@ -153,22 +153,11 @@ namespace Aetherion::Examples::TwoStageRocket {
                 return Spatial::Wrench<S>{};
             }
 
-            std::unordered_map<std::string, S> vars;
-            for (const auto& id : m_binding.zeroInputs) vars[id] = S(0);
-            vars["alpha"] = alpha_deg;
-            vars["beta"] = beta_deg;
-            const auto c = m_model->evaluateRaw<S>(std::move(vars));
-
-            auto get = [&](const char* id) -> S {
-                const auto it = c.find(id);
-                return (it != c.end()) ? it->second : S(0);
-            };
-
-            const S CL = get("totalCoefficientOfLift");
-            const S CD = get("totalCoefficientOfDrag");
-            const S CY = get("aeroBodyForceCoefficient_Y");
-            const S Cm = get("aeroBodyMomentCoefficient_Pitch");
-            const S Cn = get("aeroBodyMomentCoefficient_Yaw");
+            // In the order of kInputs and kOutputs.
+            const std::array<S, kInputs.size()> inputs{ alpha_deg, beta_deg };
+            std::array<S, kOutputs.size()> c{};
+            m_model->evaluateBound<S>(m_binding, inputs, c);
+            const auto& [CL, CD, CY, Cm, Cn] = c;
 
             // ── Wind-to-body force transform: R_BW = Ry(alpha) * Rz(beta) ─────────
             // F_wind = [−CD, CY, −CL]^T × qS

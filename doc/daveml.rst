@@ -60,13 +60,10 @@ DAVEMLReader
 ~~~~~~~~~~~~
 
 A **lightweight, zero-dependency XML reader** for ``.dml`` files that
-contain only constant ``<variableDef>`` elements and simple MathML
-arithmetic (no gridded tables, no ``<piecewise>`` branching, no
-comparisons). A file with tables is rejected.
+contain only ``<variableDef>`` elements: constants, inputs and MathML
+calculations. A file with tables is rejected.
 
-*Supported MathML operators:*
-``<times>``, ``<plus>``, ``<minus>``, ``<divide>``, ``<power>``,
-``<cn>`` (numeric literal), ``<ci>`` (variable reference).
+*Supported MathML operators:* those of :ref:`daveml_aero`.
 
 *Typical use:* loading inertial properties from ``F16_inertia.dml``.
 
@@ -256,9 +253,21 @@ typed wrapper.
    // ... fill in_ad ...
    auto out_ad = model.evaluate(in_ad);
 
-Lower-level access is available through ``evaluateRaw``, which accepts
-and returns a ``std::unordered_map<std::string, S>`` keyed by DAVE-ML
-variable identifiers.
+*An adapter with ports of its own* binds them once and then exchanges values by
+position. This is what the wrappers below do, and much faster than a map:
+
+.. code-block:: cpp
+
+   constexpr std::array inputs{DAVEMLPort{"PWR", "pct"}, DAVEMLPort{"ALT", "ft"},
+                               DAVEMLPort{"RMACH", "nd"}};
+   constexpr std::array outputs{DAVEMLPort{"FEX", "lbf"}};
+
+   DAVEMLAeroModel engine("data/F16_S119_source/F16_prop.dml");
+   const auto binding = engine.bind("my adapter", inputs, outputs);
+
+   const std::array<double, 3> x{13.9, 10013.0, 0.52}; // in the order of inputs
+   std::array<double, 1> y;
+   engine.evaluateBound<double>(binding, x, y);
 
 .. _daveml_prop:
 
@@ -309,7 +318,7 @@ Unit conversion constants:
 DAVEMLControlModel
 ~~~~~~~~~~~~~~~~~~
 
-A **double-only wrapper** around :ref:`daveml_aero` ``evaluateRaw()``
+A **double-only wrapper** around :ref:`daveml_aero` ``evaluateBound()``
 that provides a typed interface for ``.dml`` files defining flight
 control or GNC laws — specifically ``F16_control.dml`` and
 ``F16_gnc.dml``.
