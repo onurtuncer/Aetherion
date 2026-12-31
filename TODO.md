@@ -385,6 +385,14 @@ untouched. ctest in `out/build/windows-release`: 760/760.
 - [x] Legacy mode that reports each fallback.
 - [x] Strict import is the default, so every production caller uses it.
 
+## ADR-0015: indexed DAVE-ML engine (started 2026-12-30)
+
+- [x] Indexed plan behind `DAVEMLAeroModel`: same bits, 12 times faster.
+- [ ] `DAVEMLReader` on the plan.
+- [ ] Slots instead of maps in the propulsion and control adapters.
+- [ ] Workspace kept by the caller.
+- [ ] Component `Aetherion::DAVEML` with include, link and install checks.
+
 ## ADR-0017: benchmarks and profiling (started 2026-12-30)
 
 - [x] `benchmarks/`: kernels, step host, `bench.py`, Tracy zones, CI smoke job.

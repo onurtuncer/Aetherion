@@ -16,7 +16,9 @@
 //     interpolation tables.
 //   - Extended MathML  — <abs>, <piecewise>/<piece>/<otherwise>,
 //     comparison ops <lt>, <gt>, <leq>, <geq>, <eq>.
-//   - Topological evaluation order (Kahn's algorithm over the dep. graph).
+//   - Evaluation in dependency order, ties in the order of declaration.
+//   - The file is lowered to indexed operations when it is loaded (ADR-0015):
+//     evaluation reads no XML and looks up no name.
 //   - independentVarRef min / max / extrapolate, and variableDef minValue /
 //     maxValue on supplied inputs as well as computed variables. A table is
 //     checked against its breakpoints when the file is loaded.
@@ -41,13 +43,18 @@
 
 #include <Aetherion/Serialization/DAVEML/DAVEMLImport.h>
 
-#include <limits>
+#include <array>
+#include <cstdint>
 #include <memory>
 #include <span>
 #include <string>
 #include <vector>
 #include <unordered_map>
 #include <stdexcept>
+
+namespace Aetherion::Serialization::DAVEMLDetail {
+    class Plan;
+}
 
 namespace Aetherion::Serialization {
 
@@ -145,55 +152,8 @@ namespace Aetherion::Serialization {
         std::unordered_map<std::string, S>
         evaluateRaw(std::unordered_map<std::string, S> vars) const;
 
-        // ── Internal data (public for the .cpp template helpers) ─────────────────
-
-        /// @brief Sorted breakpoint vector for one dimension.
-        using BpVec = std::vector<double>;
-
-        /// @brief Gridded look-up table (N-D, 1-D or 2-D for the F-16 model).
-        struct GridTable
-        {
-            std::vector<std::string> inputVarIDs; ///< ordered independent var IDs
-            std::vector<std::string> bpIDs;       ///< matching breakpoint-def IDs
-            std::vector<double> data;             ///< row-major flattened data
-            std::vector<std::size_t> dims;        ///< [n0, n1, ...] sizes per dim
-                                                  /// Per dimension, the range the input is held to before the segment
-                                                  /// search: independentVarRef min / max, and the breakpoint range on
-                                                  /// each side where extrapolate does not allow going past it. Infinite
-                                                  /// when unbounded. Fixed at load, so the clamp needs no re-recording.
-            std::vector<double> lo;
-            std::vector<double> hi;
-        };
-
-        /// @brief One evaluation step in the topologically sorted graph.
-        struct EvalStep
-        {
-            std::string varID;
-            std::string units;
-            std::string mathmlXml; ///< non-empty when type == Calc or OutputCalc
-            bool isTable{ false };
-            bool isInput{ false };
-            bool isConst{ false };
-            double constVal{ 0.0 };
-            /// Clamp from variableDef minValue / maxValue, applied to the computed
-            /// value or, for an input, to the supplied one.
-            bool hasMinMax{ false };
-            double minVal{ -std::numeric_limits<double>::infinity() };
-            double maxVal{ std::numeric_limits<double>::infinity() };
-        };
-
-        // ── Internal helpers ──────────────────────────────────────────────────────
-
-        /// @brief N-D linear interpolation (AD-safe).
-        template <class S>
-        S interpolate(const GridTable& fn,
-            const std::unordered_map<std::string, S>& vars) const;
-
-        /// @brief Recursive MathML evaluator (extended: abs, piecewise, lt…).
-        template <class S>
-        S evalMathMLNode(const void* /* pugi::xml_node* */ xmlNode,
-            const std::unordered_map<std::string, S>& vars) const;
-
+        /// @brief Value of one MathML element, given as text, for the values in
+        ///        @p vars. For checks; evaluate() reads no text.
         template <class S>
         S evalMathMLStr(const std::string& xml,
             const std::unordered_map<std::string, S>& vars) const;
@@ -203,25 +163,24 @@ namespace Aetherion::Serialization {
         double m_cbarFt{ 11.32 };  ///< Mean aerodynamic chord [ft]
         double m_bspanFt{ 30.0 };  ///< Wing span [ft]
 
-        std::unordered_map<std::string, BpVec> m_bps;        ///< bpID → breakpoints
-        std::unordered_map<std::string, GridTable> m_tables; ///< varID → table
-        std::vector<EvalStep> m_steps;                       ///< topo-sorted graph
-        DAVEMLImportMode m_mode;                             ///< how missing values are treated
-        DAVEMLImportReport m_report;                         ///< what the import found
-        std::vector<std::string> m_aeroZeroInputs;           ///< legacy fallbacks of evaluate()
-        std::string m_aeroUnfit;                             ///< why evaluate() cannot be used; empty if it can
+        /// A declared variable, in evaluation order.
+        struct Variable
+        {
+            std::string varID;
+            std::string units;
+            bool hasValue{ false }; ///< From a table, a calculation or an initialValue.
+        };
+        std::vector<Variable> m_variables;
+        DAVEMLImportMode m_mode;                      ///< how missing values are treated
+        DAVEMLImportReport m_report;                  ///< what the import found
+        std::vector<std::string> m_aeroZeroInputs;    ///< legacy fallbacks of evaluate()
+        std::string m_aeroUnfit;                      ///< why evaluate() cannot be used; empty if it can
+        std::array<std::uint32_t, 9> m_aeroInputs{};  ///< slots of evaluate()'s inputs
+        std::array<std::uint32_t, 6> m_aeroOutputs{}; ///< and of its outputs
 
-        /// Evaluate step @p k into @p vars.
-        template <class S>
-        void evaluateStep(std::size_t k, std::unordered_map<std::string, S>& vars) const;
-
-        /// The MathML of every calculated step, parsed once when the file is
-        /// loaded (one document per entry of @c m_steps, none where the step
-        /// has no calculation). evaluate() walks these trees; it used to parse
-        /// each step's @c mathmlXml again on every call. Never modified after
-        /// construction, so copies of the model share it.
-        struct ParsedMath;
-        std::shared_ptr<const ParsedMath> m_math;
+        /// The file as indexed operations. Never modified after construction, so
+        /// copies of the model share it.
+        std::shared_ptr<const DAVEMLDetail::Plan> m_plan;
     };
 
 } // namespace Aetherion::Serialization
