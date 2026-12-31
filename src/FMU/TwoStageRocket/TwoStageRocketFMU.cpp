@@ -113,7 +113,7 @@
 #include <Aetherion/RigidBody/StateLayout.h>
 
 // Serialization (DAVE-ML)
-#include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
+#include <Aetherion/Serialization/DAVEML/DAVEMLModel.h>
 
 // Earth rotation rate (Earth Rotation Angle at t=0)
 #include <Aetherion/Environment/WGS84.h>
@@ -242,9 +242,9 @@ public:
         const std::string aeroPath = res + "/twostage_aero.dml";
 
         // 2. Load inertia, propulsion, and aero engines
-        auto inertiaDml = std::make_shared<AE_SR::DAVEMLAeroModel>(inertiaPath);
-        auto propDml = std::make_shared<AE_SR::DAVEMLAeroModel>(propPath);
-        auto aeroDml = std::make_shared<const AE_SR::DAVEMLAeroModel>(aeroPath);
+        auto inertiaDml = std::make_shared<AE_SR::DAVEMLModel>(inertiaPath);
+        auto propDml = std::make_shared<AE_SR::DAVEMLModel>(propPath);
+        auto aeroDml = std::make_shared<const AE_SR::DAVEMLModel>(aeroPath);
 
         // 3. Earth Rotation Angle at fmi2EnterInitializationMode time.
         m_theta0 = kOmegaEarth_rad_s * currentTime();

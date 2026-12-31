@@ -10,8 +10,10 @@
 // in, an expression that is not selected cannot spoil a result, two uses of one
 // table keep limits of their own, and evaluations do not see each other.
 
+#include "DAVEMLFixtures.h"
+
 #include <Aetherion/Config.h>
-#include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
+#include <Aetherion/Serialization/DAVEML/DAVEMLModel.h>
 #include <Aetherion/Serialization/DAVEML/DAVEMLReader.h>
 
 #include <catch2/catch_test_macros.hpp>
@@ -24,72 +26,25 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <filesystem>
 #include <format>
-#include <fstream>
 #include <random>
 #include <string>
-#include <system_error>
 #include <thread>
 #include <unordered_map>
 #include <vector>
 
 using namespace Aetherion::Serialization;
+using namespace Aetherion::Serialization::DAVEMLFixtures;
 using Catch::Matchers::ContainsSubstring;
 
 namespace {
 
     using Raw = std::unordered_map<std::string, double>;
 
-    /// The file in a temporary directory, removed again.
-    class TempFile final
-    {
-    public:
-        TempFile(const std::string& tag, const std::string& text)
-            : m_path(std::filesystem::temp_directory_path() / ("_ae_test_daveml_plan_" + tag + ".dml"))
-        {
-            std::ofstream(m_path) << text;
-        }
-        ~TempFile()
-        {
-            std::error_code ignored;
-            std::filesystem::remove(m_path, ignored);
-        }
-        TempFile(const TempFile&) = delete;
-        TempFile& operator=(const TempFile&) = delete;
-        TempFile(TempFile&&) = delete;
-        TempFile& operator=(TempFile&&) = delete;
-        [[nodiscard]] std::string path() const { return m_path.string(); }
-
-    private:
-        std::filesystem::path m_path;
-    };
-
-    DAVEMLAeroModel load(const std::string& tag, const std::string& body)
+    DAVEMLModel load(const std::string& tag, const std::string& body)
     {
         const TempFile file(tag, "<DAVEfunc>\n" + body + "\n</DAVEfunc>\n");
-        return DAVEMLAeroModel(file.path(), DAVEMLImportMode::Unchecked);
-    }
-
-    std::string input(const std::string& id)
-    {
-        return std::format(R"(<variableDef name="{0}" varID="{0}" units="nd"><isInput/></variableDef>)", id);
-    }
-    std::string calculated(const std::string& id, const std::string& math)
-    {
-        return std::format(R"(<variableDef name="{0}" varID="{0}" units="nd"><calculation><math>{1}</math></calculation></variableDef>)", id, math);
-    }
-    std::string binary(const std::string& op, const std::string& a, const std::string& b)
-    {
-        return std::format("<apply><{}/>{}{}</apply>", op, a, b);
-    }
-    std::string ci(const std::string& id) { return "<ci>" + id + "</ci>"; }
-
-    std::string joined(const std::vector<std::string>& parts)
-    {
-        std::string out;
-        for (const auto& p : parts) out += p + "\n";
-        return out;
+        return DAVEMLModel(file.path(), DAVEMLImportMode::Unchecked);
     }
 
 } // namespace
@@ -161,17 +116,12 @@ TEST_CASE("DAVE-ML plan: two uses of one table keep limits of their own", "[dave
 TEST_CASE("DAVE-ML plan: evaluations of one model do not see each other", "[daveml_aero][plan]")
 {
     // The F-16 file, evaluated by several threads at points of their own, against one after the other.
-    const DAVEMLAeroModel model(DAVEML_AERO_FILE);
-    const DAVEMLAeroModel copy = model; // shares the plan
+    const DAVEMLModel model(DAVEML_AERO_FILE);
+    const DAVEMLModel copy = model; // shares the plan
     constexpr int kThreads = 4, kPoints = 200;
     const auto point = [](int thread, int k) {
-        DAVEMLAeroModel::Inputs<double> in;
-        in.vt_fps = 300.0 + thread;
-        in.alpha_deg = -15.0 + 0.3 * k + thread;
-        in.beta_deg = 0.1 * (k % 60) - 3.0;
-        in.q_rps = 0.01 * thread;
-        in.el_deg = 10.0 - 0.1 * k;
-        return in;
+        return Raw{ { "vt", 300.0 + thread }, { "alpha", -15.0 + 0.3 * k + thread }, { "beta", 0.1 * (k % 60) - 3.0 },
+            { "p", 0.0 }, { "q", 0.01 * thread }, { "r", 0.0 }, { "el", 10.0 - 0.1 * k }, { "ail", 0.0 }, { "rdr", 0.0 } };
     };
     std::vector<std::vector<double>> together(kThreads, std::vector<double>(kPoints));
     {
@@ -179,16 +129,16 @@ TEST_CASE("DAVE-ML plan: evaluations of one model do not see each other", "[dave
         threads.reserve(kThreads);
         for (int t = 0; t < kThreads; ++t)
             threads.emplace_back([&, t] {
-                for (int k = 0; k < kPoints; ++k) together[t][k] = (t % 2 ? copy : model).evaluate(point(t, k)).cm;
+                for (int k = 0; k < kPoints; ++k) together[t][k] = (t % 2 ? copy : model).evaluateRaw(point(t, k)).at("cm");
             });
     }
     for (int t = 0; t < kThreads; ++t)
-        for (int k = 0; k < kPoints; ++k) REQUIRE(together[t][k] == model.evaluate(point(t, k)).cm);
+        for (int k = 0; k < kPoints; ++k) REQUIRE(together[t][k] == model.evaluateRaw(point(t, k)).at("cm"));
 }
 
 TEST_CASE("DAVE-ML plan: ports bound by position give what names give", "[daveml_aero][plan]")
 {
-    const DAVEMLAeroModel model(DAVEML_AERO_FILE);
+    const DAVEMLModel model(DAVEML_AERO_FILE);
     // Another order than the file's, an optional port it does not have on each side.
     constexpr std::array inputs{ DAVEMLPort{ "el", "deg" }, DAVEMLPort{ "nothing", "nd", false },
         DAVEMLPort{ "alpha", "deg" }, DAVEMLPort{ "vt", "ft_s" }, DAVEMLPort{ "beta", "deg" }, DAVEMLPort{ "p", "rad_s" },
@@ -202,12 +152,12 @@ TEST_CASE("DAVE-ML plan: ports bound by position give what names give", "[daveml
     const auto expected = model.evaluateRaw(named);
 
     std::array<double, outputs.size()> y{ 9.0, 9.0, 9.0 };
-    const DAVEMLAeroModel copy = model; // NOLINT(performance-unnecessary-copy-initialization): a copy is the same model
+    const DAVEMLModel copy = model; // NOLINT(performance-unnecessary-copy-initialization): a copy is the same model
     copy.evaluateBound<double>(binding, x, y);
     CHECK((y[0] == expected.at("cn") && y[1] == 0.0 && y[2] == expected.at("cz")));
 
     // The same file loaded again may be another revision of it.
-    const DAVEMLAeroModel other(DAVEML_AERO_FILE);
+    const DAVEMLModel other(DAVEML_AERO_FILE);
     REQUIRE_THROWS_WITH(other.evaluateBound<double>(binding, x, y), ContainsSubstring("another model"));
     REQUIRE_THROWS_WITH(model.evaluateBound<double>(DAVEMLBinding{}, x, y), ContainsSubstring("another model"));
     std::array<double, 2> tooFew{};

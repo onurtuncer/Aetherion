@@ -34,6 +34,7 @@
 #include <cstdint>
 #include <format>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -143,6 +144,11 @@ namespace Aetherion::Serialization::DAVEMLDetail {
         std::vector<char> known; ///< Slots that have a value.
         std::vector<S> weights;
         std::vector<std::size_t> segments;
+
+        [[nodiscard]] std::size_t bytes() const noexcept
+        {
+            return sizeof(*this) + values.capacity() * sizeof(S) + known.capacity() + weights.capacity() * sizeof(S) + segments.capacity() * sizeof(std::size_t);
+        }
     };
 
     /// Order in which to compute variables 0 .. n-1, where @p dependencies[i] lists
@@ -169,6 +175,9 @@ namespace Aetherion::Serialization::DAVEMLDetail {
             const auto it = m_slots.find(name);
             return it == m_slots.end() ? kNoSlot : it->second;
         }
+        /// @brief Memory of the plan: what its containers reserve. The buckets
+        ///        and nodes of the name map are estimated.
+        [[nodiscard]] std::size_t bytes() const;
         [[nodiscard]] std::size_t slots() const noexcept { return m_names.size(); }
 
         std::uint32_t addBreakpoints(std::vector<double> values) { return add(m_breakpoints, std::move(values)); }
@@ -180,8 +189,22 @@ namespace Aetherion::Serialization::DAVEMLDetail {
         }
         void addStep(const Step& step) { m_steps.push_back(step); }
 
+        /// @brief What @p step always computes, if that is one number.
+        [[nodiscard]] std::optional<double> constantOf(const Step& step) const
+        {
+            if (step.kind == StepKind::Constant) return clampToLimits(step.constant, step.lo, step.hi);
+            if (step.kind == StepKind::Calculation && m_nodes[step.target].op == Op::Constant)
+                return clampToLimits(m_nodes[step.target].value, step.lo, step.hi);
+            return std::nullopt;
+        }
+
+        /// @brief Nothing will ever give @p slot another value than this one:
+        ///        expressions lowered from now on hold the number itself.
+        void fix(Slot slot, double value) { m_fixed.insert_or_assign(slot, value); }
+
         /// @brief Lowers a MathML element. An operation outside the supported
-        ///        subset becomes a node that throws when it is evaluated.
+        ///        subset becomes a node that throws when it is evaluated. An
+        ///        expression of numbers only becomes its value.
         std::uint32_t lower(const pugi::xml_node& element);
 
         // ── Evaluation ───────────────────────────────────────────────────────────
@@ -219,7 +242,7 @@ namespace Aetherion::Serialization::DAVEMLDetail {
                         case StepKind::None:
                             if (!known && !zeroIfMissing)
                                 throw std::runtime_error(
-                                    std::format("DAVEMLAeroModel: input '{}' was not supplied and has no initialValue",
+                                    std::format("DAVEMLModel: input '{}' was not supplied and has no initialValue",
                                         m_names[step.slot]));
                             break;
                     }
@@ -265,6 +288,7 @@ namespace Aetherion::Serialization::DAVEMLDetail {
 
         std::unordered_map<std::string, Slot> m_slots;
         std::vector<std::string> m_names;
+        std::unordered_map<Slot, double> m_fixed; ///< see fix()
         std::vector<Step> m_steps;
         std::vector<Node> m_nodes;
         std::vector<std::uint32_t> m_children;

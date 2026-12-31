@@ -10,7 +10,7 @@
 # request).
 #
 # cmake -S tests/InstallConsumer/ComponentIsolation -B build -DCMAKE_PREFIX_PATH=<moved prefix> "-DREQUEST=Dynamics"
-# "-DEXPECT=Math;Environment;Dynamics"
+# "-DEXPECT=Math;Environment;DAVEML;Dynamics"
 #
 # REQUEST empty means find_package(Aetherion REQUIRED) with no COMPONENTS; EXPECT lists the components (and "Aetherion",
 # the aggregate) that must exist afterwards.
@@ -23,6 +23,7 @@ find_package(Aetherion REQUIRED COMPONENTS ${REQUEST})
 set(_all
     Math
     Environment
+    DAVEML
     Estimation
     Replay
     Dynamics

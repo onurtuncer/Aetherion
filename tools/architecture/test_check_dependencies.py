@@ -56,6 +56,22 @@ class NegativeFixtures(unittest.TestCase):
         self.assertIn("STALE", out)
 
 
+class DavemlComponent(unittest.TestCase):
+    """ADR-0015: the DAVE-ML engine knows Math only; its F-16 adapters belong to Dynamics."""
+
+    def test_engine_may_not_include_an_adapter(self):
+        d = "Aetherion/Serialization/DAVEML"
+        for name, allowed in (("DAVEMLReader.h", False), ("DAVEMLPropModel.h", True)):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as t:
+                (Path(t) / d).mkdir(parents=True)
+                (Path(t) / d / "DAVEMLAeroModel.h").write_text("")
+                (Path(t) / d / name).write_text(f"#include <{d}/DAVEMLAeroModel.h>\n")
+                rc, out = run(t, EMPTY)
+                self.assertEqual(rc, 0 if allowed else 1, out)
+                if not allowed:
+                    self.assertIn(f"{d}/{name} (DAVEML) -> {d}/DAVEMLAeroModel.h (Dynamics)", out)
+
+
 class BridgeOnlyExternals(unittest.TestCase):
     """ADR-0008: no component sees a MAVLink or ecos header."""
 

@@ -27,6 +27,7 @@ foreach(
   _component
   Math
   Environment
+  DAVEML
   Estimation
   Dynamics
   FMU)
@@ -38,7 +39,7 @@ endforeach()
 # The FMI infrastructure is a component of its own and knows no plant or estimator (ADR-0001): neither the Dynamics nor
 # the Estimation library may be reachable from it.
 get_target_property(_fmu_links Aetherion::FMU INTERFACE_LINK_LIBRARIES)
-if(_fmu_links MATCHES "Dynamics|Estimation|Replay|Aetherion::Aetherion")
+if(_fmu_links MATCHES "Dynamics|DAVEML|Estimation|Replay|Aetherion::Aetherion")
   message(FATAL_ERROR "Aetherion::FMU must not link a plant or estimator component, found: ${_fmu_links}")
 endif()
 find_package(Aetherion QUIET COMPONENTS NoSuchComponent)
@@ -71,7 +72,7 @@ function(aetherion_link_closure target out_var)
 endfunction()
 
 # Independence of the compiled components, from the installed package: Dynamics reaches neither the estimator side, the
-# FMI infrastructure nor the aggregate; Estimation and Replay never reach Dynamics or the aggregate.
+# FMI infrastructure nor the aggregate; Estimation and Replay never reach Dynamics, DAVEML or the aggregate.
 aetherion_link_closure(Aetherion::Dynamics _dynamics_closure)
 foreach(
   _forbidden
@@ -84,7 +85,12 @@ foreach(
   endif()
 endforeach()
 aetherion_link_closure(Aetherion::Replay _replay_closure)
-foreach(_forbidden Dynamics FMU Aetherion)
+foreach(
+  _forbidden
+  Dynamics
+  DAVEML
+  FMU
+  Aetherion)
   if("Aetherion::${_forbidden}" IN_LIST _replay_closure)
     message(FATAL_ERROR "Aetherion::Replay must not reach Aetherion::${_forbidden}, closure: ${_replay_closure}")
   endif()
@@ -102,7 +108,7 @@ if(MSVC)
   target_compile_options(aetherion_dynamics_consumer PRIVATE /utf-8 /bigobj)
 endif()
 
-# A consumer of the estimation and replay components alone: no Dynamics (Serialization/DAVEML) library is linked.
+# A consumer of the estimation and replay components alone: no Dynamics or DAVEML library is linked.
 add_executable(aetherion_estimation_consumer estimation_main.cpp)
 target_link_libraries(aetherion_estimation_consumer PRIVATE Aetherion::Replay)
 if(MSVC)

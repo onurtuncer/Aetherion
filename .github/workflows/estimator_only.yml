@@ -43,10 +43,10 @@ jobs:
 
       # The option must really remove the Dynamics side from the build, not only from the install. The fmu4cpp helper
       # targets stay: an installed SDK always carries generateFMU() for consumers.
-      - name: Check that no Dynamics, ecos, FMU model or simulation target exists
+      - name: Check that no Dynamics, DAVEML, ecos, FMU model or simulation target exists
         run: |
           cmake --build build/estimator-only --target help | grep -E '^[A-Za-z0-9_.+-]+: phony' > targets.txt
-          if grep -Ei -e '^(lib)?Aetherion(Dynamics|Simulation|Serialization)|^ecos|^F16Plant|^TwoStageRocket|^EkfReplay|_fmi[23]: phony' targets.txt | grep -v fmu4cpp; then
+          if grep -Ei -e '^(lib)?Aetherion(Dynamics|DAVEML|Simulation|Serialization)|^ecos|^F16Plant|^TwoStageRocket|^EkfReplay|_fmi[23]: phony' targets.txt | grep -v fmu4cpp; then
             echo "::error::estimator-only configuration contains Dynamics-side targets"
             exit 1
           fi
@@ -72,6 +72,27 @@ jobs:
 
       - name: Check component isolation of the moved installation
         run: python3 tests/InstallConsumer/check_component_isolation.py "${{ runner.temp }}/aetherion-moved" --no-dynamics
+
+      # ADR-0015: the DAVE-ML engine builds, passes its tests and is consumed without the aircraft and rocket models. The
+      # same build tree, so that only the engine and its tests are compiled.
+      - name: Add Aetherion::DAVEML, without Dynamics
+        run: |
+          cmake -B build/estimator-only -DAETHERION_BUILD_DAVEML=ON -DCMAKE_INSTALL_PREFIX="${{ runner.temp }}/daveml-install"
+          cmake --build build/estimator-only
+          if cmake --build build/estimator-only --target help | grep -E '^(lib)?AetherionDynamics'; then
+            echo "::error::Aetherion::DAVEML brought Dynamics along"
+            exit 1
+          fi
+          ctest --test-dir build/estimator-only --output-on-failure --no-tests=error -j "$(nproc)" -R 'DAVE-?ML'
+          cmake --install build/estimator-only
+          mv "${{ runner.temp }}/daveml-install" "${{ runner.temp }}/daveml-moved"
+
+      - name: Build and run a consumer of Aetherion::DAVEML alone
+        run: |
+          cmake -S tests/InstallConsumer/DAVEMLOnly -B "${{ runner.temp }}/daveml-consumer" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="${{ runner.temp }}/daveml-moved"
+          cmake --build "${{ runner.temp }}/daveml-consumer"
+          "${{ runner.temp }}/daveml-consumer/aetherion_daveml_consumer" data/F16_S119_source/F16_aero.dml
+          python3 tests/InstallConsumer/check_component_isolation.py "${{ runner.temp }}/daveml-moved" --no-dynamics --daveml
 
   # ADR-0001 acceptance: the estimator-only tree must also configure, build, test, install, relocate and be consumed on
   # MSVC/Windows. Same checks as the Linux job; no submodules, no CppADCodeGen, no Dynamics.
@@ -100,11 +121,11 @@ jobs:
           -DAETHERION_INSTALL=ON
           "-DCMAKE_INSTALL_PREFIX=$env:RUNNER_TEMP/aetherion-install"
 
-      - name: Check that no Dynamics, ecos, FMU model or simulation target exists
+      - name: Check that no Dynamics, DAVEML, ecos, FMU model or simulation target exists
         shell: bash
         run: |
           cmake --build build/estimator-only --target help | grep -E '^[A-Za-z0-9_.+-]+: phony' > targets.txt
-          if grep -Ei -e '^(lib)?Aetherion(Dynamics|Simulation|Serialization)|^ecos|^F16Plant|^TwoStageRocket|^EkfReplay|_fmi[23]: phony' targets.txt | grep -v fmu4cpp; then
+          if grep -Ei -e '^(lib)?Aetherion(Dynamics|DAVEML|Simulation|Serialization)|^ecos|^F16Plant|^TwoStageRocket|^EkfReplay|_fmi[23]: phony' targets.txt | grep -v fmu4cpp; then
             echo "::error::estimator-only configuration contains Dynamics-side targets"
             exit 1
           fi

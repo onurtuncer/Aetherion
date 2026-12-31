@@ -41,6 +41,13 @@ namespace Aetherion::Serialization {
     DAVEMLControlModel::Outputs
     DAVEMLControlModel::evaluate(const Inputs& in) const
     {
+        DAVEMLWorkspace<double> workspace;
+        return evaluate(in, workspace);
+    }
+
+    DAVEMLControlModel::Outputs
+    DAVEMLControlModel::evaluate(const Inputs& in, DAVEMLWorkspace<double>& workspace) const
+    {
         // In the order of kInputs and kOutputs. Two of the inputs, the trim values, replace
         // defaults of the file; F16_gnc.dml alone has the last three.
         const std::array<double, kInputs.size()> inputs{
@@ -51,7 +58,7 @@ namespace Aetherion::Serialization {
             in.ownshipN_deg, in.ownshipE_deg, in.circlePoleSW
         };
         std::array<double, kOutputs.size()> out{};
-        m_impl.evaluateBound<double>(m_binding, inputs, out);
+        m_impl.evaluateBound<double>(m_binding, inputs, out, workspace);
         return { out[0], out[1], out[2], out[3] };
     }
 

@@ -61,7 +61,7 @@
 #include <Aetherion/FlightDynamics/Observation/Snapshot2.h>
 #include <Aetherion/FlightDynamics/Observation/MakeSnapshot2.h>
 #include <Aetherion/FlightDynamics/Observation/BodySpecificForce.h>
-#include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
+#include <Aetherion/Serialization/DAVEML/DAVEMLModel.h>
 #include <Aetherion/Environment/WGS84.h>
 #include <Aetherion/ODE/RKMK/Concepts.h>
 
@@ -125,9 +125,9 @@ namespace Aetherion::Examples::TwoStageRocket {
             const RigidBody::InertialParameters& ip,
             RigidBody::StateD x0,
             double theta0,
-            std::shared_ptr<Serialization::DAVEMLAeroModel> inertiaDml,
-            std::shared_ptr<Serialization::DAVEMLAeroModel> propDml,
-            const std::shared_ptr<const Serialization::DAVEMLAeroModel>& aeroDml,
+            std::shared_ptr<Serialization::DAVEMLModel> inertiaDml,
+            std::shared_ptr<Serialization::DAVEMLModel> propDml,
+            const std::shared_ptr<const Serialization::DAVEMLModel>& aeroDml,
             double stg2IgnitionTime_s = 0.0)
             : m_stepper(VF{ ip, FlightDynamics::J2GravityPolicy{}, RocketAeroPolicy{ aeroDml } })
             , m_state(std::move(x0))

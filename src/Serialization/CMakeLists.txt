@@ -22,7 +22,8 @@ target_sources(
           # State / pose serializers
           ${CMAKE_CURRENT_SOURCE_DIR}/Json/GeodeticPoseNED.cpp
           ${CMAKE_CURRENT_SOURCE_DIR}/Json/VelocityNED.cpp
-          ${CMAKE_CURRENT_SOURCE_DIR}/Json/BodyRates.cpp)
-
-# DAVE-ML reader (pugixml-based, minimal feature set)
-add_subdirectory(DAVEML)
+          ${CMAKE_CURRENT_SOURCE_DIR}/Json/BodyRates.cpp
+          # F-16 adapters and the inertia loader over Aetherion::DAVEML; the engine itself is in DAVEML/CMakeLists.txt
+          ${CMAKE_CURRENT_SOURCE_DIR}/DAVEML/DAVEMLAeroModel.cpp
+          ${CMAKE_CURRENT_SOURCE_DIR}/DAVEML/DAVEMLControlModel.cpp
+          ${CMAKE_CURRENT_SOURCE_DIR}/DAVEML/LoadInertiaFromDAVEML.cpp)

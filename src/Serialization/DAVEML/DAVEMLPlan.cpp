@@ -10,7 +10,9 @@
 
 #include "DAVEMLXml.h"
 
+#include <algorithm>
 #include <array>
+#include <string>
 #include <optional>
 #include <set>
 #include <utility>
@@ -65,7 +67,29 @@ namespace Aetherion::Serialization::DAVEMLDetail {
         n.first = static_cast<std::uint32_t>(m_children.size());
         n.count = static_cast<std::uint32_t>(children.size());
         m_children.insert(m_children.end(), children.begin(), children.end());
-        return add(m_nodes, n);
+        const std::uint32_t index = add(m_nodes, n);
+        if (children.empty() || !std::ranges::all_of(children, [this](auto c) { return m_nodes[c].op == Op::Constant; }))
+            return index;
+
+        // Numbers only: keep the value. The operands are constants, each a single node, and were added last.
+        Node folded;
+        folded.value = node(index, Workspace<double>{});
+        m_children.resize(n.first);
+        m_nodes.resize(children.front());
+        return add(m_nodes, folded);
+    }
+
+    std::size_t Plan::bytes() const
+    {
+        const auto held = [](const auto& v) { return v.capacity() * sizeof(v[0]); };
+        std::size_t total = sizeof(*this) + held(m_names) + held(m_steps) + held(m_nodes) + held(m_children) + held(m_messages) + held(m_tables) + held(m_breakpoints) + held(m_data);
+        const std::size_t inside = std::string{}.capacity();                                          // a short name is stored in the string itself
+        for (const auto& name : m_names) total += name.capacity() > inside ? 2 * name.capacity() : 0; // and its key
+        for (const auto& t : m_tables) total += held(t.axes);
+        for (const auto& b : m_breakpoints) total += held(b);
+        for (const auto& d : m_data) total += held(d);
+        total += m_slots.bucket_count() * sizeof(void*);
+        return total + m_slots.size() * (sizeof(std::pair<const std::string, Slot>) + 2 * sizeof(void*));
     }
 
     std::uint32_t Plan::unsupported(std::string message)
@@ -92,8 +116,13 @@ namespace Aetherion::Serialization::DAVEMLDetail {
         }
         if (tag == "ci") {
             Node n;
-            n.op = Op::Variable;
-            n.reference = slotOf(std::string(trim(element.child_value())));
+            const Slot slot = slotOf(std::string(trim(element.child_value())));
+            if (const auto fixed = m_fixed.find(slot); fixed != m_fixed.end()) {
+                n.value = fixed->second;
+            } else {
+                n.op = Op::Variable;
+                n.reference = slot;
+            }
             return addNode(n, {});
         }
         return unsupported(std::format("unexpected element <{}>", tag));

@@ -100,8 +100,44 @@
       "component": "Dynamics"
     },
     {
+      "prefix": "Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h",
+      "component": "Dynamics"
+    },
+    {
+      "prefix": "Aetherion/Serialization/DAVEML/DAVEMLControlModel.h",
+      "component": "Dynamics"
+    },
+    {
+      "prefix": "Aetherion/Serialization/DAVEML/DAVEMLPropModel.h",
+      "component": "Dynamics"
+    },
+    {
+      "prefix": "Aetherion/Serialization/DAVEML/LoadInertiaFromDAVEML.h",
+      "component": "Dynamics"
+    },
+    {
+      "prefix": "Aetherion/Serialization/DAVEML/",
+      "component": "DAVEML"
+    },
+    {
       "prefix": "Aetherion/Serialization/",
       "component": "Dynamics"
+    },
+    {
+      "prefix": "src/Serialization/DAVEML/DAVEMLAeroModel.cpp",
+      "component": "Dynamics"
+    },
+    {
+      "prefix": "src/Serialization/DAVEML/DAVEMLControlModel.cpp",
+      "component": "Dynamics"
+    },
+    {
+      "prefix": "src/Serialization/DAVEML/LoadInertiaFromDAVEML.cpp",
+      "component": "Dynamics"
+    },
+    {
+      "prefix": "src/Serialization/DAVEML/",
+      "component": "DAVEML"
     },
     {
       "prefix": "src/Serialization/",
@@ -164,6 +200,10 @@
       "component": "Dynamics"
     },
     {
+      "prefix": "tests/DAVEML/",
+      "component": "DAVEML"
+    },
+    {
       "prefix": "tests/Serialization/",
       "component": "Dynamics"
     },
@@ -201,9 +241,13 @@
     "Environment": [
       "Math"
     ],
+    "DAVEML": [
+      "Math"
+    ],
     "Dynamics": [
       "Math",
-      "Environment"
+      "Environment",
+      "DAVEML"
     ],
     "Estimation": [
       "Math",
@@ -222,7 +266,8 @@
     "PlantFMU": [
       "Math",
       "Environment",
-      "Dynamics"
+      "Dynamics",
+      "DAVEML"
     ],
     "Application": [
       "Math",
@@ -230,7 +275,8 @@
       "Dynamics",
       "Estimation",
       "Replay",
-      "PlantFMU"
+      "PlantFMU",
+      "DAVEML"
     ],
     "Aggregate": [
       "Math",
@@ -238,7 +284,8 @@
       "Dynamics",
       "Estimation",
       "Replay",
-      "Application"
+      "Application",
+      "DAVEML"
     ]
   },
   "external_prefixes": {

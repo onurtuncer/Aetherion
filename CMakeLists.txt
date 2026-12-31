@@ -209,9 +209,11 @@ if(AETHERION_INSTALL)
       Environment
       Estimation
       Replay)
-  if(TARGET AetherionDynamics)
-    list(APPEND _aetherion_component_exports Dynamics)
-  endif()
+  foreach(_aetherion_component DAVEML Dynamics)
+    if(TARGET Aetherion${_aetherion_component})
+      list(APPEND _aetherion_component_exports ${_aetherion_component})
+    endif()
+  endforeach()
 
   foreach(_aetherion_component IN LISTS _aetherion_component_exports)
     install(

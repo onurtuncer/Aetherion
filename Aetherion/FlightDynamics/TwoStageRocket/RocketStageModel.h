@@ -45,7 +45,7 @@
 #pragma once
 
 #include <Aetherion/RigidBody/InertialParameters.h>
-#include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
+#include <Aetherion/Serialization/DAVEML/DAVEMLModel.h>
 
 #include <memory>
 #include <string>
@@ -109,8 +109,8 @@ namespace Aetherion::Examples::TwoStageRocket {
         /// @throws Serialization::DAVEMLImportError if a file lacks a variable this
         ///         model exchanges with it, or declares it in other units.
         explicit RocketStageModel(
-            std::shared_ptr<Serialization::DAVEMLAeroModel> inertiaDml,
-            std::shared_ptr<Serialization::DAVEMLAeroModel> propDml);
+            std::shared_ptr<Serialization::DAVEMLModel> inertiaDml,
+            std::shared_ptr<Serialization::DAVEMLModel> propDml);
 
         // ── S2 ignition gate ──────────────────────────────────────────────────────
 
@@ -179,8 +179,8 @@ namespace Aetherion::Examples::TwoStageRocket {
         [[nodiscard]] RocketFuelState& fuelState() noexcept { return m_fuel; }
 
     private:
-        std::shared_ptr<Serialization::DAVEMLAeroModel> m_inertiaDml;
-        std::shared_ptr<Serialization::DAVEMLAeroModel> m_propDml;
+        std::shared_ptr<Serialization::DAVEMLModel> m_inertiaDml;
+        std::shared_ptr<Serialization::DAVEMLModel> m_propDml;
         Serialization::DAVEMLBinding m_inertiaBinding;
         Serialization::DAVEMLBinding m_propBinding;
         RocketFuelState m_fuel;

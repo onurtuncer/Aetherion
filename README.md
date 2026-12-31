@@ -279,6 +279,8 @@ cmake --build build --parallel
 ctest --test-dir build
 ```
 
+Add `-DAETHERION_BUILD_DAVEML=ON` to keep the DAVE-ML engine, `Aetherion::DAVEML`, which depends on Math only.
+
 CI checks this on a checkout without submodules (the *Estimator-only build* workflow).
 
 ### Without CppAD

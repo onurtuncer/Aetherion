@@ -5,17 +5,17 @@
 # ------------------------------------------------------------------------------
 # src/CMakeLists.txt
 #
-# Defines the component library targets (Math, Environment, Dynamics, Estimation) and the Aetherion aggregate over them.
-# Module subdirectories register their .cpp files on the component they belong to via target_sources(). FMU targets are
-# defined in src/FMU/CMakeLists.txt and are independent shared libraries.
+# Defines the component library targets (Math, Environment, DAVEML, Dynamics, Estimation) and the Aetherion aggregate
+# over them. Module subdirectories register their .cpp files on the component they belong to via target_sources(). FMU
+# targets are defined in src/FMU/CMakeLists.txt and are independent shared libraries.
 # ------------------------------------------------------------------------------
 
 # ------------------------------------------------------------------------------
 # Component targets (ADR-0001)
 #
-# Math         -> (nothing) Environment  -> Math Dynamics     -> Math, Environment Estimation   -> Math, Environment
-# (header-only; never Dynamics) Aetherion    -> all of the above              (legacy aggregate, kept for existing
-# consumers)
+# Math         -> (nothing) Environment  -> Math DAVEML -> Math Dynamics -> Math, Environment, DAVEML Estimation   ->
+# Math, Environment (header-only; never Dynamics) Aetherion    -> all of the above              (legacy aggregate, kept
+# for existing consumers)
 #
 # The allowed include directions are enforced by tools/architecture/check_dependencies.py; the link directions by
 # aetherion_assert_no_link_path() below.
@@ -38,12 +38,19 @@ target_link_libraries(AetherionEnvironment PUBLIC Aetherion::Math)
 add_subdirectory(Coordinate)
 add_subdirectory(Environment)
 
+# DAVE-ML import and evaluation (ADR-0015). Optional: built with Dynamics, which needs it, or alone.
+if(AETHERION_BUILD_DAVEML)
+  aetherion_add_component(DAVEML COMPILED)
+  target_link_libraries(AetherionDAVEML PUBLIC Aetherion::Math)
+  add_subdirectory(Serialization/DAVEML)
+endif()
+
 # Dynamics is optional (AETHERION_BUILD_DYNAMICS): an estimator-only tree has Math, Environment, Estimation and Replay.
 if(AETHERION_BUILD_DYNAMICS)
   aetherion_add_component(Dynamics COMPILED)
   # <nlohmann/json.hpp> is included by public Serialization headers.
   target_include_directories(AetherionDynamics PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/vendor>)
-  target_link_libraries(AetherionDynamics PUBLIC Aetherion::Math Aetherion::Environment)
+  target_link_libraries(AetherionDynamics PUBLIC Aetherion::Math Aetherion::Environment Aetherion::DAVEML)
   add_subdirectory(FlightDynamics)
   add_subdirectory(ODE)
   add_subdirectory(Serialization)
@@ -68,9 +75,11 @@ target_link_libraries(
             Aetherion::Estimation
             Aetherion::Replay
             Eigen3::Eigen)
-if(TARGET Aetherion::Dynamics)
-  target_link_libraries(Aetherion INTERFACE Aetherion::Dynamics)
-endif()
+foreach(_optional DAVEML Dynamics)
+  if(TARGET Aetherion::${_optional})
+    target_link_libraries(Aetherion INTERFACE Aetherion::${_optional})
+  endif()
+endforeach()
 
 # Link-direction guards (ADR-0001), see cmake/AetherionComponents.cmake. They run again from the root CMakeLists.txt
 # once the FMU infrastructure and the host tools exist.
