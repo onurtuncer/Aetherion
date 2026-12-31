@@ -180,7 +180,8 @@ that evaluates them takes 0.15 s instead of 1.9 s. ``F16Plant`` in turbulence an
   it. Branch signatures are left to the CppAD tape, which records every comparison and
   counts those that change; a second record in the workspace would have to agree with it.
 * Expressions of numbers are computed at load, and so are those of variables that the
-  file fixes. An input with a default stays live. A value supplied for a variable that
+  file fixes, except a division by zero, which an evaluation may never select. An
+  input with a default stays live. A value supplied for a variable that
   the file defines was never used, so folding takes no derivative away. A required port
   for such a variable is now refused when it is bound.
 

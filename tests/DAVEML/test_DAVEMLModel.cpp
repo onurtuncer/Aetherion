@@ -212,8 +212,15 @@ TEST_CASE("DAVE-ML plan: an expression of numbers becomes its value", "[daveml_m
     CHECK((limited.evaluateRaw(Raw{}).at("k") == 4.0 && limited.evaluateRaw(Raw{}).at("y") == 8.0));
 
     // An undefined operation is what it was: the value, not an error at load.
-    const auto undefined = load("undefined", calculated("y", binary("divide", "<cn>0</cn>", "<cn>0</cn>")));
+    const auto undefined = load("undefined", calculated("y", "<apply><sqrt/><cn>-1</cn></apply>"));
     CHECK(std::isnan(undefined.evaluateRaw(Raw{}).at("y")));
+
+    // A division by zero is not done at load; here it is never selected. The sanitizer job stops if it is done.
+    const auto guarded = load("guarded",
+        input("x") + calculated("y",
+                         "<piecewise><piece>" + binary("divide", "<cn>1</cn>", "<cn>0</cn>") +
+                             binary("lt", ci("x"), "<cn>0</cn>") + "</piece><otherwise><cn>7</cn></otherwise></piecewise>"));
+    CHECK(guarded.evaluateRaw(Raw{ { "x", 1.0 } }).at("y") == 7.0);
 }
 
 TEST_CASE("DAVE-ML model: every bundled file is described and evaluates with a kept workspace",

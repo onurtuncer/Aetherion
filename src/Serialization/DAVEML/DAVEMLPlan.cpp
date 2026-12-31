@@ -70,6 +70,8 @@ namespace Aetherion::Serialization::DAVEMLDetail {
         const std::uint32_t index = add(m_nodes, n);
         if (children.empty() || !std::ranges::all_of(children, [this](auto c) { return m_nodes[c].op == Op::Constant; }))
             return index;
+        // Left to the evaluation, which may never select it.
+        if (n.op == Op::Divide && m_nodes[children.back()].value == 0.0) return index;
 
         // Numbers only: keep the value. The operands are constants, each a single node, and were added last.
         Node folded;
