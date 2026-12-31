@@ -37,7 +37,7 @@
 
 #pragma once
 
-#include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
+#include <Aetherion/Serialization/DAVEML/DAVEMLModel.h>
 #include <Aetherion/FlightDynamics/Policies/PolicyConcepts.h>
 #include <Aetherion/FlightDynamics/Policies/AirRelative.h>
 #include <Aetherion/Environment/Atmosphere.h>
@@ -78,7 +78,7 @@ namespace Aetherion::Examples::TwoStageRocket {
         /// @throws Serialization::DAVEMLImportError if the file lacks one of the
         ///         ports below or declares it in other units.
         explicit RocketAeroPolicy(
-            const std::shared_ptr<const Serialization::DAVEMLAeroModel>& model)
+            const std::shared_ptr<const Serialization::DAVEMLModel>& model)
             : m_model(model)
         {
             if (m_model) m_binding = m_model->bind("RocketAeroPolicy", kInputs, kOutputs);
@@ -195,7 +195,7 @@ namespace Aetherion::Examples::TwoStageRocket {
             Port{ "aeroBodyMomentCoefficient_Yaw", "nd" }
         };
 
-        std::shared_ptr<const Serialization::DAVEMLAeroModel> m_model;
+        std::shared_ptr<const Serialization::DAVEMLModel> m_model;
         Serialization::DAVEMLBinding m_binding;
         Eigen::Vector3d m_windECEF{ Eigen::Vector3d::Zero() }; ///< Steady wind, ECEF [m/s]
         Environment::AtmosphereOffsets m_atm{};                ///< ISA + dT, dP_sl

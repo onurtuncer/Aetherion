@@ -41,7 +41,7 @@ if(NOT TARGET Aetherion::FMU)
   message(FATAL_ERROR "Aetherion::FMU is missing from the estimator-only package")
 endif()
 get_target_property(_fmu_links Aetherion::FMU INTERFACE_LINK_LIBRARIES)
-if(_fmu_links MATCHES "Dynamics|Estimation|Replay|Aetherion::Aetherion")
+if(_fmu_links MATCHES "Dynamics|DAVEML|Estimation|Replay|Aetherion::Aetherion")
   message(FATAL_ERROR "Aetherion::FMU must not link a plant or estimator component, found: ${_fmu_links}")
 endif()
 

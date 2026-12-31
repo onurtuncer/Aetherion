@@ -27,7 +27,7 @@ What the option removes
 -----------------------
 
 The option removes the Dynamics side from the build, not only from the install:
-there is no ``AetherionDynamics`` library, no simulation or serialization
+there is no ``AetherionDynamics`` library, no DAVE-ML engine, no simulation or serialization
 layer, no ``ecos`` submodule requirement, no plant FMU and no ``EkfReplay``
 executable. What remains is ``Math``, ``Environment``, ``Estimation``,
 ``Replay`` and the FMU helper targets. The test target ``test_estimation``
@@ -35,6 +35,15 @@ remains and runs without the submodule.
 
 ``AETHERION_WITH_CPPADCG=OFF`` also leaves out code generation, which is not
 part of this configuration.
+
+Keep the DAVE-ML engine
+-----------------------
+
+To have ``Aetherion::DAVEML`` without Dynamics, for the estimator or on its own, add
+``-DAETHERION_BUILD_DAVEML=ON``. It adds one library that depends on ``Math``. The
+option follows ``AETHERION_BUILD_DYNAMICS`` when a build directory is first
+configured. Dynamics cannot be built without the engine, and configuring that way is
+an error.
 
 Using the result
 ----------------
@@ -48,4 +57,5 @@ because the component is reported as not found; the same request through
 The continuous-integration job ``estimator_only`` builds, tests, installs,
 relocates the installation and builds a consumer against it, and
 ``tests/InstallConsumer/check_component_isolation.py <prefix> --no-dynamics``
-checks which targets each request defines.
+checks which targets each request defines. The same job then adds
+``Aetherion::DAVEML`` and repeats these steps for it, with ``--daveml``.

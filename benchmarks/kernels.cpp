@@ -31,12 +31,30 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
+#include <cstdlib>
 #include <memory>
+#include <new>
 #include <numbers>
 #include <random>
 #include <string>
+#include <unordered_map>
 #include <vector>
+
+namespace {
+    // Every new in the process; a kernel reads the difference outside its timing.
+    std::atomic<std::size_t> allocations{ 0 };
+} // namespace
+
+void* operator new(std::size_t size)
+{
+    allocations.fetch_add(1, std::memory_order_relaxed);
+    if (void* p = std::malloc(size == 0 ? 1 : size)) return p;
+    throw std::bad_alloc();
+}
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 namespace {
 
@@ -217,6 +235,7 @@ namespace {
             const Model m(kData + "/F16_aero.dml");
             benchmark::DoNotOptimize(&m);
         }
+        state.counters["plan_bytes"] = static_cast<double>(f16().aero->planBytes());
         report(state, true, 1);
     }
 
@@ -255,6 +274,104 @@ namespace {
             ok &= out[i].cz == e.cz && out[i].cm == e.cm && out[i].cn == e.cn && std::isfinite(e.cz) && e.cz != 0.0;
         }
         report(state, ok);
+    }
+
+    // The ports of Model::evaluate(), bound here so that a kernel times the engine without the adapter.
+    constexpr std::array kAeroIn{ Serialization::DAVEMLPort{ "vt", "ft_s" }, Serialization::DAVEMLPort{ "alpha", "deg" },
+        Serialization::DAVEMLPort{ "beta", "deg" }, Serialization::DAVEMLPort{ "p", "rad_s" },
+        Serialization::DAVEMLPort{ "q", "rad_s" }, Serialization::DAVEMLPort{ "r", "rad_s" },
+        Serialization::DAVEMLPort{ "el", "deg" }, Serialization::DAVEMLPort{ "ail", "deg" },
+        Serialization::DAVEMLPort{ "rdr", "deg" } };
+    constexpr std::array kAeroOut{ Serialization::DAVEMLPort{ "cx", "nd" }, Serialization::DAVEMLPort{ "cy", "nd" },
+        Serialization::DAVEMLPort{ "cz", "nd" }, Serialization::DAVEMLPort{ "cl", "nd" },
+        Serialization::DAVEMLPort{ "cm", "nd" }, Serialization::DAVEMLPort{ "cn", "nd" } };
+
+    std::vector<std::array<double, kAeroIn.size()>> aeroPoints()
+    {
+        std::vector<std::array<double, kAeroIn.size()>> x;
+        for (const auto& i : aeroInputs())
+            x.push_back({ i.vt_fps, i.alpha_deg, i.beta_deg, i.p_rps, i.q_rps, i.r_rps, i.el_deg, i.ail_deg, i.rdr_deg });
+        return x;
+    }
+
+    /// The indexed evaluator alone: positions bound, working memory kept.
+    void DaveMlBound(benchmark::State& state)
+    {
+        const Model& m = *f16().aero;
+        const auto binding = m.bind("benchmark", kAeroIn, kAeroOut);
+        const auto x = aeroPoints();
+        std::vector<std::array<double, kAeroOut.size()>> y(kCorpus);
+        Serialization::DAVEMLWorkspace<double> w;
+        const auto sweep = [&] {
+            for (std::size_t i = 0; i < kCorpus; ++i) m.evaluateBound<double>(binding, x[i], y[i], w);
+        };
+        for (auto _ : state) {
+            sweep();
+            benchmark::DoNotOptimize(y.data());
+            benchmark::ClobberMemory();
+        }
+        const auto before = allocations.load();
+        sweep();
+        state.counters["allocations"] = static_cast<double>(allocations.load() - before) / kCorpus;
+        state.counters["workspace_bytes"] = static_cast<double>(w.bytes());
+        const auto in = aeroInputs();
+        bool ok = true;
+        for (std::size_t i = 0; i < kCorpus; ++i) {
+            const auto e = m.evaluate(in[i]);
+            ok &= y[i][2] == e.cz && y[i][4] == e.cm && y[i][5] == e.cn && e.cz != 0.0;
+        }
+        report(state, ok);
+    }
+
+    /// By name: a map in, and a map of every variable out.
+    void DaveMlByName(benchmark::State& state)
+    {
+        const Model& m = *f16().aero;
+        const auto x = aeroPoints();
+        std::vector<std::unordered_map<std::string, double>> in(kCorpus);
+        for (std::size_t i = 0; i < kCorpus; ++i)
+            for (std::size_t k = 0; k < kAeroIn.size(); ++k) in[i][std::string(kAeroIn[k].varID)] = x[i][k];
+        std::vector<double> cz(kCorpus);
+        const auto sweep = [&] {
+            for (std::size_t i = 0; i < kCorpus; ++i) cz[i] = m.evaluateRaw(in[i]).at("cz");
+        };
+        for (auto _ : state) {
+            sweep();
+            benchmark::DoNotOptimize(cz.data());
+            benchmark::ClobberMemory();
+        }
+        const auto before = allocations.load();
+        sweep();
+        state.counters["allocations"] = static_cast<double>(allocations.load() - before) / kCorpus;
+        bool ok = true;
+        const auto points = aeroInputs();
+        for (std::size_t i = 0; i < kCorpus; ++i) ok &= cz[i] == m.evaluate(points[i]).cz && cz[i] != 0.0;
+        report(state, ok);
+    }
+
+    /// Recording the model alone on a CppAD tape.
+    void DaveMlRecord(benchmark::State& state)
+    {
+        using AD = CppAD::AD<double>;
+        const Model& m = *f16().aero;
+        const auto binding = m.bind("benchmark", kAeroIn, kAeroOut);
+        const auto x = aeroPoints();
+        Serialization::DAVEMLWorkspace<AD> w;
+        CppAD::ADFun<double> tape;
+        const auto record = [&](std::size_t i) {
+            std::vector<AD> ax(x[i].begin(), x[i].end()), ay(kAeroOut.size());
+            CppAD::Independent(ax);
+            m.evaluateBound<AD>(binding, ax, ay, w);
+            tape.Dependent(ax, ay);
+        };
+        for (auto _ : state) {
+            for (std::size_t i = 0; i < kCorpus; ++i) record(i);
+            benchmark::DoNotOptimize(&tape);
+        }
+        record(0);
+        const auto y = tape.Forward(0, std::vector<double>(x[0].begin(), x[0].end()));
+        state.counters["tape_variables"] = static_cast<double>(tape.size_var());
+        report(state, y[2] == m.evaluate(aeroInputs()[0]).cz && y[2] != 0.0);
     }
 
     /// The stage equations in double, without a tape.
@@ -430,7 +547,10 @@ namespace {
 BENCHMARK(SE3Exp)->Name("SE3/Exp");
 BENCHMARK(SE23Log)->Name("SE23/Log");
 BENCHMARK(DaveMlLoad)->Name("DAVEML/load");
+BENCHMARK(DaveMlBound)->Name("DAVEML/bound");
 BENCHMARK(DaveMlEvaluate)->Name("DAVEML/evaluate");
+BENCHMARK(DaveMlByName)->Name("DAVEML/by_name");
+BENCHMARK(DaveMlRecord)->Name("DAVEML/record");
 BENCHMARK(ResidualDouble)->Name("stage_residual/double");
 BENCHMARK(TapeFresh)->Name("stage_residual/fresh_tape");
 BENCHMARK(TapeRetained)->Name("stage_residual/retained_tape");

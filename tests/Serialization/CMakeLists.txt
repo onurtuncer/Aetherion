@@ -31,30 +31,11 @@ target_link_libraries(test_load_config_from_string PRIVATE Aetherion Catch2::Cat
 
 catch_discover_tests(test_load_config_from_string)
 
-# DAVE-ML reader smoke tests — path to F-16 inertia file injected at configure time
-set(DAVEML_F16_INERTIA "${PROJECT_SOURCE_DIR}/data/F16_S119_source/F16_inertia.dml")
-
-add_executable(test_daveml_reader test_DAVEMLReader.cpp)
-
-target_compile_definitions(test_daveml_reader PRIVATE "DAVEML_TEST_FILE=\"${DAVEML_F16_INERTIA}\"")
-
-target_compile_options(test_daveml_reader PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
-
-target_include_directories(test_daveml_reader PRIVATE "${PROJECT_SOURCE_DIR}/vendor/Janus/ThirdParty/pugixml")
-
-target_link_libraries(test_daveml_reader PRIVATE Aetherion Catch2::Catch2WithMain)
-
-catch_discover_tests(test_daveml_reader)
-
 # DAVE-ML aero model smoke tests
 set(DAVEML_F16_AERO "${PROJECT_SOURCE_DIR}/data/F16_S119_source/F16_aero.dml")
 
-add_executable(
-  test_daveml_aero_model
-  test_DAVEMLAeroModel.cpp
-  test_DAVEMLAeroModelErrors.cpp
-  test_DAVEMLAeroModelLimits.cpp
-  test_DAVEMLPlan.cpp)
+add_executable(test_daveml_aero_model test_DAVEMLAeroModel.cpp test_DAVEMLAeroModelErrors.cpp
+                                      test_DAVEMLAeroModelLimits.cpp)
 
 # Records tapes (ADR-0007).
 if(AETHERION_WITH_AD)
@@ -101,13 +82,13 @@ target_link_libraries(test_daveml_prop_model PRIVATE Aetherion Catch2::Catch2Wit
 
 catch_discover_tests(test_daveml_prop_model)
 
-# Strict DAVE-ML import and the check cases embedded in the bundled files (ADR-0014). The files are required.
-add_executable(test_daveml_import test_DAVEMLImport.cpp)
+# The adapters over Aetherion::DAVEML, whose own tests are in ../DAVEML. The files are required.
+add_executable(test_daveml_adapters test_DAVEMLAdapters.cpp)
 
-target_compile_definitions(test_daveml_import PRIVATE "DAVEML_DATA_DIR=\"${PROJECT_SOURCE_DIR}/data\"")
+target_compile_definitions(test_daveml_adapters PRIVATE "DAVEML_DATA_DIR=\"${PROJECT_SOURCE_DIR}/data\"")
 
-target_compile_options(test_daveml_import PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+target_compile_options(test_daveml_adapters PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
 
-target_link_libraries(test_daveml_import PRIVATE Aetherion Catch2::Catch2WithMain)
+target_link_libraries(test_daveml_adapters PRIVATE Aetherion Catch2::Catch2WithMain)
 
-catch_discover_tests(test_daveml_import)
+catch_discover_tests(test_daveml_adapters)

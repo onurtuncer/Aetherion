@@ -18,6 +18,9 @@ if(AETHERION_BUILD_SIMULATION)
   add_subdirectory("Simulation")
 endif()
 add_subdirectory("Estimation")
+if(AETHERION_BUILD_DAVEML)
+  add_subdirectory("DAVEML")
+endif()
 
 # Tests of Aetherion::Dynamics and of everything built on it. Skipped with AETHERION_BUILD_DYNAMICS=OFF.
 if(AETHERION_BUILD_DYNAMICS)

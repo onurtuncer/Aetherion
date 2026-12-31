@@ -7,7 +7,7 @@
 // ------------------------------------------------------------------------------
 
 #include <Aetherion/Serialization/DAVEML/DAVEMLCheckRunner.h>
-#include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
+#include <Aetherion/Serialization/DAVEML/DAVEMLModel.h>
 
 #include "DAVEMLUnits.h"
 #include "DAVEMLXml.h"
@@ -56,7 +56,7 @@ namespace Aetherion::Serialization {
             return out;
         }
 
-        Values evaluateOn(const DAVEMLAeroModel& model, const Values& inputs, DAVEMLCheckScalar scalar)
+        Values evaluateOn(const DAVEMLModel& model, const Values& inputs, DAVEMLCheckScalar scalar)
         {
             if (scalar == DAVEMLCheckScalar::Double || inputs.empty()) return model.evaluateRaw<double>(inputs);
 
@@ -97,7 +97,7 @@ namespace Aetherion::Serialization {
         class Runner
         {
         public:
-            Runner(const pugi::xml_node& root, const DAVEMLAeroModel& model, DAVEMLCheckScalar scalar,
+            Runner(const pugi::xml_node& root, const DAVEMLModel& model, DAVEMLCheckScalar scalar,
                 DAVEMLCheckReport& report)
                 : m_vars(declaredVariables(root))
                 , m_model(&model)
@@ -128,7 +128,7 @@ namespace Aetherion::Serialization {
 
         private:
             std::vector<Declared> m_vars;
-            const DAVEMLAeroModel* m_model;
+            const DAVEMLModel* m_model;
             DAVEMLCheckScalar m_scalar;
             DAVEMLCheckReport* m_report;
             std::string m_shot;
@@ -292,7 +292,7 @@ namespace Aetherion::Serialization {
     {
         auto import = ValidateDAVEML(path);
         if (!import.ok()) throw DAVEMLImportError(std::move(import));
-        const DAVEMLAeroModel model(path, DAVEMLImportMode::Strict);
+        const DAVEMLModel model(path, DAVEMLImportMode::Strict);
 
         DAVEMLCheckReport report;
         report.file = import.file;

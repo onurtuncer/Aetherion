@@ -32,6 +32,8 @@ option(
 the simulation layer, FMUs, examples and the dynamics tests. OFF gives an estimator-only tree (Math, Environment, \
 Estimation, Replay)."
   ON)
+option(AETHERION_BUILD_DAVEML "Build Aetherion::DAVEML, the DAVE-ML import and evaluation engine (ADR-0015). Dynamics \
+needs it; without Dynamics it can be built on its own." ${AETHERION_BUILD_DYNAMICS})
 option(AETHERION_BUILD_SIMULATION "Build the Aetherion application layer" ${PROJECT_IS_TOP_LEVEL})
 
 option(AETHERION_BUILD_EXAMPLES "Build the example executables under src/Examples" ${PROJECT_IS_TOP_LEVEL})
@@ -118,6 +120,10 @@ if(AETHERION_ENABLE_TRACY AND AETHERION_INSTALL)
   message(FATAL_ERROR "AETHERION_ENABLE_TRACY=ON builds an instrumented library that must not be installed or shipped. \
 Configure without AETHERION_INSTALL.")
 endif()
+if(AETHERION_BUILD_DYNAMICS AND NOT AETHERION_BUILD_DAVEML)
+  message(FATAL_ERROR "AETHERION_BUILD_DYNAMICS=ON needs AETHERION_BUILD_DAVEML=ON: the F-16 and the two-stage rocket \
+are DAVE-ML models.")
+endif()
 if(AETHERION_BUILD_BENCHMARKS AND NOT (AETHERION_BUILD_DYNAMICS AND AETHERION_WITH_AD))
   message(FATAL_ERROR "AETHERION_BUILD_BENCHMARKS=ON needs AETHERION_BUILD_DYNAMICS=ON and AETHERION_WITH_AD=ON: \
 the kernels measure the implicit step and its tapes.")
@@ -167,6 +173,7 @@ message(STATUS "")
 message(STATUS "  Build targets")
 message(STATUS "    Shared library         : ${AETHERION_BUILD_SHARED}")
 message(STATUS "    Automatic diff. (CppAD): ${AETHERION_WITH_AD}")
+message(STATUS "    DAVE-ML engine         : ${AETHERION_BUILD_DAVEML}")
 message(STATUS "    Dynamics               : ${AETHERION_BUILD_DYNAMICS}")
 message(STATUS "    Simulation layer       : ${AETHERION_BUILD_SIMULATION}")
 message(STATUS "    FMUs                   : ${AETHERION_BUILD_FMUS}")

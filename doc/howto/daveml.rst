@@ -18,13 +18,17 @@ supported subset of the format; the supported elements are listed in
 Link against the right component
 --------------------------------
 
-The DAVE-ML code is part of the ``Dynamics`` component, so it is absent from an
-installation built without Dynamics (:doc:`build_without_dynamics`):
+For any file, the engine is enough. It brings ``Math`` and nothing else:
 
 .. code-block:: cmake
 
-   find_package(Aetherion REQUIRED COMPONENTS Dynamics)
-   target_link_libraries(my_tool PRIVATE Aetherion::Dynamics)
+   find_package(Aetherion REQUIRED COMPONENTS DAVEML)
+   target_link_libraries(my_tool PRIVATE Aetherion::DAVEML)
+
+``DAVEMLAeroModel``, ``DAVEMLPropModel``, ``DAVEMLControlModel`` and
+``LoadInertiaFromDAVEML`` belong to the F-16. For those, ask for ``Dynamics``, which
+brings the engine along. To build the engine without Dynamics, see
+:doc:`build_without_dynamics`.
 
 The F-16 files are in the repository under ``data/F16_S119_source/``. Give the
 program their path; they are not found by name.
@@ -141,6 +145,15 @@ re-record on it. If you keep a tape across operating points, do the same.
 Evaluate a file with no typed wrapper
 -------------------------------------
 
+Load it with ``DAVEMLModel`` from ``DAVEMLModel.h``. To see what the file declares:
+
+.. code-block:: cpp
+
+   DAVEMLModel model("my_vehicle.dml");
+   for (const auto& v : model.variables())
+       if (v.role == DAVEMLVariableRole::Input)
+           std::cout << v.varID << " [" << v.units << "]\n";
+
 ``evaluateRaw`` takes and returns a map from DAVE-ML variable identifier to
 value, so it works for any file:
 
@@ -158,11 +171,29 @@ of ``F16_aero.dml`` are ``vt``, ``alpha``, ``beta``, ``p``, ``q``, ``r``, ``el``
 leave out takes the file's initial value, and is an error if it has none. A supplied
 input is clamped to the ``minValue`` and ``maxValue`` its definition declares.
 
+For repeated evaluation, bind the variables you exchange once and keep the working
+memory. This takes a third of the time and allocates nothing:
+
+.. code-block:: cpp
+
+   constexpr std::array inputs{DAVEMLPort{"PWR", "pct"}, DAVEMLPort{"ALT", "ft"},
+                               DAVEMLPort{"RMACH", "nd"}};
+   constexpr std::array outputs{DAVEMLPort{"FEX", "lbf"}};
+   const DAVEMLModel engine("data/F16_S119_source/F16_prop.dml");
+   const auto binding = engine.bind("my tool", inputs, outputs);
+
+   DAVEMLWorkspace<double> workspace;     // one for each thread
+   std::array<double, 1> y;
+   for (const std::array<double, 3>& x : points)
+       engine.evaluateBound<double>(binding, x, y, workspace);
+
+A complete program is ``tests/InstallConsumer/DAVEMLOnly`` in the repository.
+
 Add or change a data file
 -------------------------
 
 A new vehicle's data goes through the same readers: put the ``.dml`` under
 ``data/``, add it to the list of bundled files in
-``tests/Serialization/test_DAVEMLImport.cpp`` so that it is imported strictly,
+``tests/DAVEML/test_DAVEMLImport.cpp`` so that it is imported strictly,
 and if it has check cases, run them there too. Those tests need the data files
-and fail without them; the older smoke tests in the same directory skip.
+and fail without them.

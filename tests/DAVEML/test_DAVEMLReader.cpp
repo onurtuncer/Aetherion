@@ -16,14 +16,12 @@
 //   3. The calculated DXCG is evaluated correctly via MathML.
 //   4. getValueSI() applies the correct unit conversions.
 //   5. setInput() re-evaluates calculated outputs.
-//   6. LoadInertiaFromDAVEML maps to InertialParameters correctly.
 // ------------------------------------------------------------------------------
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <Aetherion/Serialization/DAVEML/DAVEMLReader.h>
-#include <Aetherion/Serialization/DAVEML/LoadInertiaFromDAVEML.h>
 
 #include <cstdint>
 #include <string>
@@ -178,37 +176,6 @@ TEST_CASE("DAVEMLReader: DXCG re-evaluates after setInput", "[daveml][smoke]")
     // In SI
     CHECK_THAT(r.getValueSI("DXCG"),
         WithinRel(expected_ft * kFt_to_m, 1e-9));
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// LoadInertiaFromDAVEML — end-to-end
-// ─────────────────────────────────────────────────────────────────────────────
-
-TEST_CASE("LoadInertiaFromDAVEML: F-16 inertia at reference CG", "[daveml][smoke]")
-{
-    if (kFile.empty()) return;
-    const auto ip = LoadInertiaFromDAVEML(kFile);
-
-    CHECK_THAT(ip.mass_kg, WithinRel(637.1595 * kSlug_to_kg, 1e-6));
-    CHECK_THAT(ip.Ixx, WithinRel(9496.0 * kSlugFt2_to_kgm2, 1e-9));
-    CHECK_THAT(ip.Iyy, WithinRel(55814.0 * kSlugFt2_to_kgm2, 1e-9));
-    CHECK_THAT(ip.Izz, WithinRel(63100.0 * kSlugFt2_to_kgm2, 1e-9));
-    CHECK_THAT(ip.Ixz, WithinRel(982.0 * kSlugFt2_to_kgm2, 1e-9));
-    CHECK_THAT(ip.Ixy, WithinAbs(0.0, 1e-12));
-    CHECK_THAT(ip.Iyz, WithinAbs(0.0, 1e-12));
-    CHECK_THAT(ip.xbar_m, WithinAbs(0.0, 1e-12)); // at reference CG
-    CHECK_THAT(ip.ybar_m, WithinAbs(0.0, 1e-12));
-    CHECK_THAT(ip.zbar_m, WithinAbs(0.0, 1e-12));
-}
-
-TEST_CASE("LoadInertiaFromDAVEML: F-16 inertia at non-reference CG", "[daveml][smoke]")
-{
-    if (kFile.empty()) return;
-    const auto ip = LoadInertiaFromDAVEML(kFile, { { "CG_PCT_MAC", 30.0 } });
-
-    // xbar_m = (35 - 30) * 0.01 * 11.32 ft → m (forward = positive)
-    const double expected_xbar = 0.01 * 11.32 * (35.0 - 30.0) * kFt_to_m;
-    CHECK_THAT(ip.xbar_m, WithinRel(expected_xbar, 1e-9));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -9,343 +9,15 @@
 #include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
 
 #include <Aetherion/Config.h>
-#include <Aetherion/Math/Scalar.h>
-#include <Aetherion/Math/Trace.h>
+#if AETHERION_HAS_AD
+#include <cppad/cppad.hpp>
+#endif
 
-#include "DAVEMLPlan.h"
-#include "DAVEMLUnits.h"
-
-#include <pugixml.hpp>
-
-#include <algorithm>
 #include <array>
-#include <cstdint>
-#include <format>
-#include <iterator>
-#include <limits>
-#include <memory>
-#include <set>
-#include <sstream>
 #include <stdexcept>
 #include <string>
-#include <unordered_map>
-#include <utility>
-#include <vector>
 
 namespace Aetherion::Serialization {
-
-    // =============================================================================
-    // XML helpers
-    // =============================================================================
-
-    static std::string trimWS(const std::string& s)
-    {
-        auto b = s.find_first_not_of(" \t\n\r");
-        if (b == std::string::npos) return {};
-        return s.substr(b, s.find_last_not_of(" \t\n\r") - b + 1);
-    }
-
-    // Parse comma/whitespace separated doubles (for breakpoints and data tables)
-    static std::vector<double> parseDoubles(const std::string& text)
-    {
-        std::vector<double> v;
-        std::istringstream iss(text);
-        double d{};
-        while (iss >> d) {
-            v.push_back(d);
-            char c = 0;
-            while (iss.get(c) && (c == ',' || c == ' ' || c == '\n' || c == '\r' || c == '\t'));
-            if (iss) iss.putback(c);
-        }
-        return v;
-    }
-
-    // =============================================================================
-    // DAVEMLAeroModel — construction helpers
-    // =============================================================================
-
-    namespace {
-
-        using DAVEMLDetail::Plan;
-        using DAVEMLDetail::StepKind;
-
-        // Per-variable metadata collected while walking the DAVE-ML XML tree.
-        struct VarInfo
-        {
-            bool isInput{ false };
-            bool isConst{ false };
-            double constVal{ 0.0 };
-            std::string units;
-            pugi::xml_node math; // empty unless calculated
-            std::set<std::string> deps;
-            std::size_t order{ 0 }; // of declaration
-            bool hasMinMax{ false };
-            double minVal{ -std::numeric_limits<double>::infinity() };
-            double maxVal{ std::numeric_limits<double>::infinity() };
-        };
-        using VarInfoMap = std::unordered_map<std::string, VarInfo>;
-
-        // The numbers of the file, once each, and what every function reads.
-        struct Tables
-        {
-            std::unordered_map<std::string, std::uint32_t> breakpoints;  // bpID -> index in the plan
-            std::unordered_map<std::string, std::vector<double>> values; // bpID -> breakpoints, for the checks
-            std::unordered_map<std::size_t, std::uint32_t> data;         // griddedTableDef -> index in the plan
-            std::unordered_map<std::string, std::uint32_t> uses;         // varID -> table use in the plan
-        };
-
-    } // namespace
-
-    // Top-level griddedTableDef by gtID (resolves <griddedTableRef gtID="...">).
-    static std::unordered_map<std::string, pugi::xml_node>
-    collectTopLevelTableDefs(const pugi::xml_document& doc)
-    {
-        std::unordered_map<std::string, pugi::xml_node> defs;
-        for (const auto& xn : doc.select_nodes("/DAVEfunc/griddedTableDef"))
-            defs[xn.node().attribute("gtID").as_string()] = xn.node();
-        return defs;
-    }
-
-    static void parseBreakpointDefs(const pugi::xml_document& doc, Plan& plan, Tables& tables)
-    {
-        for (const auto& xn : doc.select_nodes("//breakpointDef")) {
-            auto node = xn.node();
-            std::string bpID = node.attribute("bpID").as_string();
-            if (bpID.empty()) continue;
-            auto bpVals = node.child("bpVals");
-            if (!bpVals) continue;
-            tables.values[bpID] = parseDoubles(bpVals.child_value());
-            tables.breakpoints[bpID] = plan.addBreakpoints(tables.values[bpID]);
-        }
-    }
-
-    static void collectCiDeps(const pugi::xml_node& mathNode, std::set<std::string>& deps)
-    {
-        for (const auto& ci : mathNode.select_nodes(".//ci"))
-            deps.insert(trimWS(ci.node().child_value()));
-    }
-
-    // Collect variableDef entries (input/const/calculated) and their MathML
-    // dependency graph; also captures the sref/cbar/bspan geometry constants.
-    static void parseVariableDefs(const pugi::xml_document& doc, VarInfoMap& info,
-        double& srefFt2, double& cbarFt, double& bspanFt)
-    {
-        for (const auto& xn : doc.select_nodes("//variableDef")) {
-            auto node = xn.node();
-            std::string varID = node.attribute("varID").as_string();
-            if (varID.empty()) continue;
-            VarInfo vi;
-
-            vi.units = node.attribute("units").as_string();
-            if (node.child("isInput")) vi.isInput = true;
-
-            auto iv = node.attribute("initialValue");
-            if (iv) {
-                vi.isConst = true;
-                vi.constVal = iv.as_double();
-            }
-
-            auto minA = node.attribute("minValue");
-            auto maxA = node.attribute("maxValue");
-            if (minA || maxA) {
-                vi.hasMinMax = true;
-                if (minA) vi.minVal = minA.as_double();
-                if (maxA) vi.maxVal = maxA.as_double();
-            }
-
-            // Reference geometry constants
-            if (varID == "sref") srefFt2 = vi.constVal;
-            if (varID == "cbar") cbarFt = vi.constVal;
-            if (varID == "bspan") bspanFt = vi.constVal;
-
-            auto calc = node.child("calculation");
-            if (calc) {
-                auto math = calc.child("math");
-                if (math) {
-                    vi.math = math;
-                    collectCiDeps(math, vi.deps);
-                }
-            }
-            const auto known = info.find(varID);
-            vi.order = known == info.end() ? info.size() : known->second.order;
-            info[varID] = std::move(vi);
-        }
-    }
-
-    // Parse <function>/<griddedTableDef> (inline or via <griddedTableRef>) into
-    // table uses of the plan, and register each table's output as a variableDef
-    // depending on its input vars. Functions that refer to one table share its
-    // data and keep limits of their own.
-    static void parseFunctionTables(
-        const pugi::xml_document& doc,
-        const std::unordered_map<std::string, pugi::xml_node>& topLevelTableDefs,
-        Plan& plan, Tables& tables, VarInfoMap& info)
-    {
-        constexpr double kInf = std::numeric_limits<double>::infinity();
-
-        for (const auto& xn : doc.select_nodes("//function")) {
-            auto fnode = xn.node();
-
-            // A function that names no output, or whose table cannot be found,
-            // is rejected rather than skipped: skipping left the output at its
-            // initialValue or calculation with nothing to say the table was
-            // never read (second pre-DOI audit, finding N09).
-            const std::string fnName = fnode.attribute("name").as_string();
-            auto dvr = fnode.child("dependentVarRef");
-            if (!dvr || std::string(dvr.attribute("varID").as_string()).empty())
-                throw std::runtime_error(std::format("DAVEMLAeroModel: function '{}' has no dependentVarRef varID", fnName));
-            std::string depVarID = dvr.attribute("varID").as_string();
-            const std::string where = "DAVEMLAeroModel: table for '" + depVarID + "'";
-
-            // Independent variables with their limits: min / max hold the input
-            // in any mode; extrapolate (neither, the default, min, max or both)
-            // says on which side the input may run past the breakpoints.
-            std::vector<std::string> inputVarIDs;
-            std::vector<double> ivMin, ivMax;
-            std::vector<bool> extrapBelow, extrapAbove;
-            for (const auto& ivr : fnode.select_nodes("independentVarRef")) {
-                auto n = ivr.node();
-                inputVarIDs.emplace_back(n.attribute("varID").as_string());
-                auto minA = n.attribute("min");
-                auto maxA = n.attribute("max");
-                ivMin.push_back(minA ? minA.as_double() : -kInf);
-                ivMax.push_back(maxA ? maxA.as_double() : kInf);
-                auto exA = n.attribute("extrapolate");
-                const std::string ex = exA ? trimWS(exA.as_string()) : "neither";
-                if (ex != "neither" && ex != "min" && ex != "max" && ex != "both")
-                    throw std::runtime_error(std::format(
-                        "{}: independentVarRef '{}' has extrapolate=\"{}\"; expected neither, min, max or both", where,
-                        inputVarIDs.back(), ex));
-                extrapBelow.push_back(ex == "min" || ex == "both");
-                extrapAbove.push_back(ex == "max" || ex == "both");
-            }
-
-            // Gridded table definition — inline or referenced
-            auto gdef = fnode.select_node(".//griddedTableDef").node();
-            if (!gdef) {
-                auto ref = fnode.select_node(".//griddedTableRef").node();
-                if (!ref) {
-                    if (fnode.select_node(".//ungriddedTableDef") || fnode.select_node(".//ungriddedTableRef"))
-                        throw std::runtime_error(where + ": ungridded tables are not supported");
-                    throw std::runtime_error(where + ": the function has no griddedTableDef or griddedTableRef");
-                }
-                const std::string gtID = ref.attribute("gtID").as_string();
-                auto it = topLevelTableDefs.find(gtID);
-                if (it == topLevelTableDefs.end())
-                    throw std::runtime_error(std::format("{} refers to griddedTableDef '{}', which is not defined", where, gtID));
-                gdef = it->second;
-            }
-
-            std::vector<std::string> bpIDs;
-            for (const auto& bpref : gdef.select_nodes("breakpointRefs/bpRef"))
-                bpIDs.emplace_back(bpref.node().attribute("bpID").as_string());
-
-            const std::vector<double> data = parseDoubles(gdef.child("dataTable").child_value());
-
-            // Check the table against its breakpoints now, naming what is wrong.
-            // Evaluation indexes the data by the breakpoint grid, so a dataTable
-            // shorter than the grid was read past its end (second pre-DOI audit,
-            // finding N04), and the asserts that stood for this are gone in a
-            // Release build.
-            if (bpIDs.size() != inputVarIDs.size())
-                throw std::runtime_error(std::format("{} has {} independentVarRef(s) but {} bpRef(s)", where,
-                    inputVarIDs.size(), bpIDs.size()));
-            if (bpIDs.empty())
-                throw std::runtime_error(where + " has no breakpoints");
-
-            std::size_t expected = 1;
-            for (const auto& bpID : bpIDs) {
-                auto it = tables.values.find(bpID);
-                if (it == tables.values.end())
-                    throw std::runtime_error(std::format("{} refers to breakpoint '{}', which is not defined", where, bpID));
-                const auto& bp = it->second;
-                if (bp.size() < 2)
-                    throw std::runtime_error(std::format(
-                        "{}: breakpoint '{}' has {} value(s); at least 2 are needed", where, bpID, bp.size()));
-                for (std::size_t i = 1; i < bp.size(); ++i)
-                    if (!(bp[i] > bp[i - 1]))
-                        throw std::runtime_error(
-                            std::format("{}: breakpoint '{}' is not strictly increasing at index {}", where, bpID, i));
-                if (expected > std::numeric_limits<std::size_t>::max() / bp.size())
-                    throw std::runtime_error(where + ": the breakpoint grid is too large");
-                expected *= bp.size();
-            }
-            if (data.size() != expected)
-                throw std::runtime_error(std::format(
-                    "{}: dataTable has {} value(s), the breakpoints need {}", where, data.size(), expected));
-
-            // The range each input is held to before the segment search: the
-            // breakpoint range, unless extrapolation is allowed on that side, and
-            // the min / max attributes in any case -- "the more limiting of", as
-            // Janus puts it. The attributes used to be read and ignored (second
-            // pre-DOI audit, finding N03).
-            DAVEMLDetail::TableUse use;
-            for (std::size_t d = 0; d < bpIDs.size(); ++d) {
-                const auto& bp = tables.values.at(bpIDs[d]);
-                double lo = ivMin[d];
-                double hi = ivMax[d];
-                if (!extrapBelow[d]) lo = std::max(lo, bp.front());
-                if (!extrapAbove[d]) hi = std::min(hi, bp.back());
-                if (lo > hi)
-                    throw std::runtime_error(
-                        std::format("{}: independentVarRef '{}' has min > max", where, inputVarIDs[d]));
-                use.axes.push_back({ plan.slotOf(inputVarIDs[d]), tables.breakpoints.at(bpIDs[d]), lo, hi });
-            }
-
-            const auto [stored, added] = tables.data.try_emplace(gdef.hash_value(), 0U);
-            if (added) stored->second = plan.addData(data);
-            use.data = stored->second;
-            tables.uses[depVarID] = plan.addTable(std::move(use));
-
-            // Register this var in info if not already there, with deps on inputs
-            if (!info.contains(depVarID)) {
-                VarInfo vi;
-                vi.order = info.size();
-                info[depVarID] = std::move(vi);
-            }
-            for (const auto& iv : inputVarIDs)
-                info[depVarID].deps.insert(iv);
-        }
-    }
-
-    static std::vector<std::string> evaluationOrder(const VarInfoMap& info)
-    {
-        std::vector<std::string> names(info.size());
-        std::vector<std::vector<std::size_t>> dependencies(info.size());
-        for (const auto& [id, vi] : info) {
-            names[vi.order] = id;
-            for (const auto& dep : vi.deps)
-                if (const auto it = info.find(dep); it != info.end()) dependencies[vi.order].push_back(it->second.order);
-        }
-        std::vector<std::string> sorted;
-        for (const std::size_t i : DAVEMLDetail::dependencyOrder(dependencies)) sorted.push_back(names[i]);
-        return sorted;
-    }
-
-    static DAVEMLDetail::Step stepOf(const std::string& id, const VarInfo& vi, const Tables& tables, Plan& plan)
-    {
-        DAVEMLDetail::Step step;
-        step.slot = plan.slotOf(id);
-        step.isInput = vi.isInput;
-        step.limited = vi.hasMinMax;
-        step.lo = vi.minVal;
-        step.hi = vi.maxVal;
-        if (const auto use = tables.uses.find(id); use != tables.uses.end()) {
-            step.kind = StepKind::Table;
-            step.target = use->second;
-        } else if (vi.math) {
-            step.kind = StepKind::Calculation;
-            step.target = plan.lower(vi.math);
-        } else if (vi.isConst) {
-            step.kind = StepKind::Constant;
-            step.constant = vi.constVal;
-        }
-        return step;
-    }
-
-    // =============================================================================
-    // DAVEMLAeroModel — construction
-    // =============================================================================
 
     // ── What evaluate() exchanges with the file ────────────────────────────────
     static constexpr std::array kAeroInputs{
@@ -359,44 +31,34 @@ namespace Aetherion::Serialization {
         DAVEMLPort{ "sref", "ft2" }, DAVEMLPort{ "cbar", "ft" }, DAVEMLPort{ "bspan", "ft" }
     };
 
-    static DAVEMLImportReport importReportOf(const std::string& path, DAVEMLImportMode mode)
-    {
-        if (mode != DAVEMLImportMode::Unchecked) return ValidateDAVEML(path);
-        DAVEMLImportReport report;
-        report.file = path;
-        return report;
-    }
+    namespace {
+
+        // In the order of kAeroInputs.
+        template <class S>
+        std::array<S, kAeroInputs.size()> packed(const DAVEMLAeroModel::Inputs<S>& in)
+        {
+            return { in.vt_fps, in.alpha_deg, in.beta_deg, in.p_rps, in.q_rps, in.r_rps, in.el_deg, in.ail_deg, in.rdr_deg };
+        }
+
+        // In the order of kAeroOutputs; the last three are the reference geometry.
+        template <class S>
+        DAVEMLAeroModel::Outputs<S> unpacked(const std::array<S, kAeroOutputs.size()>& out)
+        {
+            return { out[0], out[1], out[2], out[3], out[4], out[5] };
+        }
+
+    } // namespace
 
     DAVEMLAeroModel::DAVEMLAeroModel(const std::string& path, DAVEMLImportMode mode)
-        : m_mode(mode)
-        , m_report(importReportOf(path, mode))
+        : DAVEMLModel(path, mode)
     {
-        if (!m_report.ok()) throw DAVEMLImportError(m_report);
-
-        pugi::xml_document doc;
-        auto res = doc.load_file(path.c_str());
-        if (!res)
-            throw std::runtime_error(
-                "DAVEMLAeroModel: cannot open '" + path + "': " + res.description());
-
-        const auto topLevelTableDefs = collectTopLevelTableDefs(doc);
-        auto plan = std::make_shared<Plan>();
-        Tables tables;
-        parseBreakpointDefs(doc, *plan, tables);
-
-        VarInfoMap info;
-        parseVariableDefs(doc, info, m_srefFt2, m_cbarFt, m_bspanFt);
-        parseFunctionTables(doc, topLevelTableDefs, *plan, tables, info);
-
-        for (const auto& id : evaluationOrder(info)) {
-            const VarInfo& vi = info.at(id);
-            const auto step = stepOf(id, vi, tables, *plan);
-            plan->addStep(step);
-            m_variables.push_back({ id, vi.units, step.kind != StepKind::None });
+        for (const auto& v : variables()) {
+            const double value = v.initialValue.value_or(0.0);
+            if (v.varID == "sref") m_srefFt2 = value;
+            if (v.varID == "cbar") m_cbarFt = value;
+            if (v.varID == "bspan") m_bspanFt = value;
         }
-        m_plan = std::move(plan);
-
-        // Most files are not aero models; that is only an error once evaluate() is used.
+        // Another file is only an error once evaluate() is used.
         try {
             m_aero = bindAero();
         } catch (const DAVEMLImportError& e) {
@@ -404,167 +66,37 @@ namespace Aetherion::Serialization {
         }
     }
 
-    // =============================================================================
-    // DAVEMLAeroModel — binding
-    // =============================================================================
-
     DAVEMLBinding DAVEMLAeroModel::bindAero() const
     {
         return bind("aero coefficients", kAeroInputs, kAeroOutputs);
     }
 
-    DAVEMLBinding DAVEMLAeroModel::bind(std::string_view adapter, std::span<const DAVEMLPort> inputs,
-        std::span<const DAVEMLPort> outputs) const
-    {
-        DAVEMLBinding binding;
-        binding.model = m_plan;
-        const auto slotOf = [this](const DAVEMLPort& port) { return m_plan->find(std::string(port.varID)); };
-        std::ranges::transform(inputs, std::back_inserter(binding.inputSlots), slotOf);
-        std::ranges::transform(outputs, std::back_inserter(binding.outputSlots), slotOf);
-        if (m_mode == DAVEMLImportMode::Unchecked) return binding;
-        const auto severity = m_mode == DAVEMLImportMode::Legacy ? DAVEMLSeverity::Warning : DAVEMLSeverity::Error;
-        auto report = m_report;
-        report.diagnostics.clear();
-
-        const auto check = [&](const DAVEMLPort& port, const char* kind) {
-            const std::string id(port.varID);
-            const auto step = std::ranges::find(m_variables, id, &Variable::varID);
-            if (step == m_variables.end()) {
-                if (port.required)
-                    report.diagnostics.push_back({ severity, "variableDef", id, "",
-                        std::format("{} needs this {}, which the file does not declare", adapter, kind) });
-                return;
-            }
-            const auto factor = DAVEMLDetail::unitFactor(step->units, port.units);
-            if (!factor || *factor != 1.0)
-                report.diagnostics.push_back({ DAVEMLSeverity::Error, "variableDef", id, step->units,
-                    std::format("{} exchanges this {} in '{}'", adapter, kind, port.units) });
-        };
-        for (const auto& port : inputs) check(port, "input");
-        for (const auto& port : outputs) check(port, "output");
-
-        for (const auto& step : m_variables) {
-            if (step.hasValue || std::ranges::find(inputs, step.varID, &DAVEMLPort::varID) != inputs.end()) continue;
-            report.diagnostics.push_back({ severity, "variableDef", step.varID, "",
-                std::format("the file needs this input, which {} does not supply", adapter) });
-            binding.zeroInputs.push_back(step.varID);
-            binding.zeroSlots.push_back(m_plan->find(step.varID));
-        }
-
-        if (!report.ok()) throw DAVEMLImportError(std::move(report));
-        binding.fallbacks = std::move(report.diagnostics);
-        return binding;
-    }
-
-    // =============================================================================
-    // DAVEMLAeroModel::evaluate<S>
-    // =============================================================================
-
     template <class S>
-    DAVEMLAeroModel::Outputs<S>
-    DAVEMLAeroModel::evaluate(const Inputs<S>& in) const
+    DAVEMLAeroModel::Outputs<S> DAVEMLAeroModel::evaluate(const Inputs<S>& in) const
     {
         if (!m_aeroUnfit.empty()) throw std::runtime_error(m_aeroUnfit);
-        // In the order of kAeroInputs and kAeroOutputs.
-        const std::array<S, kAeroInputs.size()> inputs{ in.vt_fps, in.alpha_deg, in.beta_deg, in.p_rps, in.q_rps, in.r_rps,
-            in.el_deg, in.ail_deg, in.rdr_deg };
-        std::array<S, kAeroOutputs.size()> out{}; // the last three are the reference geometry
-        evaluateBound<S>(m_aero, inputs, out);
-        return { out[0], out[1], out[2], out[3], out[4], out[5] };
+        std::array<S, kAeroOutputs.size()> out{};
+        evaluateBound<S>(m_aero, packed(in), out);
+        return unpacked(out);
     }
 
     template <class S>
-    void DAVEMLAeroModel::evaluateBound(const DAVEMLBinding& binding, std::span<const std::type_identity_t<S>> inputs,
-        std::span<std::type_identity_t<S>> outputs) const
+    DAVEMLAeroModel::Outputs<S> DAVEMLAeroModel::evaluate(const Inputs<S>& in, DAVEMLWorkspace<S>& workspace) const
     {
-        AETHERION_ZONE("DAVE-ML evaluation");
-        if (binding.model != m_plan)
-            throw std::invalid_argument("DAVEMLAeroModel: the binding was made with another model");
-        if (inputs.size() != binding.inputSlots.size() || outputs.size() != binding.outputSlots.size())
-            throw std::invalid_argument(std::format("DAVEMLAeroModel: {} inputs and {} outputs given, {} and {} bound",
-                inputs.size(), outputs.size(), binding.inputSlots.size(), binding.outputSlots.size()));
-
-        DAVEMLDetail::Workspace<S> w;
-        m_plan->prepare(w);
-        for (const auto slot : binding.zeroSlots) w.known[slot] = 1; // prepared as zero
-        for (std::size_t i = 0; i < inputs.size(); ++i) {
-            const auto slot = binding.inputSlots[i];
-            if (slot == DAVEMLDetail::kNoSlot) continue; // the file does not use it
-            w.values[slot] = inputs[i];
-            w.known[slot] = 1;
-        }
-        m_plan->evaluate(w, m_mode == DAVEMLImportMode::Unchecked);
-        for (std::size_t i = 0; i < outputs.size(); ++i) {
-            const auto slot = binding.outputSlots[i];
-            outputs[i] = slot == DAVEMLDetail::kNoSlot ? S(0.0) : w.values[slot];
-        }
+        if (!m_aeroUnfit.empty()) throw std::runtime_error(m_aeroUnfit);
+        std::array<S, kAeroOutputs.size()> out{};
+        evaluateBound<S>(m_aero, packed(in), out, workspace);
+        return unpacked(out);
     }
 
-    template <class S>
-    S DAVEMLAeroModel::evalMathMLStr(
-        const std::string& xml,
-        const std::unordered_map<std::string, S>& vars) const
-    {
-        return Plan::evaluateText<S>(xml, [&vars](const std::string& id, S& value) {
-            const auto it = vars.find(id);
-            if (it == vars.end()) return false;
-            value = it->second;
-            return true;
-        });
-    }
-
-    // =============================================================================
-    // DAVEMLAeroModel::evaluateRaw<S>  — generic, map-based entry point
-    // =============================================================================
-
-    template <class S>
-    std::unordered_map<std::string, S>
-    DAVEMLAeroModel::evaluateRaw(std::unordered_map<std::string, S> vars) const
-    {
-        AETHERION_ZONE("DAVE-ML evaluation");
-        DAVEMLDetail::Workspace<S> w;
-        m_plan->prepare(w);
-        for (const auto& [id, value] : vars)
-            if (const auto slot = m_plan->find(id); slot != DAVEMLDetail::kNoSlot) {
-                w.values[slot] = value;
-                w.known[slot] = 1;
-            }
-        m_plan->evaluate(w, m_mode == DAVEMLImportMode::Unchecked);
-        for (const auto& v : m_variables) vars[v.varID] = w.values[m_plan->find(v.varID)];
-        return vars;
-    }
-
-    // Explicit template instantiations for double and AD<double>
-    template DAVEMLAeroModel::Outputs<double>
-    DAVEMLAeroModel::evaluate(const Inputs<double>&) const;
-
+    template DAVEMLAeroModel::Outputs<double> DAVEMLAeroModel::evaluate(const Inputs<double>&) const;
+    template DAVEMLAeroModel::Outputs<double> DAVEMLAeroModel::evaluate(const Inputs<double>&,
+        DAVEMLWorkspace<double>&) const;
 #if AETHERION_HAS_AD
-    template DAVEMLAeroModel::Outputs<CppAD::AD<double>>
-    DAVEMLAeroModel::evaluate(const Inputs<CppAD::AD<double>>&) const;
-#endif
-
-    template void DAVEMLAeroModel::evaluateBound<double>(
-        const DAVEMLBinding&, std::span<const double>, std::span<double>) const;
-
-#if AETHERION_HAS_AD
-    template void DAVEMLAeroModel::evaluateBound<CppAD::AD<double>>(
-        const DAVEMLBinding&, std::span<const CppAD::AD<double>>, std::span<CppAD::AD<double>>) const;
-#endif
-
-    template std::unordered_map<std::string, double>
-        DAVEMLAeroModel::evaluateRaw(std::unordered_map<std::string, double>) const;
-
-#if AETHERION_HAS_AD
-    template std::unordered_map<std::string, CppAD::AD<double>>
-        DAVEMLAeroModel::evaluateRaw(std::unordered_map<std::string, CppAD::AD<double>>) const;
-#endif
-
-    template double
-    DAVEMLAeroModel::evalMathMLStr(const std::string&, const std::unordered_map<std::string, double>&) const;
-
-#if AETHERION_HAS_AD
-    template CppAD::AD<double>
-    DAVEMLAeroModel::evalMathMLStr(const std::string&, const std::unordered_map<std::string, CppAD::AD<double>>&) const;
+    template DAVEMLAeroModel::Outputs<CppAD::AD<double>> DAVEMLAeroModel::evaluate(
+        const Inputs<CppAD::AD<double>>&) const;
+    template DAVEMLAeroModel::Outputs<CppAD::AD<double>> DAVEMLAeroModel::evaluate(const Inputs<CppAD::AD<double>>&,
+        DAVEMLWorkspace<CppAD::AD<double>>&) const;
 #endif
 
 } // namespace Aetherion::Serialization

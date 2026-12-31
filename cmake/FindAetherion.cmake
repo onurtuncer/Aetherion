@@ -53,7 +53,12 @@ find_path(
 
 # The aggregate Aetherion::Aetherion is an interface over the compiled components (ADR-0001), so a bare install holds
 # one library per component. Aetherion_LIBRARY is the Dynamics library; the others are located next to it.
-foreach(_aetherion_component Dynamics Environment Math)
+foreach(
+  _aetherion_component
+  Dynamics
+  DAVEML
+  Environment
+  Math)
   find_library(
     Aetherion_${_aetherion_component}_LIBRARY
     NAMES Aetherion${_aetherion_component}
@@ -80,7 +85,12 @@ find_package_handle_standard_args(
     Aetherion_INCLUDE_DIR)
 
 if(Aetherion_FOUND AND NOT TARGET Aetherion::Aetherion)
-  foreach(_aetherion_component Math Environment Dynamics)
+  foreach(
+    _aetherion_component
+    Math
+    Environment
+    DAVEML
+    Dynamics)
     if(NOT Aetherion_${_aetherion_component}_LIBRARY)
       continue()
     endif()
@@ -90,8 +100,16 @@ if(Aetherion_FOUND AND NOT TARGET Aetherion::Aetherion)
                                                     INTERFACE_INCLUDE_DIRECTORIES "${Aetherion_INCLUDE_DIR}")
   endforeach()
   set_property(TARGET Aetherion::Environment PROPERTY INTERFACE_LINK_LIBRARIES Aetherion::Math)
+  if(TARGET Aetherion::DAVEML)
+    set_property(TARGET Aetherion::DAVEML PROPERTY INTERFACE_LINK_LIBRARIES Aetherion::Math)
+  endif()
   if(TARGET Aetherion::Dynamics)
-    set_property(TARGET Aetherion::Dynamics PROPERTY INTERFACE_LINK_LIBRARIES Aetherion::Environment Aetherion::Math)
+    set_property(
+      TARGET Aetherion::Dynamics
+      PROPERTY INTERFACE_LINK_LIBRARIES
+               Aetherion::DAVEML
+               Aetherion::Environment
+               Aetherion::Math)
   endif()
 
   add_library(Aetherion::Estimation INTERFACE IMPORTED)
@@ -102,9 +120,12 @@ if(Aetherion_FOUND AND NOT TARGET Aetherion::Aetherion)
 
   add_library(Aetherion::Aetherion INTERFACE IMPORTED)
   set_property(TARGET Aetherion::Aetherion PROPERTY INTERFACE_LINK_LIBRARIES Aetherion::Estimation Aetherion::Replay)
-  if(TARGET Aetherion::Dynamics)
-    set_property(TARGET Aetherion::Aetherion APPEND PROPERTY INTERFACE_LINK_LIBRARIES Aetherion::Dynamics)
-  endif()
+  foreach(_aetherion_component DAVEML Dynamics)
+    if(TARGET Aetherion::${_aetherion_component})
+      set_property(TARGET Aetherion::Aetherion APPEND PROPERTY INTERFACE_LINK_LIBRARIES
+                                                               Aetherion::${_aetherion_component})
+    endif()
+  endforeach()
 
   message(STATUS "[FindAetherion] Located a bare Aetherion install with no exported "
                  "AetherionConfig.cmake -- Eigen3, CppAD and the generateFMU() helper are NOT wired up. "

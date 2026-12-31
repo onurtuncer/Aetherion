@@ -33,8 +33,8 @@ namespace Aetherion::Examples::TwoStageRocket {
     } // namespace
 
     RocketStageModel::RocketStageModel(
-        std::shared_ptr<Serialization::DAVEMLAeroModel> inertiaDml,
-        std::shared_ptr<Serialization::DAVEMLAeroModel> propDml)
+        std::shared_ptr<Serialization::DAVEMLModel> inertiaDml,
+        std::shared_ptr<Serialization::DAVEMLModel> propDml)
         : m_inertiaDml(std::move(inertiaDml))
         , m_propDml(std::move(propDml))
     {

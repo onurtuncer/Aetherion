@@ -97,9 +97,19 @@ and reports an error instead of a time if they are wrong.
      - One exponential on SE(3); one logarithm on SE\ :sub:`2`\ (3). There is no
        SE(3) logarithm in the library.
    * - ``DAVEML/load``
-     - Reading, checking and binding ``F16_aero.dml``.
+     - Reading, checking and binding ``F16_aero.dml``. ``plan_bytes`` is the memory
+       of the lowered file.
+   * - ``DAVEML/bound``
+     - One evaluation by position with kept working memory: the engine alone.
+       ``allocations`` counts calls of ``new`` per item; ``workspace_bytes`` is the
+       working memory.
    * - ``DAVEML/evaluate``
-     - One evaluation of the loaded model.
+     - One evaluation through ``DAVEMLAeroModel::evaluate``.
+   * - ``DAVEML/by_name``
+     - One evaluation through ``evaluateRaw``, a map in and a map out.
+   * - ``DAVEML/record``
+     - Recording one evaluation on a CppAD tape of its own. ``tape_variables`` is the
+       size of the tape.
    * - ``stage_residual/double``
      - The stage equations of one step, without a tape.
    * - ``stage_residual/fresh_tape``

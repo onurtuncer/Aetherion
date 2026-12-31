@@ -9,7 +9,7 @@
 // DAVEMLControlModel.h
 //
 // DAVE-ML flight control / GNC model evaluator — double-only wrapper around
-// DAVEMLAeroModel::evaluateBound().
+// DAVEMLModel::evaluateBound().
 //
 // Designed for NASA TM-2015-218675 F16_control.dml and F16_gnc.dml which
 // define an LQR stability-augmentation system and an altitude / airspeed /
@@ -30,7 +30,7 @@
 
 #pragma once
 
-#include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
+#include <Aetherion/Serialization/DAVEML/DAVEMLModel.h>
 
 #include <memory>
 #include <string>
@@ -42,7 +42,7 @@ namespace Aetherion::Serialization {
     ///
     /// Parses any DAVE-ML file that conforms to the F16_control / F16_gnc schema
     /// and evaluates it at a given flight state, returning control-surface
-    /// deflection commands.  Internally delegates to DAVEMLAeroModel::evaluateBound()
+    /// deflection commands.  Internally delegates to DAVEMLModel::evaluateBound()
     /// so all MathML operators, piecewise logic, and minValue/maxValue clamping
     /// added to that evaluator are automatically available here.
     class DAVEMLControlModel
@@ -123,8 +123,11 @@ namespace Aetherion::Serialization {
         /// @return    Control surface deflections and throttle.
         [[nodiscard]] Outputs evaluate(const Inputs& in) const;
 
+        /// @brief The same with the caller's working memory.
+        [[nodiscard]] Outputs evaluate(const Inputs& in, DAVEMLWorkspace<double>& workspace) const;
+
     private:
-        DAVEMLAeroModel m_impl; ///< Shared evaluator (parses DML, runs topo eval)
+        DAVEMLModel m_impl; ///< Shared evaluator (parses DML, runs topo eval)
         DAVEMLBinding m_binding;
     };
 

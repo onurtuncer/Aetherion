@@ -57,6 +57,7 @@ The target architecture is a directed acyclic graph. An arrow below means
            label="Aetherion (MIT)";
            math [label="Math"];
            env [label="Environment"];
+           daveml [label="DAVEML"];
            dyn [label="Dynamics"];
            est [label="Estimation"];
            fmu [label="FMU infrastructure"];
@@ -67,6 +68,8 @@ The target architecture is a directed acyclic graph. An arrow below means
            env -> math;
            dyn -> math;
            dyn -> env;
+           daveml -> math;
+           dyn -> daveml;
            est -> math;
            est -> env;
            plants -> dyn;
@@ -108,10 +111,14 @@ Component contracts
    * - ``Aetherion::Environment``
      - Coordinate and reference-frame transformations, gravity, atmosphere.
      - Math.
+   * - ``Aetherion::DAVEML``
+     - DAVE-ML import, evaluation and check cases, for any vehicle. Added by
+       :ref:`adr-0015`.
+     - Math.
    * - ``Aetherion::Dynamics``
      - Rigid-body dynamics, vehicle models, aerodynamics, integrators and
        dynamics-specific serialization.
-     - Math, Environment.
+     - Math, Environment, DAVEML.
    * - ``Aetherion::Estimation``
      - State blocks, invariant error conventions, process and measurement
        models, covariance transport and filtering.

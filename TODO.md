@@ -269,7 +269,7 @@ with no Aetherion dynamics in it, so they should be unrelated — but verify on
 
 ### 6. Housekeeping
 
-- [x] `tests/Serialization/test_DAVEMLReader.cpp`: the `[daveml]` cases each
+- [x] `tests/DAVEML/test_DAVEMLReader.cpp`: the `[daveml]` cases each
       wrote and removed the same temporary DML file (`writeMinDML()`), so
       under `ctest -j 8` one case could delete it under another; seen once on
       2026-10-13 (`evalMathML ci with unknown varID throws`, passes on
@@ -385,13 +385,15 @@ untouched. ctest in `out/build/windows-release`: 760/760.
 - [x] Legacy mode that reports each fallback.
 - [x] Strict import is the default, so every production caller uses it.
 
-## ADR-0015: indexed DAVE-ML engine (started 2026-12-30)
+## ADR-0015: indexed DAVE-ML engine (done 2026-12-31)
 
 - [x] Indexed plan behind `DAVEMLAeroModel`: same bits, 12 times faster.
 - [x] `DAVEMLReader` on the plan.
 - [x] Slots instead of maps in the adapters and the rocket models.
-- [ ] Workspace kept by the caller.
-- [ ] Component `Aetherion::DAVEML` with include, link and install checks.
+- [x] Workspace kept by the caller; numbers and constants folded at load;
+      `variables()` describes a file.
+- [x] Component `Aetherion::DAVEML` with include, link and install checks.
+- [x] Load time, memory, allocations and recording cost measured.
 
 ## ADR-0017: benchmarks and profiling (started 2026-12-30)
 

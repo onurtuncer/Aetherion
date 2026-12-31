@@ -10,7 +10,7 @@
 //
 // DAVE-ML propulsion model evaluator for F16_prop.dml.
 //
-// Wraps DAVEMLAeroModel::evaluateBound() with propulsion-specific
+// Wraps DAVEMLModel::evaluateBound() with propulsion-specific
 // input/output variable names and SI unit conversion.
 //
 // Inputs (file units)   → DAVE-ML varID
@@ -31,12 +31,12 @@
 //   1 ft·lbf = 1.355 817 948 N·m
 //
 // CppAD compatibility: evaluate<S>() works for S = double and
-// S = CppAD::AD<double> via DAVEMLAeroModel::evaluateBound<S>.
+// S = CppAD::AD<double> via DAVEMLModel::evaluateBound<S>.
 // ------------------------------------------------------------------------------
 
 #pragma once
 
-#include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
+#include <Aetherion/Serialization/DAVEML/DAVEMLModel.h>
 #include <array>
 #include <string>
 
@@ -92,10 +92,18 @@ namespace Aetherion::Serialization {
         template <class S>
         Outputs<S> evaluate(const Inputs<S>& in) const
         {
+            DAVEMLWorkspace<S> workspace;
+            return evaluate(in, workspace);
+        }
+
+        /// @brief The same with the caller's working memory.
+        template <class S>
+        Outputs<S> evaluate(const Inputs<S>& in, DAVEMLWorkspace<S>& workspace) const
+        {
             // In the order of kInputs and kOutputs.
             const std::array<S, kInputs.size()> inputs{ in.pwr_pct, in.alt_ft, in.mach };
             std::array<S, kOutputs.size()> r{};
-            m_engine.evaluateBound<S>(m_binding, inputs, r);
+            m_engine.evaluateBound<S>(m_binding, inputs, r, workspace);
 
             Outputs<S> out;
             out.fx_N = r[0] * S(kLbf_N);
@@ -123,7 +131,7 @@ namespace Aetherion::Serialization {
             DAVEMLPort{ "TEL", "ftlbf" }, DAVEMLPort{ "TEM", "ftlbf" }, DAVEMLPort{ "TEN", "ftlbf" }
         };
 
-        DAVEMLAeroModel m_engine; ///< General DAVE-ML evaluation engine
+        DAVEMLModel m_engine; ///< General DAVE-ML evaluation engine
         DAVEMLBinding m_binding;
     };
 

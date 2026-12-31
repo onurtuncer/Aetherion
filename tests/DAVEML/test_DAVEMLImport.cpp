@@ -14,19 +14,18 @@
 // is for the reason it names.
 // ------------------------------------------------------------------------------
 
+#include "DAVEMLFixtures.h"
+
 #include <Aetherion/Config.h>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
-#include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
+#include <Aetherion/Serialization/DAVEML/DAVEMLModel.h>
 #include <Aetherion/Serialization/DAVEML/DAVEMLCheckRunner.h>
-#include <Aetherion/Serialization/DAVEML/DAVEMLControlModel.h>
 #include <Aetherion/Serialization/DAVEML/DAVEMLImport.h>
-#include <Aetherion/Serialization/DAVEML/DAVEMLPropModel.h>
 #include <Aetherion/Serialization/DAVEML/DAVEMLReader.h>
-#include <Aetherion/Serialization/DAVEML/LoadInertiaFromDAVEML.h>
 
 #if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
@@ -34,17 +33,14 @@
 
 #include <algorithm>
 #include <array>
-#include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <stdexcept>
 #include <string>
-#include <system_error>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
 using namespace Aetherion::Serialization;
+using namespace Aetherion::Serialization::DAVEMLFixtures;
 using Catch::Matchers::ContainsSubstring;
 using Catch::Matchers::WithinAbs;
 
@@ -53,86 +49,6 @@ namespace {
     const std::string kData = DAVEML_DATA_DIR;
     const std::string kAero = kData + "/F16_S119_source/F16_aero.dml";
     const std::string kProp = kData + "/F16_S119_source/F16_prop.dml";
-
-    class TempFile
-    {
-    public:
-        TempFile(const std::string& tag, const std::string& content)
-            : m_path(std::filesystem::temp_directory_path() / ("_ae_test_daveml_import_" + tag + ".dml"))
-        {
-            std::ofstream(m_path, std::ios::binary) << content;
-        }
-        TempFile(const TempFile&) = delete;
-        TempFile& operator=(const TempFile&) = delete;
-        TempFile(TempFile&&) = delete;
-        TempFile& operator=(TempFile&&) = delete;
-        ~TempFile()
-        {
-            std::error_code ec;
-            std::filesystem::remove(m_path, ec);
-        }
-        [[nodiscard]] std::string path() const { return m_path.string(); }
-
-    private:
-        std::filesystem::path m_path;
-    };
-
-    std::string read(const std::string& path)
-    {
-        std::ifstream in(path, std::ios::binary);
-        REQUIRE(in);
-        return { std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
-    }
-
-    std::string replaced(std::string text, const std::string& from, const std::string& to)
-    {
-        const auto at = text.find(from);
-        INFO("fixture text not found: " << from);
-        REQUIRE(at != std::string::npos);
-        return text.replace(at, from.size(), to);
-    }
-
-    std::string replacedAll(std::string text, const std::string& from, const std::string& to)
-    {
-        std::size_t count = 0;
-        for (auto at = text.find(from); at != std::string::npos; at = text.find(from, at + to.size())) {
-            text.replace(at, from.size(), to);
-            ++count;
-        }
-        REQUIRE(count > 0);
-        return text;
-    }
-
-    // y = f(x) + bias, f linear on [0, 2]; one check case at x = 1 (57.29... deg).
-    const std::string kValid = R"(<?xml version="1.0"?>
-<DAVEfunc xmlns="http://daveml.org/2010/DAVEML">
-  <fileHeader name="fixture"><fileVersion>7</fileVersion></fileHeader>
-  <variableDef name="angle" varID="x" units="rad"><isInput/></variableDef>
-  <variableDef name="bias" varID="b" units="nd" initialValue="0.5"/>
-  <variableDef name="lookup" varID="f" units="nd"/>
-  <variableDef name="result" varID="y" units="nd">
-    <calculation><math xmlns="http://www.w3.org/1998/Math/MathML">
-      <piecewise>
-        <piece><apply><plus/><ci>f</ci><ci>b</ci></apply><apply><lt/><ci>x</ci><cn>10</cn></apply></piece>
-        <otherwise><cn>0</cn></otherwise>
-      </piecewise>
-    </math></calculation>
-    <isOutput/>
-  </variableDef>
-  <breakpointDef bpID="X" units="rad"><bpVals>0, 1, 2</bpVals></breakpointDef>
-  <griddedTableDef gtID="T"><breakpointRefs><bpRef bpID="X"/></breakpointRefs>
-    <dataTable>0, 10, 30</dataTable></griddedTableDef>
-  <function name="F"><independentVarRef varID="x" extrapolate="neither"/><dependentVarRef varID="f"/>
-    <functionDefn><griddedTableRef gtID="T"/></functionDefn></function>
-  <checkData><staticShot name="one">
-    <checkInputs><signal><signalName>angle</signalName><signalUnits>deg</signalUnits>
-      <signalValue>57.29577951308232</signalValue></signal></checkInputs>
-    <internalValues><signal><varID>f</varID><signalValue>10</signalValue></signal></internalValues>
-    <checkOutputs><signal><signalName>result</signalName><signalUnits>nd</signalUnits>
-      <signalValue>10.5</signalValue><tol>1e-9</tol></signal></checkOutputs>
-  </staticShot></checkData>
-</DAVEfunc>
-)";
 
     struct Rejection
     {
@@ -284,7 +200,7 @@ TEST_CASE("DAVE-ML import: each violation is rejected with its reason", "[daveml
     const auto report = ValidateDAVEML(f.path());
     CHECK_FALSE(report.ok());
     CHECK_THAT(report.format(), ContainsSubstring(r.reason));
-    CHECK_THROWS_AS(DAVEMLAeroModel(f.path(), DAVEMLImportMode::Strict), DAVEMLImportError);
+    CHECK_THROWS_AS(DAVEMLModel(f.path(), DAVEMLImportMode::Strict), DAVEMLImportError);
 }
 
 TEST_CASE("DAVE-ML import: a comment inside a list of numbers is allowed", "[daveml_import]")
@@ -316,8 +232,8 @@ TEST_CASE("DAVE-ML model: strict is the default, and a missing input is an error
 {
     using AD = CppAD::AD<double>;
     const TempFile f("strict", kValid);
-    const DAVEMLAeroModel strict(f.path());
-    const DAVEMLAeroModel unchecked(f.path(), DAVEMLImportMode::Unchecked);
+    const DAVEMLModel strict(f.path());
+    const DAVEMLModel unchecked(f.path(), DAVEMLImportMode::Unchecked);
 
     CHECK_THROWS_WITH(strict.evaluateRaw(std::unordered_map<std::string, double>{}), ContainsSubstring("'x'"));
     CHECK_THROWS_WITH(strict.evaluateRaw(std::unordered_map<std::string, AD>{}), ContainsSubstring("'x'"));
@@ -325,22 +241,18 @@ TEST_CASE("DAVE-ML model: strict is the default, and a missing input is an error
     CHECK_THAT(all.at("y"), WithinAbs(10.5, 1e-12));
     CHECK_THAT(unchecked.evaluateRaw(std::unordered_map<std::string, double>{}).at("y"), WithinAbs(0.5, 1e-12));
 
-    // Not an aero model: evaluate() names what is missing instead of returning zeros.
-    CHECK_THROWS_WITH(strict.evaluate(DAVEMLAeroModel::Inputs<double>{}),
-        ContainsSubstring("'cz'") && ContainsSubstring("'alpha'") && ContainsSubstring("'x'"));
-
     const TempFile discrete("legacy_discrete",
         replaced(kValid, "extrapolate=\"neither\"", "interpolate=\"discrete\""));
-    CHECK_THROWS_AS(DAVEMLAeroModel(discrete.path()), DAVEMLImportError);
-    CHECK_THROWS_AS(DAVEMLAeroModel(discrete.path(), DAVEMLImportMode::Legacy), DAVEMLImportError);
+    CHECK_THROWS_AS(DAVEMLModel(discrete.path()), DAVEMLImportError);
+    CHECK_THROWS_AS(DAVEMLModel(discrete.path(), DAVEMLImportMode::Legacy), DAVEMLImportError);
 }
 #endif
 
 TEST_CASE("DAVE-ML binding: an adapter's ports are checked when it is bound", "[daveml_import]")
 {
     const TempFile f("bind", kValid);
-    const DAVEMLAeroModel strict(f.path());
-    const DAVEMLAeroModel legacy(f.path(), DAVEMLImportMode::Legacy);
+    const DAVEMLModel strict(f.path());
+    const DAVEMLModel legacy(f.path(), DAVEMLImportMode::Legacy);
     const std::array x{ DAVEMLPort{ "x", "rad" } };
     const std::array y{ DAVEMLPort{ "y", "frac" } }; // nd in the file: the same number
     const std::array xDegrees{ DAVEMLPort{ "x", "deg" } };
@@ -354,49 +266,21 @@ TEST_CASE("DAVE-ML binding: an adapter's ports are checked when it is bound", "[
     CHECK_THROWS_WITH(strict.bind("test", {}, y), ContainsSubstring("'x'") && ContainsSubstring("does not supply"));
     CHECK_THROWS_WITH(strict.bind("test", xDegrees, y), ContainsSubstring("exchanges this input in 'deg'"));
 
+    // A value for something the file defines itself would be ignored.
+    const std::array constant{ DAVEMLPort{ "x", "rad" }, DAVEMLPort{ "b", "nd" } };
+    const std::array result{ DAVEMLPort{ "x", "rad" }, DAVEMLPort{ "y", "nd" } };
+    CHECK_THROWS_WITH(strict.bind("test", constant, y), ContainsSubstring("'b'") && ContainsSubstring("defines it"));
+    CHECK_THROWS_WITH(strict.bind("test", result, y), ContainsSubstring("'y'") && ContainsSubstring("defines it"));
+    CHECK(legacy.bind("test", constant, y).fallbacks.size() == 1);
+    // An optional port says that the adapter also takes such a file, as F16_gnc.dml computes its own lateral offset.
+    const std::array either{ DAVEMLPort{ "x", "rad" }, DAVEMLPort{ "b", "nd", false } };
+    CHECK(strict.bind("test", either, y).fallbacks.empty());
+
     // Legacy reports each replacement, and still refuses the wrong units.
     const auto binding = legacy.bind("test", {}, missing);
     CHECK(binding.zeroInputs == std::vector<std::string>{ "x" });
     CHECK(binding.fallbacks.size() == 2);
     CHECK_THROWS_AS(legacy.bind("test", xDegrees, y), DAVEMLImportError);
-}
-
-TEST_CASE("DAVE-ML adapters: a file that does not fit fails when it is loaded", "[daveml_import][daveml_data]")
-{
-    const std::string prop = read(kProp);
-    const std::string inertia = read(kData + "/F16_S119_source/F16_inertia.dml");
-    const std::string control = read(kData + "/F16_S119_source/F16_control.dml");
-
-    CHECK_NOTHROW(DAVEMLPropModel(kProp));
-    CHECK_NOTHROW(DAVEMLControlModel(kData + "/F16_S119_source/F16_control.dml"));
-    CHECK_NOTHROW(DAVEMLControlModel(kData + "/F16_S119_source/F16_gnc.dml"));
-    CHECK_NOTHROW(DAVEMLAeroModel(kAero).bindAero());
-    CHECK_THROWS_AS(DAVEMLAeroModel(kProp).bindAero(), DAVEMLImportError);
-
-    // The thrust output under another name used to be zero thrust.
-    const TempFile renamed("prop_renamed", replacedAll(prop, "FEX", "FEXX"));
-    CHECK_THROWS_WITH(DAVEMLPropModel(renamed.path()), ContainsSubstring("'FEX'"));
-    const DAVEMLPropModel legacy(renamed.path(), DAVEMLImportMode::Legacy);
-    REQUIRE(legacy.binding().fallbacks.size() == 1);
-    CHECK(legacy.binding().fallbacks.front().identifier == "FEX");
-    CHECK(legacy.evaluate(DAVEMLPropModel::Inputs<double>{ 50.0, 0.0, 0.0 }).fx_N == 0.0);
-
-    const TempFile newtons("prop_units", replacedAll(prop, "units=\"lbf\"", "units=\"N\""));
-    CHECK_THROWS_WITH(DAVEMLPropModel(newtons.path()), ContainsSubstring("exchanges this output in 'lbf'"));
-
-    const TempFile sticks("control_renamed", replacedAll(control, "altMsl", "altitude"));
-    CHECK_THROWS_WITH(DAVEMLControlModel(sticks.path()),
-        ContainsSubstring("'altMsl'") && ContainsSubstring("'altitude'"));
-
-    const TempFile noMass("inertia_renamed", replacedAll(inertia, "XMASS", "MASS"));
-    CHECK_THROWS_WITH(LoadInertiaFromDAVEML(noMass.path()), ContainsSubstring("XMASS"));
-    std::vector<DAVEMLDiagnostic> fallbacks;
-    CHECK(LoadInertiaFromDAVEML(noMass.path(), {}, DAVEMLImportMode::Legacy, &fallbacks).mass_kg == 0.0);
-    CHECK(fallbacks.size() == 1);
-    const TempFile weight("inertia_units", replaced(inertia, "units=\"slug\"", "units=\"lbf\""));
-    CHECK_THROWS_WITH(LoadInertiaFromDAVEML(weight.path()), ContainsSubstring("do not convert to 'kg'"));
-    CHECK_THROWS_AS(LoadInertiaFromDAVEML(kData + "/F16_S119_source/F16_inertia.dml", { { "CG_PCT", 30.0 } }),
-        std::out_of_range);
 }
 
 TEST_CASE("DAVEMLReader: tables are refused, and a chain of calculations settles", "[daveml_import]")

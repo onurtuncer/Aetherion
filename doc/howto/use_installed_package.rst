@@ -62,6 +62,10 @@ The components, and what each one brings with it:
    * - ``Environment``
      - ``Math``
      - compiled
+   * - ``DAVEML``
+     - ``Math``
+     - compiled; absent from an installation built without it
+       (:doc:`build_without_dynamics`)
    * - ``Estimation``
      - ``Math``, ``Environment``
      - header-only
@@ -69,7 +73,7 @@ The components, and what each one brings with it:
      - ``Estimation``, ``Math``, ``Environment``
      - header-only
    * - ``Dynamics``
-     - ``Math``, ``Environment``
+     - ``Math``, ``Environment``, ``DAVEML``
      - compiled; absent from an installation built without Dynamics
        (:doc:`build_without_dynamics`)
    * - ``FMU``
@@ -96,5 +100,5 @@ Two behaviours to know
   ``REQUIRED``, and is skipped when it is listed under ``OPTIONAL_COMPONENTS``.
   For an unknown name the message lists the known components.
 
-A worked example is ``tests/InstallConsumer/EstimationOnly`` in the repository,
-which the continuous-integration job builds against a relocated installation.
+Worked examples are ``tests/InstallConsumer/EstimationOnly`` and ``DAVEMLOnly`` in the
+repository, which continuous integration builds against relocated installations.

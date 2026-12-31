@@ -133,7 +133,8 @@ endfunction()
 # tools/architecture/link_fixtures calls it on deliberately wrong graphs. Targets that do not exist in the configuration
 # are ignored.
 #
-# * Math reaches nothing; Environment reaches only Math; Estimation and Replay never reach Dynamics or the aggregate.
+# * Math reaches nothing; Environment and DAVEML (ADR-0015) reach only Math; Estimation and Replay reach neither
+#   Dynamics, DAVEML nor the aggregate.
 # * No core component and no host tool reaches the FMI infrastructure, whether it is the Aetherion::FMU component or the
 #   fmu4cpp libraries underneath it.
 # * The FMI infrastructure knows no plant and no estimator: it reaches neither Dynamics, Estimation, Replay nor the
@@ -148,11 +149,20 @@ function(aetherion_check_component_graph)
       aetherion_fmu4cpp_fmi2
       aetherion_fmu4cpp_fmi3)
 
-  aetherion_assert_no_link_path(Aetherion::Estimation Aetherion::Dynamics Aetherion::Aetherion)
-  aetherion_assert_no_link_path(Aetherion::Replay Aetherion::Dynamics Aetherion::Aetherion)
+  aetherion_assert_no_link_path(
+    Aetherion::Estimation
+    Aetherion::Dynamics
+    Aetherion::DAVEML
+    Aetherion::Aetherion)
+  aetherion_assert_no_link_path(
+    Aetherion::Replay
+    Aetherion::Dynamics
+    Aetherion::DAVEML
+    Aetherion::Aetherion)
   aetherion_assert_no_link_path(
     Aetherion::Environment
     Aetherion::Dynamics
+    Aetherion::DAVEML
     Aetherion::Estimation
     Aetherion::Replay
     Aetherion::Aetherion)
@@ -160,14 +170,25 @@ function(aetherion_check_component_graph)
     Aetherion::Math
     Aetherion::Environment
     Aetherion::Dynamics
+    Aetherion::DAVEML
     Aetherion::Estimation
     Aetherion::Replay
     Aetherion::Aetherion)
+  if(TARGET Aetherion::DAVEML)
+    aetherion_assert_no_link_path(
+      Aetherion::DAVEML
+      Aetherion::Environment
+      Aetherion::Dynamics
+      Aetherion::Estimation
+      Aetherion::Replay
+      Aetherion::Aetherion)
+  endif()
 
   foreach(
     _core
     Math
     Environment
+    DAVEML
     Estimation
     Replay
     Dynamics)
@@ -182,6 +203,7 @@ function(aetherion_check_component_graph)
       aetherion_assert_no_link_path(
         ${_tool}
         Aetherion::Dynamics
+        Aetherion::DAVEML
         Aetherion::Aetherion
         ${_fmi})
     endif()
@@ -194,6 +216,7 @@ function(aetherion_check_component_graph)
       aetherion_assert_no_link_path(
         ${_bridge}
         Aetherion::Dynamics
+        Aetherion::DAVEML
         Aetherion::Estimation
         Aetherion::Replay
         Aetherion::Aetherion)
@@ -203,6 +226,7 @@ function(aetherion_check_component_graph)
     _component
     Math
     Environment
+    DAVEML
     Estimation
     Replay
     Dynamics
@@ -216,6 +240,7 @@ function(aetherion_check_component_graph)
   aetherion_assert_no_link_path(
     Aetherion::FMU
     Aetherion::Dynamics
+    Aetherion::DAVEML
     Aetherion::Estimation
     Aetherion::Replay
     Aetherion::Aetherion)
@@ -226,6 +251,7 @@ function(aetherion_check_component_graph)
       Aetherion
       AetherionMath
       AetherionEnvironment
+      AetherionDAVEML
       AetherionEstimation
       AetherionReplay
       AetherionDynamics

@@ -50,9 +50,22 @@ C++ Architecture
 ----------------
 
 The DAVE-ML subsystem lives under ``Aetherion/Serialization/DAVEML/`` and
-provides five public interfaces, described first, and two functions that check
-a file: ``ValidateDAVEML`` (:ref:`daveml_profile`) and ``RunDAVEMLChecks``
-(:ref:`daveml_check_cases`).
+is in two CMake components:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 26 74
+
+   * - Component
+     - Contents
+   * - ``Aetherion::DAVEML``
+     - The engine, for any file: ``DAVEMLModel`` (:ref:`daveml_model`),
+       ``DAVEMLReader``, ``ValidateDAVEML`` (:ref:`daveml_profile`) and
+       ``RunDAVEMLChecks`` (:ref:`daveml_check_cases`). It needs ``Aetherion::Math``
+       and knows no vehicle.
+   * - ``Aetherion::Dynamics``
+     - The F-16 models on that engine, ``DAVEMLAeroModel``, ``DAVEMLPropModel`` and
+       ``DAVEMLControlModel``, and ``LoadInertiaFromDAVEML``.
 
 .. _daveml_reader:
 
@@ -148,10 +161,19 @@ Units known to ``getValueSI`` and ``getValueIn``:
 DAVEMLAeroModel
 ~~~~~~~~~~~~~~~
 
-A **full-featured, CppAD-compatible evaluator** for ``.dml`` files that
-use breakpoint tables, gridded N-D linear interpolation, piecewise
-branching, and full MathML arithmetic.  It is the evaluation engine
-shared by the aerodynamic, propulsion, and control-law models.
+The F-16 aerodynamic model: a ``DAVEMLModel`` (:ref:`daveml_model`) with the
+inputs, coefficients and reference geometry of ``F16_aero.dml``.
+
+.. _daveml_model:
+
+DAVEMLModel
+~~~~~~~~~~~
+
+The **evaluator for any** ``.dml`` file of the import profile: breakpoint tables,
+gridded N-D linear interpolation, piecewise branching and full MathML arithmetic,
+in ``double`` and ``CppAD::AD<double>``. The aerodynamic, propulsion and
+control-law models share it. It is read-only after construction, so any number of
+threads can use one model.
 
 *Supported MathML operators* (full set):
 
@@ -262,12 +284,52 @@ position. This is what the wrappers below do, and much faster than a map:
                                DAVEMLPort{"RMACH", "nd"}};
    constexpr std::array outputs{DAVEMLPort{"FEX", "lbf"}};
 
-   DAVEMLAeroModel engine("data/F16_S119_source/F16_prop.dml");
+   DAVEMLModel engine("data/F16_S119_source/F16_prop.dml");
    const auto binding = engine.bind("my adapter", inputs, outputs);
 
    const std::array<double, 3> x{13.9, 10013.0, 0.52}; // in the order of inputs
    std::array<double, 1> y;
    engine.evaluateBound<double>(binding, x, y);
+
+*Working memory* can be kept between evaluations, which then allocate nothing:
+
+.. code-block:: cpp
+
+   DAVEMLWorkspace<double> workspace;                 // one per thread
+   engine.evaluateBound<double>(binding, x, y, workspace);
+
+Each evaluation resets the workspace, so it can go from one model to another. A
+``DAVEMLWorkspace<CppAD::AD<double>>`` can outlive a tape, but serves one recording at a
+time. The typed ``evaluate()`` of the wrappers takes a workspace as an optional last
+argument.
+
+*What a file holds* is listed by ``variables()``, one ``DAVEMLVariable`` for each
+declared variable, in the order of evaluation:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Member
+     - Meaning
+   * - ``varID``, ``name``, ``units``
+     - As written in the file. Values are exchanged in these units.
+   * - ``role``
+     - ``Input``: it has ``<isInput/>``, or nothing in the file gives it a value.
+       ``Constant``: its ``initialValue``. ``Calculated``: its ``<calculation>``.
+       ``Table``: a ``<function>``.
+   * - ``initialValue``
+     - Empty if the file gives none.
+   * - ``minValue``, ``maxValue``
+     - Infinite if the file gives none.
+   * - ``hasValue``
+     - False if it must be supplied to every evaluation.
+   * - ``line``
+     - Line of the definition in the file; 0 if unknown.
+
+``planBytes()`` and ``workspace.bytes()`` return the memory of the lowered file and of
+the workspace. Expressions of numbers and constants are computed when the file is
+loaded.
 
 .. _daveml_prop:
 
@@ -318,7 +380,7 @@ Unit conversion constants:
 DAVEMLControlModel
 ~~~~~~~~~~~~~~~~~~
 
-A **double-only wrapper** around :ref:`daveml_aero` ``evaluateBound()``
+A **double-only wrapper** around :ref:`daveml_model` ``evaluateBound()``
 that provides a typed interface for ``.dml`` files defining flight
 control or GNC laws — specifically ``F16_control.dml`` and
 ``F16_gnc.dml``.
@@ -640,10 +702,11 @@ Binding and import modes
 ------------------------
 
 A wrapper exchanges a fixed set of variables with its file, in fixed units.
-``DAVEMLAeroModel::bind`` checks them once, when the wrapper is constructed: a
+``DAVEMLModel::bind`` checks them once, when the wrapper is constructed: a
 required variable the file does not declare, one it declares in units that are
-not numerically the same, and an input the file needs that the wrapper does not
-supply. ``DAVEMLPropModel``, ``DAVEMLControlModel``, ``RocketStageModel`` and
+not numerically the same, an input the file needs that the wrapper does not
+supply, and a required input that the file defines itself, whose supplied value
+would have no effect. ``DAVEMLPropModel``, ``DAVEMLControlModel``, ``RocketStageModel`` and
 ``RocketAeroPolicy`` bind their own ports. ``F16AeroPolicy`` and ``TrimSolver``
 bind those of ``evaluate()``: its nine inputs, the six coefficients, and
 ``sref`` [ft²], ``cbar`` [ft] and ``bspan`` [ft].
@@ -685,6 +748,10 @@ The import mode is the last constructor argument.
      - throws
      - zero, reported
      - zero, unreported
+   * - Required input that the file defines itself
+     - throws
+     - value of the file, reported
+     - value of the file, unreported
    * - Input with ``initialValue`` not supplied
      - ``initialValue``
      - ``initialValue``
@@ -1400,12 +1467,27 @@ evaluator in :ref:`daveml_aero`.
 Validation and Test Suite
 --------------------------
 
-Unit tests for the DAVE-ML subsystem live in ``tests/Serialization/`` and
-are written using the Catch2 framework.  All tests are parameterised to
-skip gracefully when the data files are not found, so the test suite
-remains usable in environments where ``data/F16_S119_source/`` is absent.
+The tests of ``Aetherion::DAVEML`` are in ``tests/DAVEML/`` and link that component
+alone. Those of the F-16 models are in ``tests/Serialization/``. Both use Catch2.
+The generic tests and ``test_DAVEMLAdapters.cpp`` fail without the data files;
+the older F-16 smoke tests skip.
 
-**test_DAVEMLReader.cpp**
+**tests/DAVEML/test_DAVEMLImport.cpp**
+
+- Every bundled file is inside the profile, and every violation is rejected with
+  its reason.
+- All embedded check cases pass, and a perturbed file fails them.
+- Ports are checked when they are bound.
+
+**tests/DAVEML/test_DAVEMLPlan.cpp** and **test_DAVEMLModel.cpp**
+
+- The order of declaration does not matter.
+- An expression that is not selected is not evaluated.
+- Threads and workspaces do not see each other's values or branches.
+- Folded expressions have the value of the expression.
+- ``variables()`` describes the file.
+
+**tests/DAVEML/test_DAVEMLReader.cpp**
 
 - All inertia variable IDs are present in the file.
 - Constant values match Stevens & Lewis Table B.1 (double precision).
@@ -1413,6 +1495,11 @@ remains usable in environments where ``data/F16_S119_source/`` is absent.
 - ``DXCG`` evaluates to zero at the reference CG (35 % MAC).
 - ``setInput("CG_PCT_MAC", 30.0)`` causes ``DXCG`` to re-evaluate to
   ``0.566 ft`` to within machine precision.
+
+**test_DAVEMLAdapters.cpp**
+
+- A file that does not fit a wrapper is refused when it is loaded.
+- A kept workspace gives what a fresh one gives.
 - ``LoadInertiaFromDAVEML`` populates ``InertialParameters`` correctly.
 
 **test_DAVEMLAeroModel.cpp**
