@@ -61,7 +61,9 @@ if(AETHERION_ENABLE_COVERAGE)
   if(MSVC)
     message(WARNING "[Aetherion] Coverage instrumentation is not supported with MSVC.")
   else()
-    add_compile_options(--coverage)
+    # Atomic counters: tests that evaluate one model from several threads lose updates otherwise, and gcov then derives
+    # negative branch counts, which gcovr rejects. The preset gcc-debug has the same flag.
+    add_compile_options(--coverage -fprofile-update=atomic)
     add_link_options(--coverage)
   endif()
 endif()
