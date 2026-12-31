@@ -79,7 +79,7 @@ jobs:
           # Hardware counters are usually not available here. That is an error message, never a zero.
           python3 benchmarks/bench.py perf --build build/bench-ON-tracy-OFF --out runs/perf --steps 1000 || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: benchmark-runs
           path: runs
