@@ -161,7 +161,7 @@ class Pilot(threading.Thread):
         while self.sim_time_s < self.arm_time_s:
             conn.mav.heartbeat_send(mav.MAV_TYPE_GCS, mav.MAV_AUTOPILOT_INVALID, 0, 0, 0)
             time.sleep(0.5)
-        for name, value in ((b"FW_T_CLMB_R_SP", 5.0), (b"FW_T_CLMB_MAX", 15.0)):
+        for name, value in ((b"FW_T_CLMB_R_SP", 5.0), (b"FW_T_I_GAIN_PIT", 0.1)):
             conn.mav.param_set_send(conn.target_system, conn.target_component, name, value,
                                     mav.MAV_PARAM_TYPE_REAL32)
         time.sleep(1)
@@ -169,7 +169,7 @@ class Pilot(threading.Thread):
             pass
         ack = self.command(conn, "command_long_send", mav.MAV_CMD_COMPONENT_ARM_DISARM, 0, 1, 0, 0, 0, 0, 0, 0)
         self.result = ack.result if ack else None
-        time.sleep(3)  # PX4 must have detected the take-off before it accepts a flying target
+        time.sleep(0.5)  # PX4 must have detected the take-off before it accepts a flying target
         while conn.recv_match(blocking=False):
             pass
         pos = conn.recv_match(type="GLOBAL_POSITION_INT", blocking=True, timeout=5)
@@ -186,9 +186,10 @@ def start_px4(build, log):
     shutil.copytree(build / "etc", run / "etc", symlinks=False)
     source = Path(__file__).resolve().parents[1] / "airframes" / AIRFRAME
     shutil.copy(source, run / "etc" / "init.d-posix" / "airframes" / AIRFRAME)
-    # Until PX4 arms, its altitude reference has to catch up from 0 m (ADR-0008, Evidence).
+    # Until PX4 arms, its altitude reference has to catch up from 0 m, without integrating the pitch that this asks
+    # for. See UNTIL_ARMED in ../fly.py.
     env = dict(os.environ, PX4_SYS_AUTOSTART=AIRFRAME.split("_")[0], PX4_PARAM_FW_T_CLMB_R_SP="150",
-               PX4_PARAM_FW_T_CLMB_MAX="150")
+               PX4_PARAM_FW_T_I_GAIN_PIT="0")
     return subprocess.Popen([str(build / "bin" / "px4"), "-d", str(run / "etc")], cwd=run, env=env,
                             stdout=log, stderr=subprocess.STDOUT), run
 

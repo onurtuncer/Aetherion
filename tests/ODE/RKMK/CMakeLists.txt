@@ -8,12 +8,7 @@ add_executable(test_rkmk_concepts test_ConceptConformance.cpp)
 
 target_compile_options(test_rkmk_concepts PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8 /bigobj>)
 
-target_link_libraries(
-  test_rkmk_concepts
-  PRIVATE Aetherion
-          Catch2::Catch2WithMain
-          CppAD::cppad
-          Eigen3::Eigen)
+target_link_libraries(test_rkmk_concepts PRIVATE Aetherion Catch2::Catch2WithMain Eigen3::Eigen)
 
 include(Catch)
 catch_discover_tests(test_rkmk_concepts)

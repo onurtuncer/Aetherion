@@ -6,6 +6,7 @@
 // License-Filename: LICENSE
 // ------------------------------------------------------------------------------
 
+#include <Aetherion/Config.h>
 #include <numbers>
 
 #include <catch2/catch_test_macros.hpp>
@@ -14,7 +15,9 @@
 #include <vector>
 
 #include <Eigen/Dense>
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 
 #include <Aetherion/Math/Lie/SO3.h>
 
@@ -217,6 +220,7 @@ TEST_CASE("SO3::Log_R: rotations near a half turn are not collapsed", "[SO3][Log
     }
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("SO3::Log_R: AD tape of Log(Exp(w)) has the identity Jacobian", "[SO3][Log_R][AD]")
 {
     using AD = CppAD::AD<double>;
@@ -235,6 +239,7 @@ TEST_CASE("SO3::Log_R: AD tape of Log(Exp(w)) has the identity Jacobian", "[SO3]
         for (int j = 0; j < 3; ++j)
             CHECK_THAT(J[3 * i + j], WithinAbs(i == j ? 1.0 : 0.0, 1e-9));
 }
+#endif
 
 TEST_CASE("SO3::Log_R: accurate in the ordinary branch just short of a half turn", "[SO3][Log_R][regression]")
 {

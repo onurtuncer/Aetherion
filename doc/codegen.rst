@@ -167,7 +167,8 @@ CppADCodeGen is an optional, host-side dependency (vcpkg manifest feature
    cmake --build --preset=release --target generate_ekf_c generate_golden_vectors
 
 Without vcpkg, put CppADCodeGen 2.5.0 on ``CMAKE_PREFIX_PATH`` and configure
-with ``-DAETHERION_WITH_CPPADCG=ON``. CppADCodeGen is linked by the generator
+with ``-DAETHERION_WITH_CPPADCG=ON``. It needs ``AETHERION_WITH_AD=ON`` too; the
+generated C does not (:doc:`howto/build_without_ad`). CppADCodeGen is linked by the generator
 and its tests only, never by the ``Aetherion`` library, the examples or the
 FMUs. On MSVC the generator includes a source-generation subset of
 CppADCodeGen (``tools/estimator_codegen/CppADCodeGenCore.h``) because

@@ -26,14 +26,29 @@ option(AETHERION_USE_VCPKG "Resolve third-party dependencies through vcpkg" ON)
 set(AETHERION_VCPKG_ROOT ""
     CACHE PATH "vcpkg clone to use (overrides the VCPKG_ROOT / VCPKG_INSTALLATION_ROOT environment variables)")
 
+# Automatic differentiation (ADR-0007). OFF builds without CppAD: no implicit Radau IIA integrators, trim solver, or
+# anything built on them. Declared here because the vcpkg feature "ad" that installs CppAD has to be selected before
+# project().
+option(AETHERION_WITH_AD "Build with CppAD automatic differentiation (vcpkg feature 'ad')" ON)
+
 # CppADCodeGen is a host-side tool: it generates C source from the estimator models and is never linked into the
 # library, the examples or the FMUs. Declared here rather than in AetherionOptions.cmake because the manifest feature
 # that installs it has to be selected before project() runs the vcpkg toolchain. Without vcpkg, CppADCodeGen must be
 # discoverable on CMAKE_PREFIX_PATH (see cmake/Dependencies.cmake).
 option(AETHERION_WITH_CPPADCG "Build the CppADCodeGen code-generation tests (host-side; vcpkg feature 'codegen')" OFF)
 
+if(AETHERION_WITH_CPPADCG AND NOT AETHERION_WITH_AD)
+  message(FATAL_ERROR "AETHERION_WITH_CPPADCG=ON needs AETHERION_WITH_AD=ON: the generators record CppAD tapes. The C "
+                      "code they write compiles and runs without CppAD, so generate it in a build with AD.")
+endif()
+
 if(NOT AETHERION_USE_VCPKG OR BUILD_DOCS)
   return()
+endif()
+
+# "ad" is the manifest's only default feature.
+if(NOT AETHERION_WITH_AD)
+  set(VCPKG_MANIFEST_NO_DEFAULT_FEATURES ON)
 endif()
 
 if(AETHERION_WITH_CPPADCG)

@@ -46,10 +46,13 @@ Flight Dynamics with Spatial Vector Algebra
    codegen
    howto/use_installed_package
    howto/build_without_dynamics
+   howto/measure_performance
+   howto/build_without_ad
    howto/regenerate_figures
    howto/run_tests
    howto/run_fmu
    howto/daveml
+   howto/fly_f16_with_px4_bridge
    howto/linearize_step
    howto/fly_f16_with_px4_probe
    howto/add_px4_airframe
@@ -60,7 +63,9 @@ Flight Dynamics with Spatial Vector Algebra
 
    api
    fmus
+   px4_bridge
    px4_measurement_contract
+   benchmarks
    frames_notation
    unified_notation
    aero_wind_policies

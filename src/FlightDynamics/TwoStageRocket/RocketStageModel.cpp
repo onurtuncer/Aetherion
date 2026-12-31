@@ -12,7 +12,6 @@
 #include <array>
 #include <limits>
 #include <stdexcept>
-#include <unordered_map>
 
 namespace Aetherion::Examples::TwoStageRocket {
 
@@ -55,21 +54,14 @@ namespace Aetherion::Examples::TwoStageRocket {
                               (m_fuel.stg2FuelUsed_kg < kStg2MaxFuel_kg - kFuelTol_kg) &&
                               (t_sim >= stg2IgnitionTime_s - kEventTol_s);
 
-        std::unordered_map<std::string, double> vars;
-        for (const auto& id : m_propBinding.zeroInputs) vars[id] = 0.0;
-        vars["stg1firing"] = s1Firing ? 1.0 : 0.0;
-        vars["stg2firing"] = s2Firing ? 1.0 : 0.0;
-
-        const auto result = m_propDml->evaluateRaw<double>(std::move(vars));
-
-        auto get = [&](const char* id) -> double {
-            auto it = result.find(id);
-            return (it != result.end()) ? it->second : 0.0;
-        };
+        // In the order of kPropInputs and kPropOutputs.
+        const std::array inputs{ s1Firing ? 1.0 : 0.0, s2Firing ? 1.0 : 0.0 };
+        std::array<double, kPropOutputs.size()> r{};
+        m_propDml->evaluateBound<double>(m_propBinding, inputs, r);
 
         RocketPropulsionResult out;
-        out.thrust_N = get("thrust"); // bodyThrustForce_X [N]
-        out.mdot_kgs = get("mdot");   // propellant consumption rate [kg/s]
+        out.thrust_N = r[0]; // bodyThrustForce_X [N]
+        out.mdot_kgs = r[1]; // propellant consumption rate [kg/s]
         return out;
     }
 
@@ -109,31 +101,23 @@ namespace Aetherion::Examples::TwoStageRocket {
 
     RigidBody::InertialParameters RocketStageModel::inertialParameters(const RocketFuelState& fuel) const
     {
-        std::unordered_map<std::string, double> vars;
-        for (const auto& id : m_inertiaBinding.zeroInputs) vars[id] = 0.0;
-        vars["stagedFlag"] = fuel.staged ? 1.0 : 0.0;
-        vars["stg1fuelUsed"] = fuel.stg1FuelUsed_kg;
-        vars["stg2fuelUsed"] = fuel.stg2FuelUsed_kg;
-
-        const auto result = m_inertiaDml->evaluateRaw<double>(std::move(vars));
-
-        auto get = [&](const char* id) -> double {
-            auto it = result.find(id);
-            return (it != result.end()) ? it->second : 0.0;
-        };
+        // In the order of kInertiaInputs and kInertiaOutputs.
+        const std::array inputs{ fuel.staged ? 1.0 : 0.0, fuel.stg1FuelUsed_kg, fuel.stg2FuelUsed_kg };
+        std::array<double, kInertiaOutputs.size()> r{};
+        m_inertiaDml->evaluateBound<double>(m_inertiaBinding, inputs, r);
 
         RigidBody::InertialParameters ip;
-        ip.mass_kg = get("XMASS");
-        ip.Ixx = get("XIXX");
-        ip.Iyy = get("XIYY");
-        ip.Izz = get("XIZZ"); // = XIYY for this axisymmetric vehicle
-        ip.Ixz = get("XIZX"); // zero
-        ip.Ixy = get("XIXY"); // zero
-        ip.Iyz = get("XIYZ"); // zero
-                              // DXCG [m, sign=+FWD]: CG is DXCG forward of MRC in body +x.
-                              // InertialParameters.xbar_m = x-offset of CG from body origin (MRC)
-                              // → positive when CG is forward of MRC, consistent with VectorField coupling.
-        ip.xbar_m = get("DXCG");
+        ip.mass_kg = r[0];
+        ip.Ixx = r[1];
+        ip.Iyy = r[2];
+        ip.Izz = r[3]; // = Iyy for this axisymmetric vehicle
+        ip.Ixz = r[4]; // zero
+        ip.Ixy = r[5]; // zero
+        ip.Iyz = r[6]; // zero
+        // DXCG [m, sign=+FWD]: CG is DXCG forward of MRC in body +x.
+        // InertialParameters.xbar_m = x-offset of CG from body origin (MRC)
+        // → positive when CG is forward of MRC, consistent with VectorField coupling.
+        ip.xbar_m = r[7];
         ip.ybar_m = 0.0; // DYCG = 0 (axisymmetric)
         ip.zbar_m = 0.0; // DZCG = 0 (axisymmetric)
         return ip;

@@ -16,11 +16,14 @@
 //   cl =  0.000    cm = -0.005   cn =  0.000
 // ------------------------------------------------------------------------------
 
+#include <Aetherion/Config.h>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 
 #include <cmath>
 #include <fstream>
@@ -158,6 +161,7 @@ TEST_CASE("DAVEMLAeroModel: nominal check-case (double)", "[daveml_aero][smoke]"
 // Same check-case via AD<double> — confirms CppAD compatibility
 // ─────────────────────────────────────────────────────────────────────────────
 
+#if AETHERION_HAS_AD
 TEST_CASE("DAVEMLAeroModel: nominal check-case (AD<double>)", "[daveml_aero][smoke]")
 {
     if (kAeroFile.empty()) return;
@@ -180,12 +184,14 @@ TEST_CASE("DAVEMLAeroModel: nominal check-case (AD<double>)", "[daveml_aero][smo
     CHECK_THAT(CppAD::Value(out.cm), WithinAbs(-0.005, 1e-4));
     CHECK_THAT(CppAD::Value(out.cn), WithinAbs(0.000, 1e-6));
 }
+#endif
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Physical sanity: CZ should be negative (lift) for positive alpha,
 // CX should be negative (drag) at all tested conditions.
 // ─────────────────────────────────────────────────────────────────────────────
 
+#if AETHERION_HAS_AD
 TEST_CASE("DAVEMLAeroModel: physical sanity at alpha=10 deg", "[daveml_aero][smoke]")
 {
     if (kAeroFile.empty()) return;
@@ -206,6 +212,7 @@ TEST_CASE("DAVEMLAeroModel: physical sanity at alpha=10 deg", "[daveml_aero][smo
     // CZ (body down) should be increasingly negative as alpha increases (lift)
     CHECK(out.cz < 0.0);
 }
+#endif
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Error path — no file required

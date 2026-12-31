@@ -1,0 +1,77 @@
+name: PX4 SITL
+
+# ADR-0008: the F-16 flown by stock PX4 through aetherion_px4_bridge. A scheduled job, not a pull-request gate: it builds
+# PX4 and flies in real time. The logs are kept as evidence (ADR-0006).
+
+on:
+  schedule:
+    - cron: '30 3 * * 0'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  PX4_VERSION: v1.18.0
+
+jobs:
+  fly:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Cache vcpkg dependencies
+        uses: ./.github/actions/vcpkg-cache
+
+      - name: Install dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y gcc-13 g++-13 libtbb-dev unzip
+          sudo pip3 install --break-system-packages pymavlink
+
+      - name: Build the bridge and the FMUs
+        run: |
+          cmake --preset=gcc-release -DAETHERION_BUILD_PX4_BRIDGE=ON -DAETHERION_BUILD_TESTS=OFF \
+            -DAETHERION_BUILD_EXAMPLES=OFF -DAETHERION_WITH_CPPADCG=OFF
+          cmake --build --preset=gcc-release --target aetherion_px4_bridge F16Plant_fmi2 F16Autopilot_fmi2
+
+      - name: Restore PX4
+        id: px4
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/px4/build/px4_sitl_default
+          key: px4-${{ env.PX4_VERSION }}-ubuntu-24.04
+
+      - name: Build PX4
+        if: steps.px4.outputs.cache-hit != 'true'
+        run: |
+          rm -rf px4
+          git clone --recursive --shallow-submodules --depth 1 --branch "$PX4_VERSION" https://github.com/PX4/PX4-Autopilot.git px4
+          bash px4/Tools/setup/ubuntu.sh --no-nuttx --no-sim-tools
+          make -C px4 px4_sitl_default
+
+      - name: Fly
+        run: |
+          status=0
+          for scenario in calm 1e-2 1e-3; do
+            echo "::group::$scenario"
+            python3 tools/px4_bridge/fly.py --px4 px4/build/px4_sitl_default \
+              --bridge build/gcc-release/tools/px4_bridge/aetherion_px4_bridge --fmus build/gcc-release/models/fmi2 \
+              --scenario "$scenario" --log "$scenario.csv" --px4-log "$scenario.log" --ulog "$scenario.ulg" || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: px4-sitl
+          path: |
+            *.csv
+            *.log
+            *.ulg

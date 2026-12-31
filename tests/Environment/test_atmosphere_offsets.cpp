@@ -13,10 +13,13 @@
 // zero-offset day reproduces the standard function bit for bit.
 // ------------------------------------------------------------------------------
 
+#include <Aetherion/Config.h>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 
 #include <Aetherion/Environment/Atmosphere.h>
 
@@ -172,6 +175,7 @@ TEST_CASE("AtmosphereOffsets: memo returns the right table when offsets alternat
     CHECK(pA != pB);
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("AtmosphereOffsets: evaluates with CppAD::AD<double>", "[US1976][offsets][AD]")
 {
     using AD = CppAD::AD<double>;
@@ -183,3 +187,4 @@ TEST_CASE("AtmosphereOffsets: evaluates with CppAD::AD<double>", "[US1976][offse
     CHECK_THAT(CppAD::Value(s.p), WithinRel(sd.p, 1e-14));
     CHECK_THAT(CppAD::Value(s.rho), WithinRel(sd.rho, 1e-14));
 }
+#endif

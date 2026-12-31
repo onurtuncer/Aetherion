@@ -53,8 +53,13 @@ add_executable(
   test_daveml_aero_model
   test_DAVEMLAeroModel.cpp
   test_DAVEMLAeroModelErrors.cpp
-  test_DAVEMLAeroModelTapes.cpp
-  test_DAVEMLAeroModelLimits.cpp)
+  test_DAVEMLAeroModelLimits.cpp
+  test_DAVEMLPlan.cpp)
+
+# Records tapes (ADR-0007).
+if(AETHERION_WITH_AD)
+  target_sources(test_daveml_aero_model PRIVATE test_DAVEMLAeroModelTapes.cpp)
+endif()
 
 target_compile_definitions(test_daveml_aero_model PRIVATE "DAVEML_AERO_FILE=\"${DAVEML_F16_AERO}\"")
 
@@ -62,7 +67,7 @@ target_compile_options(test_daveml_aero_model PRIVATE $<$<CXX_COMPILER_ID:MSVC>:
 
 target_include_directories(test_daveml_aero_model PRIVATE "${PROJECT_SOURCE_DIR}/vendor/Janus/ThirdParty/pugixml")
 
-target_link_libraries(test_daveml_aero_model PRIVATE Aetherion Catch2::Catch2WithMain CppAD::cppad)
+target_link_libraries(test_daveml_aero_model PRIVATE Aetherion Catch2::Catch2WithMain)
 
 catch_discover_tests(test_daveml_aero_model)
 
@@ -92,7 +97,7 @@ target_compile_options(test_daveml_prop_model PRIVATE $<$<CXX_COMPILER_ID:MSVC>:
 
 target_include_directories(test_daveml_prop_model PRIVATE "${PROJECT_SOURCE_DIR}/vendor/Janus/ThirdParty/pugixml")
 
-target_link_libraries(test_daveml_prop_model PRIVATE Aetherion Catch2::Catch2WithMain CppAD::cppad)
+target_link_libraries(test_daveml_prop_model PRIVATE Aetherion Catch2::Catch2WithMain)
 
 catch_discover_tests(test_daveml_prop_model)
 
@@ -103,6 +108,6 @@ target_compile_definitions(test_daveml_import PRIVATE "DAVEML_DATA_DIR=\"${PROJE
 
 target_compile_options(test_daveml_import PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
 
-target_link_libraries(test_daveml_import PRIVATE Aetherion Catch2::Catch2WithMain CppAD::cppad)
+target_link_libraries(test_daveml_import PRIVATE Aetherion Catch2::Catch2WithMain)
 
 catch_discover_tests(test_daveml_import)

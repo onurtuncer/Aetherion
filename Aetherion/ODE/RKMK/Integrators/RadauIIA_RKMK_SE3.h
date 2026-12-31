@@ -39,6 +39,8 @@
 //
 #pragma once
 
+#include <Aetherion/Math/RequireAD.h>
+
 #include <utility>
 
 #include <Eigen/Dense>

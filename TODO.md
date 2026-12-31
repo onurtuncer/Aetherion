@@ -385,6 +385,42 @@ untouched. ctest in `out/build/windows-release`: 760/760.
 - [x] Legacy mode that reports each fallback.
 - [x] Strict import is the default, so every production caller uses it.
 
+## ADR-0015: indexed DAVE-ML engine (started 2026-12-30)
+
+- [x] Indexed plan behind `DAVEMLAeroModel`: same bits, 12 times faster.
+- [x] `DAVEMLReader` on the plan.
+- [x] Slots instead of maps in the adapters and the rocket models.
+- [ ] Workspace kept by the caller.
+- [ ] Component `Aetherion::DAVEML` with include, link and install checks.
+
+## ADR-0017: benchmarks and profiling (started 2026-12-30)
+
+- [x] `benchmarks/`: kernels, step host, `bench.py`, Tracy zones, CI smoke job.
+- [x] F16Plant on Linux (two-core VM, GCC 13): p99 2.15 ms per 10 ms step in
+      turbulence.
+- [ ] A `perf stat` report on a computer that offers hardware counters.
+- [ ] A fixed machine for regression thresholds.
+- [x] `linearize()` (ADR-0011) in the kernels.
+
+## ADR-0008: PX4 bridge (started 2026-12-30)
+
+- [x] `aetherion_px4_bridge` with ideal sensors: flies the F-16 with stock PX4
+      v1.18.0 in calm air and in 1.8 m/s RMS turbulence.
+- [x] Tuned F-16 airframe file: 20 of 20 seeds within the limits at 2.9 m/s RMS
+      (`1e-3`), and no climb at the handover.
+- [ ] Other flight conditions and manoeuvres; actuator lag in `F16Plant`.
+- [x] Hemerion's sensor and GNC FMUs through a profile (launcher in Hemerion).
+- [ ] 1-cosine gust, wind that varies with height, altitude-scheduled turbulence.
+
+## ADR-0007: build without CppAD (done 2026-12-30)
+
+- [x] `AETHERION_WITH_AD=OFF`: no CppAD searched for, linked, installed or asked
+      of a consumer. The explicit stepper, the policies, DAVE-ML and the
+      estimator remain.
+- [x] CI job `ad_free`, include and link checks with negative fixtures.
+- [ ] A Newton and trim Jacobian without tapes, if AD-free builds ever need the
+      implicit integrators (a separate ADR).
+
 ## ADR-0011 and ADR-0012: derivative of a step (started 2026-12-30)
 
 - [x] `linearize()` on `RadauIIA_RKMK_ProductSE3` and `SixDoFStepper`: step,
@@ -393,7 +429,8 @@ untouched. ctest in `out/build/windows-release`: 760/760.
 - [x] Gust no longer skipped when it is zero (`AirRelative.h`): the branch hid
       it from the tape. Trajectories unchanged.
 - [ ] `linearize()` for `ExplicitRK4` and `RadauIIA_RKMK_SE3`.
-- [ ] Memory figures and a benchmark in the repository (with ADR-0017).
+- [x] Benchmark in the repository (`step/linearize`).
+- [ ] Memory figures.
 - [ ] Checkpointing for long adjoint sweeps.
 - [ ] Tables with a breakpoint at symmetric trim have no derivative there;
       ADR-0016 (smooth interpolation) decides what to do about it.

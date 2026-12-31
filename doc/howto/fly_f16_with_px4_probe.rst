@@ -13,8 +13,8 @@ How to fly the F-16 with PX4 using the probe
 
 ``tools/px4_bridge/probe/px4_probe.py`` connects the ``F16Plant`` FMU to stock
 PX4 SITL. ``F16Autopilot`` flies until PX4 arms, then PX4 flies to a point
-ahead. It is a test script that stands in until ``aetherion_px4_bridge``
-exists. Its sensors are ideal, with small white noise. To fly on Hemerion's
+ahead. It is the script that showed the approach works. For new work use the
+bridge: :doc:`fly_f16_with_px4_bridge`. The probe's sensors are ideal, with small white noise. To fly on Hemerion's
 sensors, use ``examples/f16_px4/f16_px4.py`` in Hemerion.
 
 Build PX4
@@ -47,8 +47,7 @@ Fly
        --px4 ../PX4-Autopilot/build/px4_sitl_default \
        --fmus build/models/fmi2 --turbulence 1.8
 
-PX4 arms after about 66 s of simulated time. Expect a climb of up to about
-300 m at the handover. The run ends after 200 s with the largest deviations
+PX4 arms after about 66 s of simulated time. The run ends after 200 s with the largest deviations
 in altitude, airspeed and bank, and ``PASS`` or ``FAIL``. PX4's own output is
 in ``px4_probe.log``. Add ``--ulog flight.ulg`` to keep PX4's flight log.
 

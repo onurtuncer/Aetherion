@@ -4,7 +4,7 @@
 ADR-0015: Compiled scalar-generic DAVE-ML evaluation engine
 ===========================================================
 
-:Status: Proposed
+:Status: Accepted, partly implemented (see :ref:`adr-0015-status`)
 :Date: 2026-12-29
 :Depends on: :ref:`adr-0001`, :ref:`adr-0004`, :ref:`adr-0014`
 
@@ -95,3 +95,74 @@ Acceptance evidence required
   workload. Report the indexed kernel separately from mapping adapters.
 * Verify the installed standalone target from an external consumer and
   run dependency checks with Dynamics and DAVEML disabled.
+
+.. _adr-0015-status:
+
+Implementation status
+---------------------
+
+2026-12-30, the first slice: ``DAVEMLAeroModel``, and with it the propulsion and
+control adapters, evaluates an indexed plan. No public entry point changed.
+
+* Names are slots and MathML elements are nodes of an array. Evaluation reads no
+  XML and no string.
+* Variables are computed in dependency order, ties in the order of declaration.
+  The order used to follow a hash map and could differ between standard
+  libraries.
+* Only the selected value of a ``piecewise`` is evaluated, and no condition after
+  the one that holds.
+* Functions that refer to one table share its data and keep their own limits.
+* The plan is read-only. Each evaluation has a workspace of its own, so threads
+  can share a model.
+
+Checked against the evaluator before it, on seven of the eight models (the
+two-stage rocket's inertia file has an input that the comparison did not supply):
+14 000 evaluations in ``double`` and 1 400 taped ones at random inputs have the same
+bits, the same derivatives and the same tape sizes. The cases listed under
+"Acceptance evidence required" for declaration order, inactive expressions, shared
+tables and interleaved evaluations are in ``tests/Serialization/test_DAVEMLPlan.cpp``.
+
+Median of 5 repetitions, GCC 13 Release, two-core virtual machine:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 52 24 24
+
+   * - Kernel
+     - Before
+     - After
+   * - ``DAVEML/evaluate``, one evaluation of ``F16_aero.dml``
+     - 23.0 µs
+     - 1.9 µs
+   * - ``DAVEML/load``, reading, checking and lowering it
+     - 2.01 ms
+     - 2.00 ms
+   * - ``stage_residual/double``, one evaluation
+     - 98.7 µs
+     - 18.6 µs
+   * - ``stage_residual/fresh_tape``, recording and one evaluation
+     - 271 µs
+     - 192 µs
+   * - ``step/keep_tape/1``, one 10 ms step
+     - 0.73 ms
+     - 0.68 ms
+
+The second slice, the same day:
+
+* ``bind()`` resolves an adapter's ports to slots, and
+  ``DAVEMLAeroModel::evaluateBound`` exchanges values by position. The aerodynamic,
+  propulsion and control adapters and the two-stage rocket's aerodynamics,
+  propulsion and inertia use it. A binding made with another model is refused, also
+  if that model comes from the same file.
+* ``DAVEMLReader`` evaluates a plan, each calculation once and after what it depends
+  on. It used to repeat passes until nothing changed. It now takes every operator
+  the aerodynamic model takes.
+
+At 20 000 random points the reader (``F16_inertia.dml``), the propulsion model and
+both control models have the same bits as before the first slice, and the program
+that evaluates them takes 0.15 s instead of 1.9 s. ``F16Plant`` in turbulence and
+``TwoStageRocket`` have the same bits over 1500 steps.
+
+Not done: the separate ``Aetherion::DAVEML`` component with its checks and install
+test, a workspace that the caller keeps between evaluations, folding of constant
+expressions, and measurements of memory and allocations.

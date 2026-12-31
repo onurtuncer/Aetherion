@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 // License-Filename: LICENSE
 // ------------------------------------------------------------------------------
+#include <Aetherion/Config.h>
 #include <Aetherion/Math/Lie/SE3.h>
 
 namespace Aetherion::Math::Lie {
@@ -10,7 +11,7 @@ namespace Aetherion::Math::Lie {
     // Instantiate the common scalars
     template struct SE3<double>;
 
-#if __has_include(<cppad/cppad.hpp>)
+#if AETHERION_HAS_AD
     template struct SE3<CppAD::AD<double>>;
 #endif
 

@@ -11,8 +11,8 @@
 PX4 Bridge Measurement Contract
 ===============================
 
-Version 1, since Aetherion 0.22.0. Status: specified by :ref:`adr-0008`, not
-implemented. The machine-readable form is
+Version 1, since Aetherion 0.22.0. Specified by :ref:`adr-0008` and implemented
+by :doc:`px4_bridge`. The machine-readable form is
 ``interfaces/px4_measurement_v1.json``, and CI checks that this page lists the
 same ports.
 
@@ -94,7 +94,10 @@ Rules
   ports or none of them.
 * A count that did not change means no new sample. The other ports of that
   channel then hold their last values.
-* An IMU count that rises by anything other than one ends the run.
+* An IMU count that rises by anything other than one ends the run. So does any
+  count that falls.
+* The counts after initialisation are the starting point. A sample already
+  counted then is not sent.
 * For other channels, a rise by more than one means that samples were missed.
   The bridge sends the last one and logs the number missed.
 * An unknown version or a partial channel is refused at startup.

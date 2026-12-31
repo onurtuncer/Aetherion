@@ -18,9 +18,8 @@ to write one for another vehicle.
 
 .. note::
 
-   ``aetherion_px4_bridge`` does not exist yet. To fly the F-16 file now, use
-   the probe script: :doc:`fly_f16_with_px4_probe`. The file is not tuned.
-   Its installation was tested with PX4 v1.18.0 on Linux.
+   ``tools/px4_bridge/fly.py`` installs the file by itself, into a copy
+   (:doc:`fly_f16_with_px4_bridge`). The F-16 file is tuned for level flight at one condition.
 
 Where the file goes
 -------------------

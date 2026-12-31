@@ -25,6 +25,8 @@
 // ------------------------------------------------------------------------------
 #pragma once
 
+#include <Aetherion/Math/RequireAD.h>
+
 #include <Aetherion/Math/Lie/SE3EigenInterop.h>
 #include <Aetherion/ODE/RKMK/Core/StageResidualIRKProductSE3.h>
 #include <Aetherion/ODE/RKMK/Core/StepLinearization.h>

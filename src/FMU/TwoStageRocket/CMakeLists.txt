@@ -32,7 +32,6 @@ generatefmu(
   "${PROJECT_SOURCE_DIR}/vendor/Janus/ThirdParty/pugixml" # DAVEMLReader → pugixml
   LINK_TARGETS
   Aetherion::Dynamics # FMU adapters depend on the component they wrap, not on the aggregate (ADR-0001)
-  CppAD::cppad
   RESOURCE_FOLDER
   "${TWOSTAGE_STAGED_RES}"
   COMPILE_DEFINITIONS

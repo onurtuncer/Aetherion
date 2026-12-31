@@ -9,8 +9,10 @@
 # PX4 v1.18 airframe for Aetherion's F16Plant FMU, flown through
 # aetherion_px4_bridge (Aetherion ADR-0008).
 #
-# NOT TUNED. The controller gains are PX4's defaults. They hold trimmed flight in
-# light turbulence (tools/px4_bridge/probe); manoeuvres have not been tried.
+# Tuned at one flight condition: level flight at 3052 m and 172 m/s true airspeed,
+# in turbulence up to 2.9 m/s RMS (Aetherion ADR-0008, Implementation status).
+# Manoeuvres and other speeds have not been tried. F16Plant has no actuator lag,
+# so these gains are not proven for an aircraft that has one.
 # Values marked "assumed" are placeholders for the first tests.
 
 . ${R}etc/init.d/rc.fw_defaults
@@ -55,3 +57,35 @@ param set-default EKF2_VEL_LIM 400
 param set-default EKF2_GPS_CHECK 1887
 # The magnetometer stays on. Without it PX4 finds no heading while airborne and
 # disarmed, and refuses to arm.
+# Its field strength check is off. It holds the magnetometer back for 1 to 2 s
+# after GNSS fusion has started; in turbulence of 2.9 m/s RMS the heading then
+# started up to 160 deg wrong, and in some runs PX4 never recovered or armed.
+param set-default EKF2_MAG_CHECK 0
+
+# --- Rate loops ---------------------------------------------------------------
+# From the plant's response to small steps at trim. One unit of torque is 25 deg
+# of elevator, 21.5 deg of aileron or 30 deg of rudder, and gives 4.4, 14 and
+# 1.7 rad/s2 at first; in steady state 31 deg/s in pitch and 283 deg/s in roll.
+# PX4's defaults gave 43 % of the pitch rate asked for and 125 % of the roll rate.
+param set-default FW_PR_P 1.5
+param set-default FW_PR_I 1.5
+param set-default FW_PR_FF 0.6
+param set-default FW_RR_P 0.3
+param set-default FW_RR_I 0.3
+param set-default FW_RR_FF 0.15
+param set-default FW_YR_P 0.5
+
+# --- Altitude and airspeed (TECS) ---------------------------------------------
+param set-default FW_PSP_OFF 2.64      # pitch at trim
+# What full and no throttle are worth as climb rate at trim speed, from the
+# thrust tables: 136 m/s and -22 m/s. PX4 scales the second with air density.
+param set-default FW_T_CLMB_MAX 136
+param set-default FW_T_SINK_MIN 19
+param set-default FW_T_SINK_MAX 30
+param set-default FW_T_CLMB_R_SP 5
+# Throttle holds airspeed and pitch holds altitude. With the default weight of 1,
+# pitch also follows airspeed, and each gust drives the vehicle off its altitude.
+param set-default FW_T_SPDWEIGHT 0
+param set-default FW_T_SEB_R_FF 0.5
+param set-default FW_T_PTCH_DAMP 0.5
+param set-default FW_T_I_GAIN_PIT 0.1

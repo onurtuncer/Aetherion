@@ -11,24 +11,16 @@
 #include <type_traits>
 #include <cmath>
 
-#if __has_include(<cppad/cppad.hpp>)
-#include <cppad/cppad.hpp>
-#endif
+#include <Aetherion/Math/Scalar.h>
 
 namespace Aetherion::Math::Lie::Math {
 
     // -------------------------------------------------------------------------
     // Scalar traits
     // -------------------------------------------------------------------------
+    // The trait of Math/Scalar.h under its older name.
     template <class S>
-    struct is_ad : std::false_type
-    {};
-
-#if __has_include(<cppad/cppad.hpp>)
-    template <>
-    struct is_ad<CppAD::AD<double>> : std::true_type
-    {};
-#endif
+    using is_ad = ::Aetherion::Math::is_cppad_ad<S>;
 
     template <class S>
     inline constexpr bool is_ad_v = is_ad<S>::value;

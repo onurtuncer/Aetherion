@@ -12,7 +12,7 @@
 // Common CppAD-friendly math helpers for Aerodynamics headers.
 //
 // Notes:
-// - Uses CppAD math functions explicitly (CppAD::sqrt/sin/cos/atan2) to avoid
+// - Uses the helpers of Math/Scalar.h (sqrt_s/sin_s/cos_s/atan2_s) to avoid
 //   MSVC overload ambiguity that can happen when importing both std and CppAD.
 // - Works with double/float and CppAD::AD<double> (and similar scalar types).
 //
@@ -20,7 +20,7 @@
 #pragma once
 
 #include <array>
-#include <cppad/cppad.hpp>
+#include <Aetherion/Math/Scalar.h>
 
 namespace Aetherion::Aerodynamics {
 
@@ -45,7 +45,7 @@ namespace Aetherion::Aerodynamics {
     template <class Scalar>
     inline Scalar SmoothAbs(const Scalar& x, const Scalar& eps)
     {
-        return CppAD::sqrt(x * x + eps * eps);
+        return ::Aetherion::Math::sqrt_s(x * x + eps * eps);
     }
 
     /// @brief Smooth (differentiable) approximation of max(x, 0).
@@ -80,7 +80,7 @@ namespace Aetherion::Aerodynamics {
     inline Scalar SqrtSafe(const Scalar& x, const Scalar& eps)
     {
         // Smooth clamp to non-negative then sqrt.
-        return CppAD::sqrt(SmoothMax0(x, eps));
+        return ::Aetherion::Math::sqrt_s(SmoothMax0(x, eps));
     }
 
     /// @brief CppAD-friendly sine.
@@ -90,7 +90,7 @@ namespace Aetherion::Aerodynamics {
     template <class Scalar>
     inline Scalar Sin(const Scalar& x)
     {
-        return CppAD::sin(x);
+        return ::Aetherion::Math::sin_s(x);
     }
 
     /// @brief CppAD-friendly cosine.
@@ -100,7 +100,7 @@ namespace Aetherion::Aerodynamics {
     template <class Scalar>
     inline Scalar Cos(const Scalar& x)
     {
-        return CppAD::cos(x);
+        return ::Aetherion::Math::cos_s(x);
     }
 
     /// @brief CppAD-friendly two-argument arctangent.
@@ -111,7 +111,7 @@ namespace Aetherion::Aerodynamics {
     template <class Scalar>
     inline Scalar Atan2(const Scalar& y, const Scalar& x)
     {
-        return CppAD::atan2(y, x);
+        return ::Aetherion::Math::atan2_s(y, x);
     }
 
     // --- Vector / matrix ops --------------------------------------------------
@@ -152,7 +152,7 @@ namespace Aetherion::Aerodynamics {
     template <class Scalar>
     inline Scalar SpeedFromVelocity(const Vec3<Scalar>& v, const Scalar& eps = Scalar(1e-12))
     {
-        return CppAD::sqrt(Dot(v, v) + eps * eps);
+        return ::Aetherion::Math::sqrt_s(Dot(v, v) + eps * eps);
     }
 
     /// @brief Matrix-vector product A * x for a 3x3 matrix and a 3-vector.

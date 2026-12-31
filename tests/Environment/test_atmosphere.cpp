@@ -6,9 +6,12 @@
 // License-Filename: LICENSE
 // ------------------------------------------------------------------------------
 
+#include <Aetherion/Config.h>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 
 #include <Aetherion/Environment/Atmosphere.h>
 
@@ -47,6 +50,7 @@ auto central_difference(Func f, double x, double h)
     return df;
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("US1976Atmosphere - CppAD derivatives vs finite differences", "[US1976][CppAD][derivatives]")
 {
     using ADScalar = CppAD::AD<double>;
@@ -159,6 +163,7 @@ TEST_CASE("US1976Atmosphere - CppAD works in an isothermal layer", "[US1976][Cpp
     REQUIRE(drhodh_ad == Approx(drhodh_fd).epsilon(1e-5));
     REQUIRE(dadh_ad == Approx(dadh_fd).epsilon(1e-6));
 }
+#endif
 
 TEST_CASE("US1976Atmosphere - pressure/density monotonic and fields positive",
     "[US1976][sanity][monotonicity]")

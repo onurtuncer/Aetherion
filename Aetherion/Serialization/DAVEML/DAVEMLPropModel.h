@@ -10,7 +10,7 @@
 //
 // DAVE-ML propulsion model evaluator for F16_prop.dml.
 //
-// Wraps DAVEMLAeroModel::evaluateRaw() with propulsion-specific
+// Wraps DAVEMLAeroModel::evaluateBound() with propulsion-specific
 // input/output variable names and SI unit conversion.
 //
 // Inputs (file units)   → DAVE-ML varID
@@ -31,7 +31,7 @@
 //   1 ft·lbf = 1.355 817 948 N·m
 //
 // CppAD compatibility: evaluate<S>() works for S = double and
-// S = CppAD::AD<double> via DAVEMLAeroModel::evaluateRaw<S>.
+// S = CppAD::AD<double> via DAVEMLAeroModel::evaluateBound<S>.
 // ------------------------------------------------------------------------------
 
 #pragma once
@@ -39,7 +39,6 @@
 #include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
 #include <array>
 #include <string>
-#include <utility>
 
 namespace Aetherion::Serialization {
 
@@ -93,26 +92,18 @@ namespace Aetherion::Serialization {
         template <class S>
         Outputs<S> evaluate(const Inputs<S>& in) const
         {
-            std::unordered_map<std::string, S> vars;
-            for (const auto& id : m_binding.zeroInputs) vars[id] = S(0.0);
-            vars["PWR"] = in.pwr_pct;
-            vars["ALT"] = in.alt_ft;
-            vars["RMACH"] = in.mach;
-
-            auto result = m_engine.evaluateRaw<S>(std::move(vars));
-
-            auto get = [&](const char* id) -> S {
-                auto it = result.find(id);
-                return it != result.end() ? it->second : S(0.0);
-            };
+            // In the order of kInputs and kOutputs.
+            const std::array<S, kInputs.size()> inputs{ in.pwr_pct, in.alt_ft, in.mach };
+            std::array<S, kOutputs.size()> r{};
+            m_engine.evaluateBound<S>(m_binding, inputs, r);
 
             Outputs<S> out;
-            out.fx_N = get("FEX") * S(kLbf_N);
-            out.fy_N = get("FEY") * S(kLbf_N);
-            out.fz_N = get("FEZ") * S(kLbf_N);
-            out.mx_Nm = get("TEL") * S(kFtLbf_Nm);
-            out.my_Nm = get("TEM") * S(kFtLbf_Nm);
-            out.mz_Nm = get("TEN") * S(kFtLbf_Nm);
+            out.fx_N = r[0] * S(kLbf_N);
+            out.fy_N = r[1] * S(kLbf_N);
+            out.fz_N = r[2] * S(kLbf_N);
+            out.mx_Nm = r[3] * S(kFtLbf_Nm);
+            out.my_Nm = r[4] * S(kFtLbf_Nm);
+            out.mz_Nm = r[5] * S(kFtLbf_Nm);
             return out;
         }
 

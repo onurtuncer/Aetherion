@@ -85,11 +85,13 @@ target_link_libraries(test_nlohmann PRIVATE Catch2::Catch2WithMain nlohmann_json
 
 catch_discover_tests(test_nlohmann)
 
-add_executable(test_cppad test_cppad.cpp)
+if(AETHERION_WITH_AD)
+  add_executable(test_cppad test_cppad.cpp)
 
-target_link_libraries(test_cppad PRIVATE Catch2::Catch2WithMain CppAD::cppad Eigen3::Eigen)
+  target_link_libraries(test_cppad PRIVATE Catch2::Catch2WithMain CppAD::cppad Eigen3::Eigen)
 
-catch_discover_tests(test_cppad)
+  catch_discover_tests(test_cppad)
+endif()
 
 # The FMPy smoke test of the packaged F16Plant FMU (trim stability, then checkpoint / rollback / replay with bitwise
 # agreement) drives the FMU through an FMI master, which the C++ tests cannot. It is part of CTest whenever the FMU is

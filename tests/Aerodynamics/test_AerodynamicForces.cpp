@@ -7,13 +7,16 @@
 // License-Filename: LICENSE
 // ------------------------------------------------------------------------------
 
+#include <Aetherion/Config.h>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
 #include <vector>
 
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 
 #include <Aetherion/Aerodynamics/AerodynamicForces.h>
 
@@ -143,6 +146,7 @@ TEST_CASE("AerodynamicForceBodyFromCxyz: matches q*S*[Cx,Cy,Cz]", "[Aerodynamics
     REQUIRE(Fb[2] == Approx(q * S * Cz).margin(1e-12));
 }
 
+#if AETHERION_HAS_AD
 TEST_CASE("CppAD: AerodynamicForceBodyFromCxyz Jacobian wrt velocity matches analytic scaling", "[Aerodynamics][Force][CppAD]")
 {
     using AD = CppAD::AD<double>;
@@ -203,3 +207,4 @@ TEST_CASE("CppAD: AerodynamicForceBodyFromCxyz Jacobian wrt velocity matches ana
     REQUIRE(jac[7] == Approx(dF_dv(Cz)).margin(1e-8));
     REQUIRE(jac[8] == Approx(dF_dw(Cz)).margin(1e-8));
 }
+#endif

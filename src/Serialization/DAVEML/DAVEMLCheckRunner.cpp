@@ -12,7 +12,9 @@
 #include "DAVEMLUnits.h"
 #include "DAVEMLXml.h"
 
+#if AETHERION_HAS_AD
 #include <cppad/cppad.hpp>
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -58,6 +60,7 @@ namespace Aetherion::Serialization {
         {
             if (scalar == DAVEMLCheckScalar::Double || inputs.empty()) return model.evaluateRaw<double>(inputs);
 
+#if AETHERION_HAS_AD
             using AD = CppAD::AD<double>;
             std::vector<std::string> names;
             std::vector<double> x;
@@ -86,6 +89,9 @@ namespace Aetherion::Serialization {
             Values out;
             for (std::size_t k = 0; k < y.size(); ++k) out[outNames[k]] = y[k];
             return out;
+#else
+            return model.evaluateRaw<double>(inputs); // the enumeration has no other value
+#endif
         }
 
         class Runner

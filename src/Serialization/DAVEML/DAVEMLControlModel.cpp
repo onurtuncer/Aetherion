@@ -41,61 +41,18 @@ namespace Aetherion::Serialization {
     DAVEMLControlModel::Outputs
     DAVEMLControlModel::evaluate(const Inputs& in) const
     {
-        std::unordered_map<std::string, double> vars;
-        vars.reserve(64);
-        for (const auto& id : m_binding.zeroInputs) vars[id] = 0.0;
-
-        // ── Pilot controls ────────────────────────────────────────────────────────
-        vars["throttle"] = in.throttle_frac;
-        vars["longStk"] = in.longStk_frac;
-        vars["latStk"] = in.latStk_frac;
-        vars["pedal"] = in.pedal_frac;
-
-        // ── Mode flags ────────────────────────────────────────────────────────────
-        vars["sasOn"] = in.sasOn;
-        vars["apOn"] = in.apOn;
-
-        // ── Autopilot commands ────────────────────────────────────────────────────
-        vars["altCmd"] = in.altCmd_ft;
-        vars["keasCmd"] = in.keasCmd_kt;
-        vars["latOffset"] = in.latOffset_ft;
-        vars["baseChiCmd"] = in.baseChiCmd_deg;
-
-        // ── Sensor feedbacks ──────────────────────────────────────────────────────
-        vars["altMsl"] = in.altMsl_ft;
-        vars["Vequiv"] = in.Vequiv_kt;
-        vars["alpha"] = in.alpha_deg;
-        vars["beta"] = in.beta_deg;
-        vars["phi"] = in.phi_deg;
-        vars["theta"] = in.theta_deg;
-        vars["psi"] = in.psi_deg;
-        vars["pb"] = in.pb_rad_s;
-        vars["qb"] = in.qb_rad_s;
-        vars["rb"] = in.rb_rad_s;
-
-        // ── Trim values (caller-supplied; override DML initialValue defaults) ─────
-        vars["throttleTrim"] = in.throttleTrim;
-        vars["longStkTrim"] = in.longStkTrim;
-
-        // ── F16_gnc.dml circumnavigator inputs (unused for Scenario 13.x) ─────────
-        vars["ownshipN_deg"] = in.ownshipN_deg;
-        vars["ownshipE_deg"] = in.ownshipE_deg;
-        vars["circlePoleSW"] = in.circlePoleSW;
-
-        // ── Evaluate the full DML graph ───────────────────────────────────────────
-        const auto result = m_impl.evaluateRaw(std::move(vars));
-
-        auto get = [&](const char* id) -> double {
-            auto it = result.find(id);
-            return it != result.end() ? it->second : 0.0;
+        // In the order of kInputs and kOutputs. Two of the inputs, the trim values, replace
+        // defaults of the file; F16_gnc.dml alone has the last three.
+        const std::array<double, kInputs.size()> inputs{
+            in.throttle_frac, in.longStk_frac, in.latStk_frac, in.pedal_frac, in.sasOn, in.apOn,
+            in.altCmd_ft, in.keasCmd_kt, in.latOffset_ft, in.baseChiCmd_deg,
+            in.altMsl_ft, in.Vequiv_kt, in.alpha_deg, in.beta_deg, in.phi_deg, in.theta_deg,
+            in.psi_deg, in.pb_rad_s, in.qb_rad_s, in.rb_rad_s, in.throttleTrim, in.longStkTrim,
+            in.ownshipN_deg, in.ownshipE_deg, in.circlePoleSW
         };
-
-        return Outputs{
-            get("el"),
-            get("ail"),
-            get("rdr"),
-            get("PWR"),
-        };
+        std::array<double, kOutputs.size()> out{};
+        m_impl.evaluateBound<double>(m_binding, inputs, out);
+        return { out[0], out[1], out[2], out[3] };
     }
 
 } // namespace Aetherion::Serialization
