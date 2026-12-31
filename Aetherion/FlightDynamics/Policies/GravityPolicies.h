@@ -31,6 +31,13 @@ namespace Aetherion::FlightDynamics {
             w.f.setZero();
             return w;
         }
+
+        /// @brief Tape parameters (ODE/RKMK/Core/TapeParameters.h): none.
+        template <class Visitor>
+        void forEachTapeParameter(const Visitor& /*visit*/) const noexcept
+        {}
+
+        [[nodiscard]] static bool tapeConstantsIdentical(const ZeroGravityPolicy& /*other*/) noexcept { return true; }
     };
 
     static_assert(GravityPolicy<ZeroGravityPolicy>);
@@ -61,6 +68,18 @@ namespace Aetherion::FlightDynamics {
                     g_arr[1] * mass,
                     g_arr[2] * mass };
             return w;
+        }
+
+        /// @brief Tape parameters (ODE/RKMK/Core/TapeParameters.h): none.
+        template <class Visitor>
+        void forEachTapeParameter(const Visitor& /*visit*/) const noexcept
+        {}
+
+        /// @brief True when @p other has the same constants, bit for bit.
+        [[nodiscard]] bool tapeConstantsIdentical(const CentralGravityPolicy& other) const noexcept
+        {
+            using ODE::RKMK::Core::BitIdentical;
+            return BitIdentical(mu, other.mu);
         }
     };
 

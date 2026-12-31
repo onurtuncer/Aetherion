@@ -16,6 +16,7 @@
 #include <Aetherion/Environment/GeometricAltitude.h>
 #include <Aetherion/Environment/detail/MathWrappers.h>
 #include <Aetherion/FlightDynamics/Policies/PolicyConcepts.h>
+#include <Aetherion/ODE/RKMK/Core/TapeParameters.h>
 #include <Aetherion/Environment/WindModels.h>
 
 namespace Aetherion::FlightDynamics {
@@ -36,6 +37,13 @@ namespace Aetherion::FlightDynamics {
             w.f.setZero();
             return w;
         }
+
+        /// @brief Tape parameters (ODE/RKMK/Core/TapeParameters.h): none.
+        template <class Visitor>
+        void forEachTapeParameter(const Visitor& /*visit*/) const noexcept
+        {}
+
+        [[nodiscard]] static bool tapeConstantsIdentical(const ZeroAeroPolicy& /*other*/) noexcept { return true; }
     };
 
     static_assert(AeroPolicy<ZeroAeroPolicy>);
@@ -99,6 +107,19 @@ namespace Aetherion::FlightDynamics {
             w.f.setZero();
             w.f.template tail<3>() = -k * v_rel;
             return w;
+        }
+
+        /// @brief Tape parameters (ODE/RKMK/Core/TapeParameters.h): none.
+        template <class Visitor>
+        void forEachTapeParameter(const Visitor& /*visit*/) const noexcept
+        {}
+
+        /// @brief True when @p other has the same constants, bit for bit.
+        [[nodiscard]] bool tapeConstantsIdentical(const DragOnlyAeroPolicy& other) const noexcept
+        {
+            using ODE::RKMK::Core::BitIdentical;
+            return BitIdentical(CD, other.CD) &&
+                   BitIdentical(S_ref, other.S_ref);
         }
     };
 
@@ -187,6 +208,24 @@ namespace Aetherion::FlightDynamics {
             // Force (tail<3>)
             w.f.template tail<3>() = -k_drag * v_rel;
             return w;
+        }
+
+        /// @brief Tape parameters (ODE/RKMK/Core/TapeParameters.h): none.
+        template <class Visitor>
+        void forEachTapeParameter(const Visitor& /*visit*/) const noexcept
+        {}
+
+        /// @brief True when @p other has the same constants, bit for bit.
+        [[nodiscard]] bool tapeConstantsIdentical(const BrickDampingAeroPolicy& other) const noexcept
+        {
+            using ODE::RKMK::Core::BitIdentical;
+            return BitIdentical(CD, other.CD) &&
+                   BitIdentical(S, other.S) &&
+                   BitIdentical(b, other.b) &&
+                   BitIdentical(cbar, other.cbar) &&
+                   BitIdentical(Clp, other.Clp) &&
+                   BitIdentical(Cmq, other.Cmq) &&
+                   BitIdentical(Cnr, other.Cnr);
         }
     };
 

@@ -11,6 +11,7 @@
 #pragma once
 
 #include <Aetherion/FlightDynamics/Policies/PolicyConcepts.h>
+#include <Aetherion/ODE/RKMK/Core/TapeParameters.h>
 
 namespace Aetherion::FlightDynamics {
 
@@ -29,6 +30,13 @@ namespace Aetherion::FlightDynamics {
             w.f.setZero();
             return w;
         }
+
+        /// @brief Tape parameters (ODE/RKMK/Core/TapeParameters.h): none.
+        template <class Visitor>
+        void forEachTapeParameter(const Visitor& /*visit*/) const noexcept
+        {}
+
+        [[nodiscard]] static bool tapeConstantsIdentical(const ZeroPropulsionPolicy& /*other*/) noexcept { return true; }
     };
 
     static_assert(PropulsionPolicy<ZeroPropulsionPolicy>);
@@ -51,6 +59,18 @@ namespace Aetherion::FlightDynamics {
             w.f.setZero();
             w.f(5) = S(thrust_N); // F_z in body frame
             return w;
+        }
+
+        /// @brief Tape parameters (ODE/RKMK/Core/TapeParameters.h): none.
+        template <class Visitor>
+        void forEachTapeParameter(const Visitor& /*visit*/) const noexcept
+        {}
+
+        /// @brief True when @p other has the same constants, bit for bit.
+        [[nodiscard]] bool tapeConstantsIdentical(const ConstantThrustPolicy& other) const noexcept
+        {
+            using ODE::RKMK::Core::BitIdentical;
+            return BitIdentical(thrust_N, other.thrust_N);
         }
     };
 
@@ -80,6 +100,18 @@ namespace Aetherion::FlightDynamics {
             w.f.setZero();
             w.f(3) = S(thrust_N); // Fx body (+x = nose / thrust axis)
             return w;
+        }
+
+        /// @brief Tape parameters (ODE/RKMK/Core/TapeParameters.h): none.
+        template <class Visitor>
+        void forEachTapeParameter(const Visitor& /*visit*/) const noexcept
+        {}
+
+        /// @brief True when @p other has the same constants, bit for bit.
+        [[nodiscard]] bool tapeConstantsIdentical(const AxialThrustPolicy& other) const noexcept
+        {
+            using ODE::RKMK::Core::BitIdentical;
+            return BitIdentical(thrust_N, other.thrust_N);
         }
     };
 

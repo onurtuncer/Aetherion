@@ -69,7 +69,8 @@ Sub-modules:
   ``<Aetherion/ODE/RKMK/Core/Scalar.h>``.
 * ``Aetherion::ODE::RKMK::Core`` — Butcher tableaux, stage packing, Newton solver,
   and C++20 concepts constraining integrator template parameters.
-* ``Aetherion::ODE::RKMK::Integrators`` — concrete Radau IIA integrators on
+* ``Aetherion::ODE::RKMK::Integrators`` — explicit RK4 and DOP853
+  (:doc:`howto/choose_integrator`), and concrete Radau IIA integrators on
   :math:`SE(3)` and the product manifold :math:`SE(3) \times \mathbb{R}^n`.
 
 **Newton convergence and its norms** — the implicit stage equations are solved

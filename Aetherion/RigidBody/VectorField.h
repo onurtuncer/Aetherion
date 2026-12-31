@@ -217,9 +217,21 @@ namespace Aetherion::RigidBody {
 
             const Eigen::Matrix<S, 6, 1> h = M_S * nu_B;
 
-            Spatial::Twist<S> nu_twist;
-            nu_twist.v = nu_B;
-            const Eigen::Matrix<S, 6, 1> bias = Spatial::ad_star_times(nu_twist, h);
+            // ad*(nu) h = [w x h_w + v x h_v; w x h_v]. The momentum is
+            // h_v = m v + m (w x c), and v x m v is zero, so only the second
+            // part, which is the lower left block of M times w, is crossed with
+            // v. Left in, v x m v is the difference of products of the size
+            // m |v|^2: at orbital speed its rounding error is a false torque
+            // that spins a small body and keeps the Newton residual of an
+            // implicit step above its tolerance.
+            const Eigen::Matrix<S, 3, 1> w = nu_B.template head<3>();
+            const Eigen::Matrix<S, 3, 1> v = nu_B.template tail<3>();
+            const Eigen::Matrix<S, 3, 1> h_w = h.template head<3>();
+            const Eigen::Matrix<S, 3, 1> h_v = h.template tail<3>();
+            const Eigen::Matrix<S, 3, 1> h_offset = M_S.template block<3, 3>(3, 0) * w;
+            Eigen::Matrix<S, 6, 1> bias;
+            bias.template head<3>() = w.cross(h_w) + v.cross(h_offset);
+            bias.template tail<3>() = w.cross(h_v);
 
             const Eigen::Matrix<S, 6, 1> dnu = M_inv_S * (W_ext.f - bias);
 

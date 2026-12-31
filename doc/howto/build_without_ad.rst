@@ -41,7 +41,8 @@ What stays and what goes
      - ``RadauIIA_RKMK_ProductSE3``, ``RadauIIA_RKMK_SE3`` and their Newton solver
    * - Force, moment and mass policies; DAVE-ML models
      - ``TrimSolver``
-   * - ``ExplicitRK4_RKMK_ProductSE3``, and ``SixDoFStepper`` with it
+   * - ``ExplicitRK4_RKMK_ProductSE3`` and ``ExplicitDop853_RKMK_ProductSE3``, and
+       ``SixDoFStepper`` with them
      - ``SixDoFStepper`` with its default integrator
    * - The names and units of a model's inputs (``tapeCoordinates()``)
      - ``linearize()``, the derivative of a step
@@ -60,7 +61,8 @@ explicit integrator:
        Aetherion::RigidBody::KinematicsXiField, VF, 7>;
    using Stepper = Aetherion::RigidBody::SixDoFStepper<VF, 7, RK4>;
 
-It needs a step short enough for the fastest mode of the vehicle.
+It needs a step short enough for the fastest mode of the vehicle. For the choice
+between the two, see :doc:`choose_integrator`.
 
 If the compiler mentions ``AETHERION_WITH_AD=OFF``
 --------------------------------------------------

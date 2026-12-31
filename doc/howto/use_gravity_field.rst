@@ -48,6 +48,9 @@ Put it into the equations of motion
 If your inertial axes are J2000 and not those of the pole of date, set
 ``earth.poleFromInertial`` to the precession and nutation matrix of the epoch.
 
+This stepper is the implicit one. For an orbit the explicit integrator of order 8 is
+faster and more accurate: :doc:`choose_integrator`.
+
 Add the gravity-gradient torque
 -------------------------------
 
