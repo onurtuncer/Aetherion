@@ -38,5 +38,6 @@ acceptance criteria are listed in :doc:`evidence`.
    0016-differentiable-interpolation-and-dynamic-models
    0017-performance-measurement-and-profiling
    0018-nasa-orbital-verification
+   0019-gravity-for-spaceflight
    evidence
    inventory

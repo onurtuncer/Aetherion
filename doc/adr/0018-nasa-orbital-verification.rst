@@ -34,6 +34,8 @@ Keep NASA file formats, initial-condition conversions and reference
 comparisons in the verification harness. A case-specific correction to
 the propagated state would invalidate the comparison.
 
+The gravity models for the cases are the subject of :ref:`adr-0019`.
+
 Coverage roadmap
 ----------------
 

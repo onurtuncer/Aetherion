@@ -1,0 +1,184 @@
+// ------------------------------------------------------------------------------
+// Project: Aetherion
+// Copyright(c) 2025-2026, Onur Tuncer, PhD, Istanbul Technical University
+//
+// SPDX-License-Identifier: MIT
+// License-Filename: LICENSE
+// ------------------------------------------------------------------------------
+//
+// test_SpaceGravityPolicies.cpp
+//
+// Gravity for orbital flight in the vector field and the stepper (ADR-0019).
+// ------------------------------------------------------------------------------
+
+#include <Aetherion/Environment/SphericalHarmonicGravity.h>
+#include <Aetherion/FlightDynamics/Policies/GravityPolicies.h>
+#include <Aetherion/FlightDynamics/Policies/SpaceGravityPolicies.h>
+#include <Aetherion/RigidBody/InertialParameters.h>
+#include <Aetherion/RigidBody/SixDofStepper.h>
+#include <Aetherion/RigidBody/VectorField.h>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <Eigen/Dense>
+
+#include <algorithm>
+#include <cmath>
+#include <memory>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+using namespace Aetherion;
+using namespace Aetherion::FlightDynamics;
+
+namespace {
+
+    using Field = Environment::SphericalHarmonicField;
+    using Eigen::Matrix3d;
+    using Eigen::Vector3d;
+
+    Math::Lie::SE3<double> pose(const Matrix3d& R, const Vector3d& p)
+    {
+        return { R, p };
+    }
+
+    const Vector3d kPosition(-4292653.41, 955168.47, 5139356.57);
+    const Vector3d kVelocity(109.649663, -7527.726490, 1484.521489);
+
+    Matrix3d someAttitude()
+    {
+        return Eigen::AngleAxisd(0.7, Vector3d(1.0, -2.0, 0.5).normalized()).toRotationMatrix();
+    }
+
+} // namespace
+
+TEST_CASE("SphericalHarmonicGravityPolicy: the field turns with the Earth", "[gravity][policy]")
+{
+    const auto field = std::make_shared<const Field>(Field::GemT1());
+    const BodyOrientation spin{ .angle0_rad = 0.4, .rate_rad_s = 7.3e-5 };
+    const SphericalHarmonicGravityPolicy policy(field, spin);
+
+    const double t = 5000.0, mass = 3.0;
+    const Matrix3d R = someAttitude();
+    const auto w = policy(pose(R, kPosition), mass, t);
+
+    const double angle = 0.4 + (7.3e-5 * t);
+    const Vector3d fixed = Eigen::AngleAxisd(-angle, Vector3d::UnitZ()) * kPosition;
+    const auto a = field->acceleration(Environment::Vec3<double>{ fixed.x(), fixed.y(), fixed.z() });
+    const Vector3d expected = mass * (R.transpose() * (Eigen::AngleAxisd(angle, Vector3d::UnitZ()) * Vector3d(a[0], a[1], a[2])));
+    CHECK((w.f.tail<3>() - expected).norm() < 1e-13);
+    CHECK(w.f.head<3>().norm() == 0.0);
+
+    // At another time the same place feels another field: the tesseral terms, about 1e-5 of g.
+    const auto later = policy(pose(R, kPosition), mass, t + 20000.0);
+    const double change = (later.f.tail<3>() - w.f.tail<3>()).norm() / mass;
+    CHECK((change > 1e-6 && change < 1e-3));
+    CHECK_THROWS_AS(SphericalHarmonicGravityPolicy(nullptr), std::invalid_argument);
+}
+
+TEST_CASE("SphericalHarmonicGravityPolicy: a tilted pole tilts the field", "[gravity][policy]")
+{
+    // The zonal part alone does not depend on the angle, so only the tilt can matter.
+    const auto field = std::make_shared<const Field>("J2", 3.986004418e14, 6378137.0, 2,
+        std::vector<Field::Coefficient>{ { 2, 0, -4.84165e-4, 0.0 } });
+    const Matrix3d tilt = Eigen::AngleAxisd(0.3, Vector3d::UnitX()).toRotationMatrix();
+    const SphericalHarmonicGravityPolicy straight(field);
+    const SphericalHarmonicGravityPolicy tilted(field, BodyOrientation{ .poleFromInertial = tilt });
+
+    const auto a = tilted(pose(Matrix3d::Identity(), kPosition), 1.0, 777.0).f.tail<3>().eval();
+    const auto b = straight(pose(Matrix3d::Identity(), tilt * kPosition), 1.0, 777.0).f.tail<3>().eval();
+    CHECK((a - (tilt.transpose() * b)).norm() < 1e-13);
+}
+
+TEST_CASE("GravityWrench: a policy without time is called as before", "[gravity][policy]")
+{
+    const auto g = pose(someAttitude(), kPosition);
+    const J2GravityPolicy j2;
+    CHECK(GravityWrench(j2, g, 2.0, 99.0).f == j2(g, 2.0).f);
+}
+
+TEST_CASE("WithGravityGradient: torque of a dumbbell from its two weights", "[gravity][gradient]")
+{
+    // Two masses of m/2 at +-d on an axis: the torque can be summed directly.
+    const double m = 100.0, d = 5.0;
+    const Vector3d axis = Vector3d(0.6, -0.3, 0.8).normalized();
+    const Matrix3d inertia = m * d * d * (Matrix3d::Identity() - (axis * axis.transpose()));
+    const WithGravityGradient<CentralGravityPolicy> policy{ .base = {}, .inertia_kg_m2 = inertia };
+
+    const Matrix3d R = someAttitude();
+    const Vector3d torque = policy(pose(R, kPosition), m, 0.0).f.head<3>();
+
+    // In long double, because the two weights cancel to 1e-6.
+    using V = Eigen::Matrix<long double, 3, 1>;
+    const V r = (R.transpose() * kPosition).cast<long double>(), arm = (d * axis).cast<long double>();
+    V sum = V::Zero();
+    for (const long double sign : { 1.0L, -1.0L }) {
+        const V at = r + (sign * arm);
+        const long double n = at.norm();
+        sum += (sign * arm).cross(V(at * (-0.5L * m * static_cast<long double>(policy.mu) / (n * n * n))));
+    }
+    CHECK(torque.norm() > 1e-3);
+    CHECK((torque - sum.cast<double>()).norm() < 1e-8 * torque.norm());
+}
+
+TEST_CASE("WithGravityGradient: zero on a principal axis, inverse cube of the distance", "[gravity][gradient]")
+{
+    const Matrix3d inertia = Vector3d(100.0, 250.0, 300.0).asDiagonal();
+    const WithGravityGradient<CentralGravityPolicy> policy{ .base = {}, .inertia_kg_m2 = inertia };
+    CHECK(policy(pose(Matrix3d::Identity(), Vector3d(0.0, 7e6, 0.0)), 1.0, 0.0).f.head<3>().norm() == 0.0);
+
+    const Vector3d near = policy(pose(someAttitude(), kPosition), 1.0, 0.0).f.head<3>();
+    const Vector3d far = policy(pose(someAttitude(), 2.0 * kPosition), 1.0, 0.0).f.head<3>();
+    CHECK((near - (8.0 * far)).norm() < 1e-14 * near.norm());
+
+    // The long axis (least inertia, x) turned a little off the vertical is pulled back.
+    const Vector3d vertical(7e6, 0.0, 0.0);
+    const Matrix3d off = Eigen::AngleAxisd(0.1, Vector3d::UnitZ()).toRotationMatrix();
+    CHECK(policy(pose(off, vertical), 1.0, 0.0).f(2) < 0.0);
+}
+
+TEST_CASE("SphericalHarmonicGravityPolicy: an orbit keeps its Jacobi integral", "[gravity][stepper]")
+{
+    // In a field that turns at a constant rate, energy is not conserved but
+    // v^2/2 - U - omega . (r x v) is. A wrong time, sign or frame breaks it.
+    using VF = RigidBody::VectorField<WithGravityGradient<SphericalHarmonicGravityPolicy>>;
+    using Stepper = RigidBody::SixDoFStepper<VF>;
+
+    RigidBody::InertialParameters ip{};
+    ip.mass_kg = 500.0;
+    ip.Ixx = 100.0;
+    ip.Iyy = 250.0;
+    ip.Izz = 300.0;
+    const auto field = std::make_shared<const Field>(Field::GemT1());
+    const BodyOrientation spin{ .angle0_rad = 1.1 };
+    const SphericalHarmonicGravityPolicy gravity(field, spin);
+    const Matrix3d inertia = Vector3d(100.0, 250.0, 300.0).asDiagonal();
+    const Stepper stepper(VF(ip, { .base = gravity, .inertia_kg_m2 = inertia }));
+
+    RigidBody::StateD s{};
+    s.g = pose(someAttitude(), kPosition);
+    s.nu_B << 0.0, -0.001, 0.0005, s.g.R.transpose() * kVelocity;
+    s.m = ip.mass_kg;
+
+    const auto integrals = [&](double t) {
+        const Vector3d v = s.g.R * s.nu_B.tail<3>();
+        const Vector3d fixed = spin.fixedFromInertial(t) * s.g.p;
+        const double energy = (0.5 * v.squaredNorm()) - field->potential(Environment::Vec3<double>{ fixed.x(), fixed.y(), fixed.z() });
+        return std::pair(energy - (spin.rate_rad_s * s.g.p.cross(v).z()), energy);
+    };
+    const auto [jacobi0, energy0] = integrals(0.0);
+    double jacobiDrift = 0.0, energyChange = 0.0;
+    const double h = 20.0;
+    for (int k = 0; k < 280; ++k) { // about one revolution
+        const auto res = stepper.step(k * h, s, h);
+        REQUIRE(res.converged);
+        s = Stepper::unpack(res);
+        const auto [jacobi, energy] = integrals((k + 1) * h);
+        jacobiDrift = std::max(jacobiDrift, std::abs(jacobi - jacobi0));
+        energyChange = std::max(energyChange, std::abs(energy - energy0));
+    }
+    CAPTURE(jacobiDrift, energyChange);
+    CHECK(jacobiDrift < 0.01 * energyChange);
+    CHECK(energyChange > 10.0); // [m^2/s^2] the field does turn
+}

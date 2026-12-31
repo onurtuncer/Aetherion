@@ -107,7 +107,7 @@ namespace Aetherion::Simulation {
         //   |g|    = a_eci.norm()
         //
         constexpr double kUnitMass = 1.0;
-        const auto wrench = gravity(s.g, kUnitMass);
+        const auto wrench = FlightDynamics::GravityWrench(gravity, s.g, kUnitMass, t);
         const Vec3d a_body = wrench.f.template tail<3>();
         const Vec3d a_eci = s.g.R * a_body;
         snap.localGravity_m_s2 = a_eci.norm();

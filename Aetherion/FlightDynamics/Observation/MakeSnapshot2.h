@@ -83,7 +83,7 @@ namespace Aetherion::Simulation {
 
         // ── 4. Gravity magnitude ──────────────────────────────────────────────
         constexpr double kUnitMass = 1.0;
-        const auto grav_wrench = gravity(s.g, kUnitMass);
+        const auto grav_wrench = FlightDynamics::GravityWrench(gravity, s.g, kUnitMass, t);
         const Vec3d a_body = grav_wrench.f.template tail<3>();
         snap.localGravity_m_s2 = (s.g.R * a_body).norm();
 

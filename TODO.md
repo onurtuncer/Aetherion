@@ -385,6 +385,15 @@ untouched. ctest in `out/build/windows-release`: 760/760.
 - [x] Legacy mode that reports each fallback.
 - [x] Strict import is the default, so every production caller uses it.
 
+## ADR-0019: gravity for spaceflight (started 2026-12-31)
+
+- [x] Spherical-harmonic field (GEM-T1 to 8x8, ICGEM files), gravity policies
+      that depend on time, gravity-gradient torque.
+- [ ] Sun and Moon with pinned ephemerides.
+- [ ] J2000 to the pole of date, Earth rotation angle from UTC.
+- [ ] First orbital NASA cases under ADR-0018: 2, then 3A, 3B, 8, 10.
+- [ ] Gravity at the centre of mass when it is not the body origin.
+
 ## ADR-0015: indexed DAVE-ML engine (done 2026-12-31)
 
 - [x] Indexed plan behind `DAVEMLAeroModel`: same bits, 12 times faster.

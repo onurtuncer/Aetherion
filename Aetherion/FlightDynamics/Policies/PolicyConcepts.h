@@ -42,6 +42,17 @@ namespace Aetherion::FlightDynamics {
                 } -> std::same_as<Spatial::Wrench<S>>;
             };
 
+        /// A field that depends on time, e.g. one fixed to the rotating Earth.
+        template <class P, class S>
+        concept TimedGravityPolicyFor =
+            requires(const P& p,
+                const Math::Lie::SE3<S>& g,
+                S mass, S t) {
+                {
+                    p(g, mass, t)
+                } -> std::same_as<Spatial::Wrench<S>>;
+            };
+
         template <class P, class S>
         concept AeroPolicyFor =
             requires(const P& p,
@@ -80,10 +91,24 @@ namespace Aetherion::FlightDynamics {
     /// has one).  @c RigidBody::VectorField moves it to the body origin, about
     /// which the equations of motion are written; a policy must not add that
     /// transfer itself.
+    ///
+    /// A field that depends on time takes it as a third argument instead,
+    /// @c operator()(g, mass, t) with t in seconds (ADR-0019). Call a policy of
+    /// either kind through @c GravityWrench.
     template <class P>
     concept GravityPolicy =
-        detail::GravityPolicyFor<P, double> &&
-        detail::GravityPolicyFor<P, detail::PolicyTapeScalar>;
+        (detail::GravityPolicyFor<P, double> && detail::GravityPolicyFor<P, detail::PolicyTapeScalar>) ||
+        (detail::TimedGravityPolicyFor<P, double> && detail::TimedGravityPolicyFor<P, detail::PolicyTapeScalar>);
+
+    /// @brief The wrench of any gravity policy at the centre of mass, at time @p t [s].
+    template <GravityPolicy P, class S>
+    [[nodiscard]] Spatial::Wrench<S> GravityWrench(const P& policy, const Math::Lie::SE3<S>& g, S mass, S t)
+    {
+        if constexpr (detail::TimedGravityPolicyFor<P, S>)
+            return policy(g, mass, t);
+        else
+            return policy(g, mass);
+    }
 
     /// @brief Concept for an aerodynamic wrench policy.
     ///

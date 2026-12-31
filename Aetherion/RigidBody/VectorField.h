@@ -207,7 +207,7 @@ namespace Aetherion::RigidBody {
             //    already.
             const S m = S(mass_kg);
             const Eigen::Matrix<S, 3, 1> c = com_m.template cast<S>();
-            Spatial::Wrench<S> W_ext = Spatial::ShiftWrenchToNewPoint(gravity(g, m), c);
+            Spatial::Wrench<S> W_ext = Spatial::ShiftWrenchToNewPoint(FD::GravityWrench(gravity, g, m, t), c);
             W_ext.f += aero(g, nu_B, m, t).f;
             W_ext.f += thrust(g, nu_B, m, t).f;
 

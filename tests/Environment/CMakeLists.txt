@@ -64,3 +64,15 @@ target_link_libraries(test_world_magnetic_model PRIVATE Aetherion::Environment C
 
 include(Catch)
 catch_discover_tests(test_world_magnetic_model)
+
+# --------------------------------------------------------------------------
+# Spherical-harmonic gravity (ADR-0019)
+# --------------------------------------------------------------------------
+
+add_executable(test_spherical_harmonic_gravity test_SphericalHarmonicGravity.cpp)
+
+target_compile_options(test_spherical_harmonic_gravity PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+
+target_link_libraries(test_spherical_harmonic_gravity PRIVATE Aetherion::Environment Catch2::Catch2WithMain)
+
+catch_discover_tests(test_spherical_harmonic_gravity)
