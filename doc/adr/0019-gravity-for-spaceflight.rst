@@ -1,0 +1,96 @@
+.. SPDX-License-Identifier: MIT
+.. _adr-0019:
+
+ADR-0019: Gravity models for spaceflight
+========================================
+
+:Status: Accepted, first slice implemented (see `Implementation`_)
+:Date: 2026-12-31
+:Depends on: :ref:`adr-0002`, :ref:`adr-0004`, :ref:`adr-0018`
+
+Context
+-------
+
+Aetherion has central gravity and J2. The orbital cases of :ref:`adr-0018` need
+more: fields of degree 4 and 8, the torque of the gravity gradient, and the Sun
+and the Moon.
+
+The interface stands in the way. A ``GravityPolicy`` gets the pose and the mass.
+That is enough for central gravity and J2, which look the same from every side of
+the polar axis. Terms with order :math:`m > 0` are fixed to the turning Earth, and
+the Sun and the Moon move, so both need the time.
+
+Decision
+--------
+
+**Field.** ``Environment::SphericalHarmonicField`` holds fully normalised
+coefficients with the gravitational parameter and the radius they belong to. A model
+is one object, because mixing the coefficients of one model with the constants of
+another is an error that no test of the evaluator finds. It is evaluated in
+body-fixed axes with Cunningham's recurrences in normalised form, which are regular
+at the poles, and for ``double`` and ``CppAD::AD<double>``.
+
+**Models.** GEM-T1 to degree 8 is built in, with the constants of the NASA cases.
+Every other published Earth or Moon model is read from its ICGEM file. The files are
+not in the repository; they are large and have terms of their own. The reader refuses
+time-variable and unnormalised models instead of reading a part of them.
+
+**Time.** A gravity policy may take the time as a third argument. Policies without it
+stay valid, and callers use ``GravityWrench`` for both. The numbers of the existing
+models do not change.
+
+**Rotation.** ``BodyOrientation`` is a uniform rotation about the pole after a constant
+matrix from the inertial axes to the pole of date. Its defaults are the convention of
+the atmospheric models. The constant matrix carries precession and nutation for
+J2000 axes. Over the eight hours of a NASA case the pole moves by less than 0.1
+arc seconds.
+
+**Torque.** ``WithGravityGradient<Base>`` adds
+:math:`\frac{3\mu}{r^5}\,\mathbf r_B\times\mathbf I\,\mathbf r_B` to any gravity
+policy. The torque of the oblateness is left out; it is about 1e-3 of this one.
+
+Alternatives and consequences
+-----------------------------
+
+* *Extend* ``J2GravityPolicy`` *by J3 and J4.* Zonal terms need no time, but no NASA
+  case is limited to them.
+* *Give every gravity policy the time.* Simpler, but it breaks every policy written
+  outside this repository for no gain.
+* *Rotate the state into ECEF.* The equations of motion would then need the Coriolis
+  terms, and the comparison with the atmospheric cases would be lost.
+* *EGM2008 built in.* It is the better field. The NASA cases use GEM-T1, and a
+  comparison with another field would measure the difference of the fields.
+
+The policy takes the position of the body origin for that of the centre of mass, as
+the existing ones do. For the ISS model, whose centre of mass is 5 m from its
+origin, that is an error of about 1e-5 m/s\ :sup:`2`. A verification case must
+therefore put the origin at the centre of mass until this is changed.
+
+Implementation
+--------------
+
+2026-12-31, the first slice: the field, GEM-T1, the ICGEM reader, the policy with
+time, the rotation and the gradient torque.
+
+Evidence:
+
+* The coefficients come from Table 74 of NASA/TM-2015-218675, Volume II. They agree
+  with GEM-T1 in NASA's JEOD, except that JEOD has the IERS values of C(2,1) and
+  S(2,1), which NASA's cases set to zero, and two more digits of C(2,0).
+* Acceleration and potential at four points, one of them near the pole, agree with an
+  independent 40-digit evaluation to 2e-14 m/s\ :sup:`2` and 1e-15.
+* The derivative of the acceleration is symmetric and free of divergence.
+* With the same coefficients the field reproduces ``CentralGravity`` and ``J2``.
+* Over one revolution of the NASA ISS orbit in steps of 20 s the energy varies by
+  47 m\ :sup:`2`/s\ :sup:`2` and the Jacobi integral by 0.008, so time, frame and
+  sign are right in the stepper.
+* The gradient torque equals the sum over the two weights of a dumbbell.
+
+One evaluation takes 0.07 µs at degree 4 and 0.18 µs at degree 8 (GCC 13 ``-O3``).
+
+Not done:
+
+#. Sun and Moon with pinned ephemerides (case 4, 7A to 7D, FULL).
+#. The matrix from J2000 to the pole of date, and the Earth rotation angle from UTC.
+#. The comparison with the NASA histories of cases 2, 3A, 3B, 8 and 10. No orbital
+   case is verified by this slice.

@@ -101,3 +101,17 @@ target_compile_options(test_trim_weight PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8
 target_link_libraries(test_trim_weight PRIVATE Aetherion Catch2::Catch2WithMain Eigen3::Eigen)
 
 catch_discover_tests(test_trim_weight)
+
+# --------------------------------------------------------------------------
+# Gravity for orbital flight (ADR-0019); the default stepper records tapes
+# --------------------------------------------------------------------------
+
+if(AETHERION_WITH_AD)
+  add_executable(test_space_gravity test_SpaceGravityPolicies.cpp)
+
+  target_compile_options(test_space_gravity PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+
+  target_link_libraries(test_space_gravity PRIVATE Aetherion Catch2::Catch2WithMain Eigen3::Eigen)
+
+  catch_discover_tests(test_space_gravity)
+endif()

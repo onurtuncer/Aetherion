@@ -54,6 +54,7 @@ Flight Dynamics with Spatial Vector Algebra
    howto/daveml
    howto/fly_f16_with_px4_bridge
    howto/linearize_step
+   howto/use_gravity_field
    howto/fly_f16_with_px4_probe
    howto/add_px4_airframe
 
