@@ -31,7 +31,9 @@
 
 #include <Aetherion/Serialization/DAVEML/DAVEMLImport.h>
 
+#include <cstdint>
 #include <limits>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -93,7 +95,7 @@ namespace Aetherion::Serialization {
         /// @brief Values read as zero because the file gives none (legacy mode).
         [[nodiscard]] const std::vector<DAVEMLDiagnostic>& fallbacks() const noexcept { return m_fallbacks; }
 
-        /// @brief Internal per-variable record — public for .cpp helper access.
+    private:
         struct VarEntry
         {
             double value{ 0.0 };
@@ -102,13 +104,17 @@ namespace Aetherion::Serialization {
             bool hasValue{ false };
             double minVal{ -std::numeric_limits<double>::infinity() };
             double maxVal{ std::numeric_limits<double>::infinity() };
-            std::string mathmlXml; ///< serialised MathML for re-evaluation
+            std::uint32_t slot{ 0 }; ///< in the plan of m_calculations
         };
+        struct Calculations;
 
-    private:
+        /// Recomputes what is calculated, each after what it depends on.
+        void recalculate();
         const VarEntry& entry(const std::string& varID) const;
 
         std::unordered_map<std::string, VarEntry> m_vars;
+        /// Never modified after construction, so copies share it.
+        std::shared_ptr<const Calculations> m_calculations;
         DAVEMLImportMode m_mode;
         std::vector<DAVEMLDiagnostic> m_fallbacks;
     };

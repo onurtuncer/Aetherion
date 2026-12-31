@@ -13,6 +13,7 @@ target_sources(
           ${CMAKE_CURRENT_SOURCE_DIR}/DAVEMLCheckRunner.cpp
           ${CMAKE_CURRENT_SOURCE_DIR}/DAVEMLControlModel.cpp
           ${CMAKE_CURRENT_SOURCE_DIR}/DAVEMLImport.cpp
+          ${CMAKE_CURRENT_SOURCE_DIR}/DAVEMLPlan.cpp
           ${PUGIXML_DIR}/pugixml.cpp # compile pugixml into Aetherion::Dynamics
 )
 

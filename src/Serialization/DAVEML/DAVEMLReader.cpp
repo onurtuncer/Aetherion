@@ -8,132 +8,57 @@
 
 #include <Aetherion/Serialization/DAVEML/DAVEMLReader.h>
 
+#include "DAVEMLPlan.h"
 #include "DAVEMLUnits.h"
+#include "DAVEMLXml.h"
 
 // pugixml (vendored via Janus ThirdParty, MIT licence)
 #include <pugixml.hpp>
 
 #include <algorithm>
-#include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <format>
-#include <sstream>
+#include <memory>
 #include <stdexcept>
+#include <string>
+#include <utility>
 #include <vector>
 
 namespace Aetherion::Serialization {
 
-    // ─────────────────────────────────────────────────────────────────────────────
-    // Minimal MathML arithmetic evaluator (recursive)
-    // ─────────────────────────────────────────────────────────────────────────────
-
-    using VarEntry = DAVEMLReader::VarEntry;
-    using VarMap = std::unordered_map<std::string, VarEntry>;
-
-    static std::string trimWS(const std::string& s)
+    // Calculations as indexed operations, in the order they depend on each other
+    // (ADR-0015), and the current value of every slot.
+    struct DAVEMLReader::Calculations
     {
-        auto b = s.find_first_not_of(" \t\n\r");
-        if (b == std::string::npos) return {};
-        auto e = s.find_last_not_of(" \t\n\r");
-        return s.substr(b, e - b + 1);
-    }
-
-    static double evalNode(const pugi::xml_node& node, const VarMap& vars)
-    {
-        std::string tag = node.name();
-
-        if (tag == "cn")
-            return std::stod(node.child_value());
-
-        if (tag == "ci")
+        struct Calculation
         {
-            const std::string id = trimWS(node.child_value());
-            auto it = vars.find(id);
-            if (it == vars.end())
-                throw std::runtime_error(
-                    "DAVEMLReader MathML: unknown varID '" + id + "'");
-            return it->second.value;
+            DAVEMLDetail::Slot slot{};
+            std::uint32_t root{};
+            std::vector<DAVEMLDetail::Slot> operands;
+        };
+        DAVEMLDetail::Plan plan;
+        std::vector<Calculation> list;
+    };
+
+    void DAVEMLReader::recalculate()
+    {
+        DAVEMLDetail::Workspace<double> w;
+        m_calculations->plan.prepare(w);
+        for (const auto& [id, e] : m_vars) {
+            w.values[e.slot] = e.value;
+            w.known[e.slot] = e.hasValue ? 1 : 0;
         }
-
-        if (tag == "math")
-            return evalNode(node.first_child(), vars);
-
-        if (tag == "apply")
-        {
-            const auto op = node.first_child();
-            const std::string opName = op.name();
-
-            std::vector<double> args;
-            for (auto c = op.next_sibling(); c; c = c.next_sibling())
-                args.push_back(evalNode(c, vars));
-
-            if (opName == "times") {
-                double r = 1.0;
-                for (double v : args) r *= v;
-                return r;
-            }
-            if (opName == "plus") {
-                double r = 0.0;
-                for (double v : args) r += v;
-                return r;
-            }
-            if (opName == "minus")
-            {
-                if (args.size() == 1) return -args[0];
-                if (args.size() == 2) return args[0] - args[1];
-            }
-            if (opName == "divide" && args.size() == 2) return args[0] / args[1];
-            if (opName == "power" && args.size() == 2) return std::pow(args[0], args[1]);
-
-            throw std::runtime_error(
-                "DAVEMLReader MathML: unsupported operator <" + opName + ">");
-        }
-
-        throw std::runtime_error(
-            "DAVEMLReader MathML: unexpected element <" + tag + ">");
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────────
-    // Helper: serialise a pugixml node subtree to string
-    // ─────────────────────────────────────────────────────────────────────────────
-
-    static std::string nodeToStr(const pugi::xml_node& n)
-    {
-        std::ostringstream oss;
-        n.print(oss);
-        return oss.str();
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────────
-    // Re-evaluate all calculated entries using the current var map
-    // ─────────────────────────────────────────────────────────────────────────────
-
-    static bool operandsHaveValues(const pugi::xml_node& math, const VarMap& vars)
-    {
-        return std::ranges::all_of(math.select_nodes(".//ci"), [&](const pugi::xpath_node& ci) {
-            const auto it = vars.find(trimWS(ci.node().child_value()));
-            return it == vars.end() || it->second.hasValue; // an unknown one throws in evalNode
-        });
-    }
-
-    // One pass leaves a calculation stale when it is visited before one it
-    // depends on, and the map has no order. Passes are repeated until nothing
-    // changes; a chain of n calculations settles in at most n passes, and one
-    // more sees that it has.
-    static void reeval(VarMap& vars)
-    {
-        bool changed = true;
-        for (std::size_t pass = 0; changed && pass <= vars.size(); ++pass) {
-            changed = false;
-            for (auto& [id, entry] : vars) {
-                if (!entry.isCalculated || entry.mathmlXml.empty()) continue;
-                pugi::xml_document d;
-                d.load_string(entry.mathmlXml.c_str());
-                if (!operandsHaveValues(d.first_child(), vars)) continue;
-                const double v = std::clamp(evalNode(d.first_child(), vars), entry.minVal, entry.maxVal);
-                changed = changed || !entry.hasValue || v != entry.value;
-                entry.value = v;
-                entry.hasValue = true;
-            }
+        std::vector<VarEntry*> entries(m_calculations->plan.slots(), nullptr);
+        for (auto& [id, e] : m_vars) entries[e.slot] = &e;
+        for (const auto& c : m_calculations->list) {
+            // Waits for an operand that is declared but has no value; an unknown one throws below.
+            if (std::ranges::any_of(c.operands, [&](auto slot) { return entries[slot] && !w.known[slot]; })) continue;
+            VarEntry& e = *entries[c.slot];
+            e.value = std::clamp(m_calculations->plan.node(c.root, w), e.minVal, e.maxVal);
+            e.hasValue = true;
+            w.values[c.slot] = e.value;
+            w.known[c.slot] = 1;
         }
     }
 
@@ -158,6 +83,9 @@ namespace Aetherion::Serialization {
         if (mode != DAVEMLImportMode::Unchecked && doc.document_element().child("function"))
             throw std::runtime_error("DAVEMLReader: '" + path + "' has lookup tables; use DAVEMLAeroModel");
 
+        auto calculations = std::make_shared<Calculations>();
+        auto& plan = calculations->plan;
+        std::vector<Calculations::Calculation> declared;
         for (const auto& xn : doc.select_nodes("//variableDef"))
         {
             auto node = xn.node();
@@ -165,6 +93,7 @@ namespace Aetherion::Serialization {
             if (varID.empty()) continue;
 
             VarEntry e;
+            e.slot = plan.slotOf(varID);
             e.units = node.attribute("units").as_string();
 
             auto iv = node.attribute("initialValue");
@@ -173,11 +102,12 @@ namespace Aetherion::Serialization {
             if (iv) e.value = std::clamp(iv.as_double(), e.minVal, e.maxVal);
 
             auto calc = node.child("calculation");
-            if (calc)
-            {
-                e.isCalculated = true;
-                auto math = calc.child("math");
-                if (math) e.mathmlXml = nodeToStr(math);
+            e.isCalculated = !calc.empty();
+            if (const auto math = calc.child("math")) {
+                Calculations::Calculation c{ e.slot, plan.lower(math), {} };
+                for (const auto& ci : math.select_nodes(".//ci"))
+                    c.operands.push_back(plan.slotOf(std::string(DAVEMLDetail::trim(ci.node().child_value()))));
+                declared.push_back(std::move(c));
             }
 
             // A calculated variable has a value once it is calculated.
@@ -188,8 +118,14 @@ namespace Aetherion::Serialization {
             m_vars[varID] = std::move(e);
         }
 
-        // Initial evaluation pass for calculated outputs
-        reeval(m_vars);
+        std::vector<std::vector<std::size_t>> dependencies(declared.size());
+        for (std::size_t i = 0; i < declared.size(); ++i)
+            for (std::size_t j = 0; j < declared.size(); ++j)
+                if (std::ranges::contains(declared[i].operands, declared[j].slot)) dependencies[i].push_back(j);
+        for (const std::size_t i : DAVEMLDetail::dependencyOrder(dependencies))
+            calculations->list.push_back(std::move(declared[i]));
+        m_calculations = std::move(calculations);
+        recalculate();
     }
 
     // ─────────────────────────────────────────────────────────────────────────────
@@ -240,7 +176,7 @@ namespace Aetherion::Serialization {
         }
         it->second.value = std::clamp(value, it->second.minVal, it->second.maxVal);
         it->second.hasValue = true;
-        reeval(m_vars);
+        recalculate();
     }
 
     bool DAVEMLReader::hasVar(const std::string& varID) const
@@ -250,9 +186,12 @@ namespace Aetherion::Serialization {
 
     double DAVEMLReader::evalMathML(const std::string& xml) const
     {
-        pugi::xml_document d;
-        d.load_string(xml.c_str());
-        return evalNode(d.first_child(), m_vars);
+        return DAVEMLDetail::Plan::evaluateText<double>(xml, [this](const std::string& id, double& value) {
+            const auto it = m_vars.find(id);
+            if (it == m_vars.end()) return false;
+            value = it->second.value;
+            return true;
+        });
     }
 
 } // namespace Aetherion::Serialization

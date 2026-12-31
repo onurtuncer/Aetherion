@@ -37,5 +37,6 @@ acceptance criteria are listed in :doc:`evidence`.
    0015-compiled-daveml-evaluation
    0016-differentiable-interpolation-and-dynamic-models
    0017-performance-measurement-and-profiling
+   0018-nasa-orbital-verification
    evidence
    inventory
