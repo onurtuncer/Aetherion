@@ -303,7 +303,7 @@ so “multiplication by :math:`[\omega]_\times`” is exactly the linear map “
 with :math:`\omega`.”
 
 The hat map on :math:`\R^6`: :math:`(\omega,v)\mapsto \Lie{se}(3)`
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 A twist (spatial motion vector) is represented in coordinates by
 
@@ -385,7 +385,7 @@ in the *body* frame, and are mapped into the inertial/world frame by
 left-multiplication with :math:`R`.
 
 The vee map: extracting coordinates back to :math:`\R^6`
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The inverse map :math:`(\cdot)^\vee:\Lie{se}(3)\to\R^6` simply unpacks the matrix
 into its coordinate vector:

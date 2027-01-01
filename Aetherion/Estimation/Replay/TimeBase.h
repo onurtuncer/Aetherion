@@ -9,7 +9,7 @@
 // TimeBase.h
 //
 // The time-base calibration of the replay harness (sensor fusion step 6;
-// doc/sensor_fusion.rst "Replay and log contract"). Hemerion's
+// doc/replay_log_contract.rst). Hemerion's
 // `host_time_s` is the flight computer's clock and equals simulation time
 // only under a real-time factor of 1; the truth log's `time` is simulation
 // time; the IMU log carries both `host_time_s` and the sensor's own

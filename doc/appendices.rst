@@ -1,5 +1,5 @@
-Appendices
-==========
+Background: automatic differentiation and FMUs
+==============================================
 
 Algorithmic Differentiation
 ---------------------------

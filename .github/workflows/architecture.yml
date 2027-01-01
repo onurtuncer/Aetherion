@@ -35,6 +35,12 @@ jobs:
       - name: Check versioned interfaces
         run: python3 tools/interfaces/check_interfaces.py
 
+      # The documentation keeps its Diataxis structure, and its list of build options is complete.
+      - name: Check documentation structure
+        run: |
+          python3 tools/docs/check_docs.py
+          python3 tools/docs/test_check_docs.py -v
+
       # ADR-0001: reject include edges that are not allowed by the component DAG
       # and are not recorded in tools/architecture/baseline_violations.json.
       - name: Check include boundaries

@@ -10,7 +10,7 @@
 //
 // Replays the reference invariant EKF over a set of Hemerion co-simulation
 // logs and judges it against the truth log (sensor fusion step 6;
-// doc/sensor_fusion.rst "Replay and log contract").
+// doc/replay_log_contract.rst).
 //
 //   EkfReplay --logs <dir> --truth <truth.csv> [--sidecar <truth.config>]
 //             [--convention ri|li] [--reset none|full] [--config nav-baro-gnss16|nav-baro-gnss]

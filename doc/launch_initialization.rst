@@ -1,5 +1,5 @@
 ﻿Launch-Site Initialization and Frame Chain
-==========================================
+=============================================
 
 Frame Chain Overview
 --------------------
@@ -20,7 +20,7 @@ where
 
 A schematic of this frame chain is:
 
-.. figure:: _static/launch_frame_chain.pdf
+.. figure:: _static/launch_frame_chain.*
    :alt: Frame chain for launch-site initialization
    :align: center
 
