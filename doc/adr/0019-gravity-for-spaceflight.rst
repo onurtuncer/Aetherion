@@ -4,7 +4,7 @@
 ADR-0019: Gravity models for spaceflight
 ========================================
 
-:Status: Accepted, first slice implemented (see `Implementation`_)
+:Status: Accepted, gravity fields and the Sun and the Moon implemented (see `Implementation`_)
 :Date: 2026-12-31
 :Depends on: :ref:`adr-0002`, :ref:`adr-0004`, :ref:`adr-0018`
 
@@ -49,6 +49,19 @@ arc seconds.
 :math:`\frac{3\mu}{r^5}\,\mathbf r_B\times\mathbf I\,\mathbf r_B` to any gravity
 policy. The torque of the oblateness is left out; it is about 1e-3 of this one.
 
+**Sun and Moon.** ``WithThirdBodies<Base>`` adds the attraction of other bodies, as
+point masses, to any gravity policy. ``Environment::ThirdBodyGravity`` evaluates it in
+Battin's form, without the difference of two nearly equal terms.
+
+**Ephemerides.** ``Environment::EphemerisArc`` is the path of one body over the time of
+a run as *one* Chebyshev polynomial per axis. An ephemeris file has a polynomial for
+every few days, and to choose between them is a branch on the time: a tape that the
+stepper keeps would go on with the polynomial of its first step. One polynomial has no
+branch and is smooth. ``tools/ephemeris/make_arc.py`` fits it to a JPL ephemeris and
+stops at a given error. Outside its window an arc throws instead of extrapolating. A
+tape cannot check that, but the implicit stepper evaluates every accepted step in
+``double`` too, so a run past the end stops there as well.
+
 Alternatives and consequences
 -----------------------------
 
@@ -58,6 +71,10 @@ Alternatives and consequences
   outside this repository for no gain.
 * *Rotate the state into ECEF.* The equations of motion would then need the Coriolis
   terms, and the comparison with the atmospheric cases would be lost.
+* *Read the JPL files in C++.* They have 50 MB and more for 200 years, and the branch
+  above. A run needs some days.
+* *An analytical series for the Sun and the Moon.* It needs no data, but the short ones
+  are off by hundreds of kilometres, and the long ones are larger than an arc.
 * *EGM2008 built in.* It is the better field. The NASA cases use GEM-T1, and a
   comparison with another field would measure the difference of the fields.
 
@@ -88,9 +105,29 @@ Evidence:
 
 One evaluation takes 0.07 µs at degree 4 and 0.18 µs at degree 8 (GCC 13 ``-O3``).
 
+2027-01-01, the second slice: the Sun and the Moon. ``data/ephemeris`` has an arc of
+DE405, the ephemeris of NASA's case 4, for four days about the epoch of the cases.
+
+Evidence:
+
+* The arc is within 0.1 m of DE405. ERFA's analytical series, which share nothing with
+  it, agree to 1.5 km for the Sun and 5 km for the Moon, the accuracy of those series.
+* The acceleration agrees with a 40-digit evaluation to 1e-21 m/s\ :sup:`2` for the
+  Sun and the Moon, whose attraction in low orbit is about 1e-6.
+* Its derivative by position, from CppAD, is symmetric and free of divergence; the one
+  by time agrees with finite differences. A tape made at one time is right at another.
+* The set-up of case 4, eight hours of the ISS, was integrated with jplephem and SciPy
+  and none of this code. ``DOP853`` in steps of 30 s ends 0.0013 mm from it, the
+  implicit stepper in steps of 10 s 6.5 mm, on one tape. The two bodies move the end by
+  26 m.
+* DE421 instead of DE405 moves that end by 0.0005 mm. NASA's report lists 32 leap
+  seconds for the epoch, and there were 33; that moves it by 0.08 mm. Neither can
+  explain a difference from the NASA history.
+
+Both bodies together take 0.07 µs per evaluation.
+
 Not done:
 
-#. Sun and Moon with pinned ephemerides (case 4, 7A to 7D, FULL).
 #. The matrix from J2000 to the pole of date, and the Earth rotation angle from UTC.
-#. The comparison with the NASA histories of cases 2, 3A, 3B, 8 and 10. No orbital
-   case is verified by this slice.
+#. The comparison with the NASA histories of cases 2, 3A, 3B, 4, 7, 8 and 10. No
+   orbital case is verified yet: the reference of case 4 above is our own.

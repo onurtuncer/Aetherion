@@ -300,6 +300,8 @@ State-vector construction, kinematics field, and physics policy interfaces.
      GBase -> G2
      GBase -> G3
      GBase -> G4
+     G5 [label="WithThirdBodies<Base>"        fillcolor="#ECFDF5" color="#059669"]
+     GBase -> G5
 
      // Aero
      ABase [label="«concept»\nAeroPolicy"     fillcolor="#FEF3C7" color="#D97706"]
@@ -348,7 +350,8 @@ four policy types.  Each policy must satisfy the corresponding C++20 concept:
      - ``Wrench<S> operator()(const SE3<S>&, S mass) const``, or the same with
        ``S t`` as a third argument for a field that depends on time
      - ``ZeroGravityPolicy``, ``CentralGravityPolicy``, ``J2GravityPolicy``,
-       ``SphericalHarmonicGravityPolicy``, ``WithGravityGradient<Base>``
+       ``SphericalHarmonicGravityPolicy``, ``WithGravityGradient<Base>``,
+       ``WithThirdBodies<Base>``
    * - ``AeroPolicy``
      - ``Wrench<S> operator()(const SE3<S>&, const Matrix<S,6,1>&, S mass, S t) const``
      - ``ZeroAeroPolicy``
@@ -499,6 +502,8 @@ Atmospheric models, gravity acceleration models, and WGS-84 geodetic constants.
   ``J2(r, mu, Re, J2)`` (first zonal harmonic).
 * **Gravity fields** — ``SphericalHarmonicField``: GEM-T1 to degree 8, or any static
   model in an ICGEM ``.gfc`` file (:doc:`howto/use_gravity_field`).
+* **Sun and Moon** — ``EphemerisArc``, the path of a body over a run as one polynomial,
+  ``ReadEphemerisArcs``, ``EphemerisTime`` (from UTC), and ``ThirdBodyGravity(r, s, mu)``.
 * **World Magnetic Model** — ``WorldMagneticField_NED_nT(lat, lon, alt, year)``,
   WMM2025 to degree 12, checked against NOAA's 100 reference values. Valid from
   2025.0 to 2030.0; it throws outside that window and at the poles.

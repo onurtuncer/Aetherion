@@ -7,5 +7,7 @@
 #
 # Compiled sources of the Environment component (Aetherion::Environment).
 # ------------------------------------------------------------------------------
-target_sources(AetherionEnvironment PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/SphericalHarmonicGravity.cpp
-                                            ${CMAKE_CURRENT_SOURCE_DIR}/WorldMagneticModel.cpp)
+target_sources(
+  AetherionEnvironment
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Ephemeris.cpp ${CMAKE_CURRENT_SOURCE_DIR}/SphericalHarmonicGravity.cpp
+          ${CMAKE_CURRENT_SOURCE_DIR}/WorldMagneticModel.cpp)

@@ -11,9 +11,11 @@
 // Gravity for orbital flight in the vector field and the stepper (ADR-0019).
 // ------------------------------------------------------------------------------
 
+#include <Aetherion/Environment/Ephemeris.h>
 #include <Aetherion/Environment/SphericalHarmonicGravity.h>
 #include <Aetherion/FlightDynamics/Policies/GravityPolicies.h>
 #include <Aetherion/FlightDynamics/Policies/SpaceGravityPolicies.h>
+#include <Aetherion/ODE/RKMK/Integrators/ExplicitDop853_RKMK_ProductSE3.h>
 #include <Aetherion/RigidBody/InertialParameters.h>
 #include <Aetherion/RigidBody/SixDofStepper.h>
 #include <Aetherion/RigidBody/VectorField.h>
@@ -23,9 +25,11 @@
 #include <Eigen/Dense>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <memory>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -49,6 +53,20 @@ namespace {
     Matrix3d someAttitude()
     {
         return Eigen::AngleAxisd(0.7, Vector3d(1.0, -2.0, 0.5).normalized()).toRotationMatrix();
+    }
+
+    using WithSunAndMoon = WithThirdBodies<CentralGravityPolicy>;
+
+    /// NASA's orbital check case 4: point-mass Earth, Sun and Moon, from 2007-11-20 0 h UTC.
+    WithSunAndMoon sunAndMoon()
+    {
+        const auto arcs = Environment::ReadEphemerisArcs(EPHEMERIS_DATA_DIR "/de405_2007-11-19.txt");
+        using std::chrono::year;
+        WithSunAndMoon policy{ .base = { .mu = 3.98600436e14 } };
+        policy.bodies = { { std::make_shared<const Environment::EphemerisArc>(arcs.at(0)), 1.3271244e20 },
+            { std::make_shared<const Environment::EphemerisArc>(arcs.at(1)), 4.90266e12 } };
+        policy.epoch_s = Environment::EphemerisTime(std::chrono::sys_days{ year{ 2007 } / 11 / 20 }, 33);
+        return policy;
     }
 
 } // namespace
@@ -213,4 +231,100 @@ TEST_CASE("SphericalHarmonicGravityPolicy: an orbit keeps its Jacobi integral", 
     CAPTURE(jacobiDrift, energyChange);
     CHECK(jacobiDrift < 0.01 * energyChange);
     CHECK(energyChange > 10.0); // [m^2/s^2] the field does turn
+}
+
+TEST_CASE("WithThirdBodies: adds to the base, in body axes", "[gravity][policy][thirdbody]")
+{
+    const auto policy = sunAndMoon();
+    const auto g = pose(someAttitude(), kPosition);
+    const double mass = 400.0, t = 7000.0;
+    const Vector3d extra = (policy(g, mass, t).f - policy.base(g, mass).f).tail<3>();
+
+    Vector3d expected = Vector3d::Zero();
+    for (const auto& b : policy.bodies) {
+        const auto a = Environment::ThirdBodyGravity(Environment::Vec3<double>{ kPosition.x(), kPosition.y(), kPosition.z() },
+            b.path->position(policy.epoch_s + t, 0.0), b.mu_m3_s2);
+        expected += Vector3d(a[0], a[1], a[2]);
+    }
+    CHECK((extra - (mass * (g.R.transpose() * expected))).norm() < 1e-11);
+    CHECK((expected.norm() > 1e-7 && expected.norm() < 2e-6)); // [m/s^2] in low Earth orbit
+}
+
+TEST_CASE("WithThirdBodies: eight hours of the ISS end where an independent integration does", "[gravity][stepper][thirdbody]")
+{
+    // tests/Environment/data/third_body_reference.py: jplephem and SciPy, none of this code. The bodies move the
+    // end by 26 m.
+    const Vector3d position(-1024259.614391, -6151102.123095, 2599955.982613);
+    const Vector3d velocity(4736.656568865, -3000.727683356, -5251.725091811);
+
+    using VF = RigidBody::VectorField<WithSunAndMoon>;
+    RigidBody::InertialParameters ip{};
+    ip.mass_kg = 1000.0;
+    ip.Ixx = 500.0;
+    ip.Iyy = 12250.0;
+    ip.Izz = 12250.0;
+    const VF field(ip, sunAndMoon());
+
+    const auto fly = [&](const auto& stepper, double h, int& tapes) {
+        RigidBody::StateD s{};
+        s.g = pose(someAttitude(), kPosition);
+        s.nu_B << 0.0, -0.00113, 0.0, s.g.R.transpose() * kVelocity;
+        s.m = ip.mass_kg;
+        for (int k = 0; k * h < 28800.0; ++k) {
+            const auto res = stepper.step(k * h, s, h);
+            REQUIRE(res.converged);
+            if constexpr (requires { res.tapes_recorded; }) tapes += res.tapes_recorded;
+            s = std::decay_t<decltype(stepper)>::unpack(res);
+        }
+        return s;
+    };
+
+    int tapes = 0;
+    using Implicit = RigidBody::SixDoFStepper<VF>;
+    static_assert(Implicit::Integrator::kKeepsTape);
+    const auto a = fly(Implicit(field), 10.0, tapes);
+    CAPTURE((a.g.p - position).norm());
+    CHECK((a.g.p - position).norm() < 0.02);
+    CHECK(tapes == 1);
+
+    using Explicit = RigidBody::SixDoFStepper<VF, 7,
+        ODE::RKMK::Integrators::ExplicitDop853_RKMK_ProductSE3<RigidBody::KinematicsXiField, VF, 7>>;
+    const auto b = fly(Explicit(field), 30.0, tapes);
+    CAPTURE((b.g.p - position).norm(), ((b.g.R * b.nu_B.tail<3>()) - velocity).norm());
+    CHECK((b.g.p - position).norm() < 1e-4);
+    CHECK(((b.g.R * b.nu_B.tail<3>()) - velocity).norm() < 1e-7);
+}
+
+TEST_CASE("WithThirdBodies: a run past the end of the ephemeris stops, on a kept tape too", "[gravity][stepper][thirdbody]")
+{
+    using VF = RigidBody::VectorField<WithSunAndMoon>;
+    using Stepper = RigidBody::SixDoFStepper<VF>;
+    RigidBody::InertialParameters ip{};
+    ip.mass_kg = 1000.0;
+    ip.Ixx = ip.Iyy = ip.Izz = 500.0;
+    const auto policy = sunAndMoon();
+    const Stepper stepper(VF(ip, policy));
+    RigidBody::StateD s{};
+    s.g = pose(someAttitude(), kPosition);
+    s.nu_B << 0.0, 0.0, 0.0, s.g.R.transpose() * kVelocity;
+    s.m = ip.mass_kg;
+
+    const double last = policy.bodies.front().path->end() - policy.epoch_s;
+    REQUIRE(stepper.step(last - 20.0, s, 10.0).converged);
+    CHECK_THROWS_AS(stepper.step(last + 10.0, s, 10.0), std::out_of_range);
+}
+
+TEST_CASE("WithThirdBodies: another Moon or epoch is another tape", "[gravity][thirdbody]")
+{
+    const auto policy = sunAndMoon();
+    auto copy = policy;
+    CHECK(policy.tapeConstantsIdentical(copy));
+    copy.epoch_s += 1.0;
+    CHECK_FALSE(policy.tapeConstantsIdentical(copy));
+    copy = policy;
+    copy.bodies.pop_back();
+    CHECK_FALSE(policy.tapeConstantsIdentical(copy));
+    copy = policy;
+    copy.bodies.back().mu_m3_s2 *= 2.0;
+    CHECK_FALSE(policy.tapeConstantsIdentical(copy));
 }

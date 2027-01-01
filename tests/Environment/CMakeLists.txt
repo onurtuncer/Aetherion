@@ -76,3 +76,17 @@ target_compile_options(test_spherical_harmonic_gravity PRIVATE $<$<CXX_COMPILER_
 target_link_libraries(test_spherical_harmonic_gravity PRIVATE Aetherion::Environment Catch2::Catch2WithMain)
 
 catch_discover_tests(test_spherical_harmonic_gravity)
+
+# --------------------------------------------------------------------------
+# Sun and Moon (ADR-0019)
+# --------------------------------------------------------------------------
+
+add_executable(test_ephemeris test_Ephemeris.cpp)
+
+target_compile_options(test_ephemeris PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+
+target_compile_definitions(test_ephemeris PRIVATE "EPHEMERIS_DATA_DIR=\"${PROJECT_SOURCE_DIR}/data/ephemeris\"")
+
+target_link_libraries(test_ephemeris PRIVATE Aetherion::Environment Catch2::Catch2WithMain)
+
+catch_discover_tests(test_ephemeris)
