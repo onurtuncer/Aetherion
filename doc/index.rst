@@ -56,6 +56,8 @@ Flight Dynamics with Spatial Vector Algebra
    howto/linearize_step
    howto/choose_integrator
    howto/use_gravity_field
+   howto/set_earth_orientation
+   howto/add_sun_and_moon
    howto/fly_f16_with_px4_probe
    howto/add_px4_airframe
 
@@ -71,6 +73,7 @@ Flight Dynamics with Spatial Vector Algebra
    frames_notation
    unified_notation
    aero_wind_policies
+   gravity_models
    daveml
    appendices
 
@@ -81,6 +84,7 @@ Flight Dynamics with Spatial Vector Algebra
    sva_basics
    kinematics_forces_dynamics
    launch_initialization
+   space_environment
    product_manifolds
    group_exp_log
    rkmk

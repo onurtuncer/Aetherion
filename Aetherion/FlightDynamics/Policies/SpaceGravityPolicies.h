@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include <Aetherion/Environment/EarthOrientation.h>
 #include <Aetherion/Environment/Ephemeris.h>
 #include <Aetherion/Environment/SphericalHarmonicGravity.h>
 #include <Aetherion/Environment/WGS84.h>
@@ -24,6 +25,7 @@
 #include <Eigen/Dense>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <memory>
 #include <stdexcept>
@@ -45,6 +47,19 @@ namespace Aetherion::FlightDynamics {
         /// Precession and nutation of the epoch, for inertial axes that are not
         /// those of the pole of date (J2000, GCRF). Held fixed over a run.
         Eigen::Matrix3d poleFromInertial{ Eigen::Matrix3d::Identity() };
+        /// Polar motion, from the axis of rotation to the axis of the map. Held fixed too.
+        Eigen::Matrix3d fixedFromPole{ Eigen::Matrix3d::Identity() };
+
+        /// @brief The Earth in J2000 axes, with t = 0 at @p utc (Environment::ComputeEarthOrientation).
+        [[nodiscard]] static BodyOrientation Earth(std::chrono::sys_time<std::chrono::milliseconds> utc, int taiMinusUtc,
+            const Environment::EarthOrientationParameters& observed = {})
+        {
+            const auto e = Environment::ComputeEarthOrientation(utc, taiMinusUtc, observed);
+            return { .angle0_rad = e.angle_rad,
+                .rate_rad_s = e.rate_rad_s,
+                .poleFromInertial = e.poleFromInertial,
+                .fixedFromPole = e.fixedFromPole };
+        }
 
         /// @brief The matrix that takes inertial to body-fixed components at @p t [s].
         template <class S>
@@ -56,14 +71,17 @@ namespace Aetherion::FlightDynamics {
             const S c = cos(angle), s = sin(angle);
             Eigen::Matrix<S, 3, 3> Rz;
             Rz << c, s, S(0.0), -s, c, S(0.0), S(0.0), S(0.0), S(1.0);
-            return Rz * poleFromInertial.template cast<S>();
+            Eigen::Matrix<S, 3, 3> turned = Rz * poleFromInertial.template cast<S>();
+            if (fixedFromPole == Eigen::Matrix3d::Identity()) return turned;
+            return fixedFromPole.template cast<S>() * turned;
         }
 
         [[nodiscard]] bool identical(const BodyOrientation& other) const noexcept
         {
             using ODE::RKMK::Core::BitIdentical;
             return BitIdentical(angle0_rad, other.angle0_rad) && BitIdentical(rate_rad_s, other.rate_rad_s) &&
-                   BitIdentical(poleFromInertial, other.poleFromInertial);
+                   BitIdentical(poleFromInertial, other.poleFromInertial) &&
+                   BitIdentical(fixedFromPole, other.fixedFromPole);
         }
     };
 

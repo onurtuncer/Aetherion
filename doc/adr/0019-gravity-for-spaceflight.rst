@@ -4,7 +4,7 @@
 ADR-0019: Gravity models for spaceflight
 ========================================
 
-:Status: Accepted, gravity fields and the Sun and the Moon implemented (see `Implementation`_)
+:Status: Accepted, implemented except for the NASA comparisons (see `Implementation`_)
 :Date: 2026-12-31
 :Depends on: :ref:`adr-0002`, :ref:`adr-0004`, :ref:`adr-0018`
 
@@ -45,6 +45,14 @@ the atmospheric models. The constant matrix carries precession and nutation for
 J2000 axes. Over the eight hours of a NASA case the pole moves by less than 0.1
 arc seconds.
 
+**Epoch.** ``Environment::ComputeEarthOrientation`` gives that matrix, the angle and the
+polar motion at a UTC time, by IAU 1976 precession, IAU 1980 nutation and GMST 1982. They
+are the models of NASA's JEOD, which leaves out two terms of the equation of the
+equinoxes, 0.003 arc seconds or 8 cm on the ground. Leap seconds, UT1 - UTC and the pole are arguments: they
+are observations, and a table in the library would be out of date. The rate is the one
+against inertial space, 7.292115146706979e-5 rad/s, which is also the constant of NASA's
+orbital cases, because the equinox of the held matrix does not move.
+
 **Torque.** ``WithGravityGradient<Base>`` adds
 :math:`\frac{3\mu}{r^5}\,\mathbf r_B\times\mathbf I\,\mathbf r_B` to any gravity
 policy. The torque of the oblateness is left out; it is about 1e-3 of this one.
@@ -75,6 +83,10 @@ Alternatives and consequences
   above. A run needs some days.
 * *An analytical series for the Sun and the Moon.* It needs no data, but the short ones
   are off by hundreds of kilometres, and the long ones are larger than an arc.
+* *IAU 2006/2000A.* The current standard, and 0.16 m better after eight hours in low
+  orbit. It has 1365 terms of nutation, and a comparison with NASA would measure the
+  difference of the models.
+* *Precession and nutation at every step.* 106 sines per evaluation for 13 mm.
 * *EGM2008 built in.* It is the better field. The NASA cases use GEM-T1, and a
   comparison with another field would measure the difference of the fields.
 
@@ -126,8 +138,21 @@ Evidence:
 
 Both bodies together take 0.07 µs per evaluation.
 
+2027-01-01, the third slice: the orientation of the Earth from UTC.
+
+Evidence:
+
+* The matrix agrees with ERFA to 1e-8 arc seconds in 1980, 2007 and 2026. ERFA's
+  ``gst94`` is not used for it: it takes the nutation at UT1 and is 6e-5 off.
+* Eight hours of the ISS with GEM-T1 to degree 8, the Sun and the Moon end 13 mm from an
+  integration with SciPy, jplephem and ERFA that takes a new matrix at every evaluation.
+  The same script gives 13 mm for holding the matrix, so nothing else is left over.
+* Without precession and nutation the end is off by 1060 m.
+
+NASA's report says that polar motion is a constant in the cases and does not give it. A
+comparison has to find it; 0.2 arc seconds move the end by 1 m.
+
 Not done:
 
-#. The matrix from J2000 to the pole of date, and the Earth rotation angle from UTC.
 #. The comparison with the NASA histories of cases 2, 3A, 3B, 4, 7, 8 and 10. No
    orbital case is verified yet: the reference of case 4 above is our own.

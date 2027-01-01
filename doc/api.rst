@@ -501,9 +501,11 @@ Atmospheric models, gravity acceleration models, and WGS-84 geodetic constants.
 * **Gravity models** — ``CentralGravity(r, mu)`` (inverse-square) and
   ``J2(r, mu, Re, J2)`` (first zonal harmonic).
 * **Gravity fields** — ``SphericalHarmonicField``: GEM-T1 to degree 8, or any static
-  model in an ICGEM ``.gfc`` file (:doc:`howto/use_gravity_field`).
+  model in an ICGEM ``.gfc`` file. Limits and accuracy of all models: :doc:`gravity_models`.
 * **Sun and Moon** — ``EphemerisArc``, the path of a body over a run as one polynomial,
   ``ReadEphemerisArcs``, ``EphemerisTime`` (from UTC), and ``ThirdBodyGravity(r, s, mu)``.
+* **Earth orientation** — ``ComputeEarthOrientation``: precession, nutation, sidereal time and
+  polar motion at a UTC time, from J2000 to ECEF.
 * **World Magnetic Model** — ``WorldMagneticField_NED_nT(lat, lon, alt, year)``,
   WMM2025 to degree 12, checked against NOAA's 100 reference values. Valid from
   2025.0 to 2030.0; it throws outside that window and at the poles.
