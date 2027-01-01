@@ -575,6 +575,11 @@ Policy Composition Summary
      - ✗
      - Earth rotation only
      - launch, reentry
+   * - ``WithSolarPanels<Base, Air>`` (:doc:`gravity_models`)
+     - ✓
+     - ✓
+     - Earth rotation only
+     - orbits
    * - ``WindAwareDragPolicy<ZeroWind>``
      - ✓
      - ✗

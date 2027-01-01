@@ -7,7 +7,7 @@ Forces in orbit: what matters and why
 
 This page explains the models behind :doc:`gravity_models`. The decisions, with the
 alternatives that were rejected, are in :ref:`adr-0019`, :ref:`adr-0020`,
-:ref:`adr-0021` and :ref:`adr-0022`.
+:ref:`adr-0021`, :ref:`adr-0022` and :ref:`adr-0023`.
 
 How large each effect is
 ------------------------
@@ -163,6 +163,19 @@ The edge of the shadow is the only sharp thing in the whole environment. The Sun
 wide, so it sets for the satellite in about 10 s. A step longer than that can miss what happens in
 between, whatever the order of the integrator. This is the one force here for which the step
 should follow the geometry and not the smoothness of the orbit.
+
+Why panels need their own attitude
+----------------------------------
+
+A satellite that looks at the Earth turns once in a revolution, and the Sun stays where it is. So panels that
+follow the Sun meet the air with their face, then with their edge, then with their other face. A
+sphere of the average area gives the right orbit over many revolutions and the wrong force at almost every
+moment. It gives no torque at all, and torque is what the attitude control has to hold.
+
+Edge on, a panel still has drag. At 400 km the molecules have a thermal speed of 1 km/s across their path,
+so they brush along both sides and give up their momentum. That friction is 7 % of the drag face on.
+It is also why the formula has no corner at the edge: seen from the panel the molecules
+never come from one direction only.
 
 One set of equations for all layers
 -----------------------------------

@@ -296,16 +296,64 @@ Sunlight
        moment about the origin. Members ``base``, ``sun``, ``epoch_s``, ``cr``, ``area_m2``,
        ``point_m`` (default: the origin).
 
-Pressure at one astronomical unit: 1361 W/m² over the speed of light, 4.54e-6 N/m². Radius of the
+Panels are below. Pressure at one astronomical unit: 1361 W/m² over the speed of light, 4.54e-6 N/m². Radius of the
 Sun 6.957e8 m. The Earth is a sphere of 6378137 m without air; the Moon casts no shadow; light from
 the Earth is left out.
+
+Solar panels
+------------
+
+``WithSolarPanels<Base, Air>(base, panels, air, orientation, sun, epoch_s)`` adds flat panels to the
+policy of the body (:ref:`adr-0023`). ``Air`` is ``MarshallThermosphere`` by default and can be
+``GroundToSpaceAtmosphere``; ``nullptr`` is no drag on the panels.
+
+.. list-table:: Members of ``SolarPanel``, vectors in body axes
+   :header-rows: 1
+   :widths: 24 22 54
+
+   * - Member
+     - Default
+     - Meaning
+   * - ``area_m2``
+     - 0
+     - Area of one side
+   * - ``centre_m``
+     - origin
+     - Where the forces act, from the body origin
+   * - ``hinge``
+     - y axis
+     - Axis of turning. Need not be a unit vector
+   * - ``normal``
+     - z axis
+     - Normal at angle zero if the panel does not follow the Sun. Its part along the hinge is removed
+   * - ``followsSun``
+     - ``true``
+     - Faces the Sun as well as the hinge allows
+   * - ``angle_rad``
+     - 0
+     - Turned on from there, right-handed about the hinge
+   * - ``lightSpecular``, ``lightDiffuse``
+     - 0.05, 0.15
+     - Parts of the light reflected as from a mirror and to all sides. The rest is absorbed
+   * - ``airSpecular``
+     - 0
+     - Part of the molecules that bounce as from a mirror
+   * - ``temperature_K``
+     - 300
+     - Of the panel, for the molecules that leave it
+
+Throws ``std::invalid_argument`` without a Sun and for a hinge of no length, a normal along the hinge,
+parts that are negative or more than 1 together, a negative area and a temperature that is not positive.
+
+Drag coefficient of a panel at 400 km and average activity: 2.15 face to the flow, 1.49 at 45
+degrees, 0.15 edge on, all on the area of one side.
 
 Cost
 ----
 
 One evaluation in ``double``, GCC 13 ``-O3``: field of degree 4 0.07 µs, of degree 8 0.18 µs,
 Sun and Moon together 0.07 µs, thermosphere 0.75 µs,
-sunlight 0.08 µs. The orientation is computed once per run.
+sunlight 0.08 µs, two panels 1.1 µs with their air. The orientation is computed once per run.
 
 Verification
 ------------

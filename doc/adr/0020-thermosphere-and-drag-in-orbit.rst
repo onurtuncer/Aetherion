@@ -40,8 +40,7 @@ square root of the height. The error of the density is below 1e-7 up to 500 km a
 **Wind.** The air turns with the Earth and has no other wind.
 
 **Point.** The force acts at one fixed point of the body, by default the origin, with the density
-and the velocity there. A moving centre of pressure needs a model of the surfaces, which is another
-policy.
+and the velocity there. Panels with an attitude of their own are another policy, :ref:`adr-0023`.
 
 **Limits.** Below 90 km ``double`` evaluations throw, and the integrators evaluate every step in
 ``double``. The join to the air below is :ref:`adr-0022`.

@@ -356,7 +356,8 @@ four policy types.  Each policy must satisfy the corresponding C++20 concept:
      - ``Wrench<S> operator()(const SE3<S>&, const Matrix<S,6,1>&, S mass, S t) const``
      - ``ZeroAeroPolicy``, ``DragOnlyAeroPolicy``, ``BrickDampingAeroPolicy``,
        ``WindAwareDragPolicy<Wind>``, ``ThermosphereDragPolicy``,
-       ``GroundToSpaceDragPolicy``, ``WithSolarRadiation<Base>``
+       ``GroundToSpaceDragPolicy``, ``WithSolarRadiation<Base>``,
+       ``WithSolarPanels<Base, Air>``
    * - ``PropulsionPolicy``
      - same as ``AeroPolicy``
      - ``ZeroPropulsionPolicy``, ``ConstantThrustPolicy``
