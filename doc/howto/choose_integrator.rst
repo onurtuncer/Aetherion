@@ -38,7 +38,7 @@ Fly an orbit with the explicit integrator
 The step length is yours to choose, and the integrator does not judge it: ``converged`` is
 true for every finite result. Halve the step and compare. In a low orbit with a slowly
 turning body, 30 s to 60 s is a good start. A body that tumbles needs about 20 steps per
-turn.
+turn. With the pressure of sunlight, stay near 10 s (:doc:`add_solar_radiation`).
 
 What it costs
 -------------

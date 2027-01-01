@@ -403,7 +403,8 @@ untouched. ctest in `out/build/windows-release`: 760/760.
 - [x] Marshall Engineering Thermosphere 2.0, without branches; drag policy.
 - [x] Compared with NASA's JEOD: 0.8 %, or 0.08 % with its count of the days.
 - [ ] NASA cases 5, 6, 9 and FULL; they need `Orbital_checkcases.zip`.
-- [ ] Solar radiation pressure, the next largest force above 600 km.
+- [x] Solar radiation pressure (ADR-0021).
+- [ ] Light reflected by the Earth; panels with their own attitude and their torque.
 
 ## ADR-0015: indexed DAVE-ML engine (done 2026-12-31)
 

@@ -355,7 +355,8 @@ four policy types.  Each policy must satisfy the corresponding C++20 concept:
    * - ``AeroPolicy``
      - ``Wrench<S> operator()(const SE3<S>&, const Matrix<S,6,1>&, S mass, S t) const``
      - ``ZeroAeroPolicy``, ``DragOnlyAeroPolicy``, ``BrickDampingAeroPolicy``,
-       ``WindAwareDragPolicy<Wind>``, ``ThermosphereDragPolicy``
+       ``WindAwareDragPolicy<Wind>``, ``ThermosphereDragPolicy``,
+       ``WithSolarRadiation<Base>``
    * - ``PropulsionPolicy``
      - same as ``AeroPolicy``
      - ``ZeroPropulsionPolicy``, ``ConstantThrustPolicy``
@@ -509,6 +510,8 @@ Atmospheric models, gravity acceleration models, and WGS-84 geodetic constants.
   polar motion at a UTC time, from J2000 to ECEF.
 * **Thermosphere** — ``MarshallThermosphere``: density and temperature from 90 km up, for
   given solar activity (:doc:`howto/add_drag_in_orbit`).
+* **Sunlight** — ``SolarPressure`` and ``SunlitFraction``, the pressure and the shadow of the
+  Earth (:doc:`howto/add_solar_radiation`).
 * **World Magnetic Model** — ``WorldMagneticField_NED_nT(lat, lon, alt, year)``,
   WMM2025 to degree 12, checked against NOAA's 100 reference values. Valid from
   2025.0 to 2030.0; it throws outside that window and at the poles.

@@ -243,11 +243,34 @@ Density in kg/m³ on 20 November at 17° N, mean over the longitudes:
      - 5.1e-14
      - 5.0e-13
 
+Sunlight
+--------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 36 64
+
+   * - Name
+     - Meaning
+   * - ``SunlitFraction(r, s)``
+     - Visible part of the Sun's disk, 1 in sunlight and 0 in the umbra. ``r`` satellite, ``s`` Sun,
+       both from the Earth's centre in the same axes.
+   * - ``SolarPressure(r, s)``
+     - Force in N for each m² at a coefficient of 1, away from the Sun
+   * - ``WithSolarRadiation<Base>``
+     - Adds ``cr * area_m2 * SolarPressure`` to an aerodynamic policy, at the body origin, without a
+       moment. Members ``base``, ``sun``, ``epoch_s``, ``cr``, ``area_m2``.
+
+Pressure at one astronomical unit: 1361 W/m² over the speed of light, 4.54e-6 N/m². Radius of the
+Sun 6.957e8 m. The Earth is a sphere of 6378137 m without air; the Moon casts no shadow; light from
+the Earth is left out.
+
 Cost
 ----
 
 One evaluation in ``double``, GCC 13 ``-O3``: field of degree 4 0.07 µs, of degree 8 0.18 µs,
-Sun and Moon together 0.07 µs, thermosphere 0.75 µs. The orientation is computed once per run.
+Sun and Moon together 0.07 µs, thermosphere 0.75 µs,
+sunlight 0.08 µs. The orientation is computed once per run.
 
 Verification
 ------------
@@ -277,5 +300,9 @@ Verification
      - NASA's JEOD: 0.8 %, and 0.08 % with its count of the days (:ref:`adr-0020`)
    * - Eight hours of the ISS with drag
      - SciPy with ERFA, 0.04 mm
+   * - Shadow
+     - Rays to the disk of the Sun, 1e-3
+   * - Eight hours at 800 km with sunlight
+     - SciPy with rays, 0.05 mm in steps of 2 s
 
 No result has been compared with NASA's histories of the orbital cases yet (:ref:`adr-0018`).

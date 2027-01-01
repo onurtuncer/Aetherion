@@ -6,7 +6,8 @@ Forces in orbit: what matters and why
 =====================================
 
 This page explains the models behind :doc:`gravity_models`. The decisions, with the
-alternatives that were rejected, are in :ref:`adr-0019` and :ref:`adr-0020`.
+alternatives that were rejected, are in :ref:`adr-0019`, :ref:`adr-0020` and
+:ref:`adr-0021`.
 
 How large each effect is
 ------------------------
@@ -135,6 +136,24 @@ bring. That is why they are good to 15 % and no better, whatever the quality of 
 For the orbit above, 15 % of the density is 190 m after eight hours, more than every other
 error on this page together. Leave digits out of a comparison with reality, and keep them in a
 comparison with another program.
+
+When sunlight takes over
+------------------------
+
+Light carries momentum, and a square metre in full sun is pushed with 4.5 millionths of a newton.
+That does not change with altitude, while the air thins out by a factor of ten every 150 km or so.
+The two are equal at 500 km at solar minimum, at 660 km in an average year and at 900 km at solar
+maximum.
+
+Drag always brakes. Sunlight brakes on one half of the orbit and speeds the satellite up on the
+other, so most of it cancels over a revolution. What remains comes from the shadow, which takes
+away a piece of one side, and slowly makes the orbit more eccentric. On a satellite of 1000 kg with
+20 m² at 800 km it is 3 m after eight hours.
+
+The edge of the shadow is the only sharp thing in the whole environment. The Sun is half a degree
+wide, so it sets for the satellite in about 10 s. A step longer than that can miss what happens in
+between, whatever the order of the integrator. This is the one force here for which the step
+should follow the geometry and not the smoothness of the orbit.
 
 One set of equations for all layers
 -----------------------------------

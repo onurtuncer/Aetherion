@@ -40,5 +40,6 @@ acceptance criteria are listed in :doc:`evidence`.
    0018-nasa-orbital-verification
    0019-gravity-for-spaceflight
    0020-thermosphere-and-drag-in-orbit
+   0021-solar-radiation-pressure
    evidence
    inventory
