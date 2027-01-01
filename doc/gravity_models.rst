@@ -6,7 +6,8 @@ Gravity and orbit environment: reference
 ========================================
 
 Every gravity model in Aetherion and the atmosphere of low orbits, with inputs, limits and
-accuracy. To use them, see :doc:`howto/use_gravity_field` and :doc:`howto/add_drag_in_orbit`; for the reasons, :doc:`space_environment`.
+accuracy. To use them, see :doc:`howto/use_gravity_field`, :doc:`howto/add_drag_in_orbit` and
+:doc:`howto/fly_launch_and_reentry`; for the reasons, :doc:`space_environment`.
 
 Policies
 --------
@@ -203,7 +204,7 @@ Thermosphere, Version 2.0 (NASA/TM-2002-211786).
    * - ``SolarActivity::ap``
      - Linear planetary index, 6 to 7 hours before. Not negative. Not Kp.
    * - ``evaluate(ecef, t)``
-     - ``density_kg_m3``, ``temperature_K``, ``exosphericTemperature_K``. For ``double``, throws
+     - ``density_kg_m3``, ``temperature_K``, ``exosphericTemperature_K``, ``pressure_Pa``. For ``double``, throws
        ``std::out_of_range`` below 90 km.
    * - ``ThermosphereDragPolicy(air, cd, area_m2, orientation, point_m)``
      - Force :math:`-\tfrac12\rho\,C_D A\,|\mathbf v|\,\mathbf v` at ``point_m``, a fixed point of the
@@ -244,6 +245,37 @@ Density in kg/m³ on 20 November at 17° N, mean over the longitudes:
      - 6.7e-15
      - 5.1e-14
      - 5.0e-13
+
+From the ground to space
+------------------------
+
+``Environment::GroundToSpaceAtmosphere(thermosphere)``, for launch and reentry (:ref:`adr-0022`).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 36 64
+
+   * - Altitude
+     - Model
+   * - Below the ellipsoid
+     - Sea level
+   * - 0 to 90 km
+     - US Standard Atmosphere 1976, standard day, no wind
+   * - 90 to 120 km
+     - Both, mixed with the squared cosine of Earth-GRAM
+   * - From 120 km
+     - ``MarshallThermosphere``
+
+.. list-table::
+   :header-rows: 1
+   :widths: 36 64
+
+   * - Name
+     - Meaning
+   * - ``evaluate(ecef, t)``
+     - ``density_kg_m3``, ``temperature_K``, ``pressure_Pa``, ``speedOfSound_m_s``. Never throws.
+   * - ``GroundToSpaceDragPolicy(air, cd, area_m2, orientation, point_m)``
+     - As ``ThermosphereDragPolicy``, at every altitude.
 
 Sunlight
 --------

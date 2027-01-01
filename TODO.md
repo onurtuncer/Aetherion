@@ -405,6 +405,7 @@ untouched. ctest in `out/build/windows-release`: 760/760.
 - [x] Compared with NASA's JEOD: 0.8 %, or 0.08 % with its count of the days.
 - [x] NASA cases 5, 6, 9 and FULL.
 - [x] Solar radiation pressure (ADR-0021).
+- [x] Joined to the lower atmosphere for launch and reentry (ADR-0022).
 - [ ] Light reflected by the Earth; panels with their own attitude.
 
 ## ADR-0015: indexed DAVE-ML engine (done 2026-12-31)

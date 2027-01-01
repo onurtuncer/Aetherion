@@ -6,8 +6,8 @@ Forces in orbit: what matters and why
 =====================================
 
 This page explains the models behind :doc:`gravity_models`. The decisions, with the
-alternatives that were rejected, are in :ref:`adr-0019`, :ref:`adr-0020` and
-:ref:`adr-0021`.
+alternatives that were rejected, are in :ref:`adr-0019`, :ref:`adr-0020`,
+:ref:`adr-0021` and :ref:`adr-0022`.
 
 How large each effect is
 ------------------------
@@ -172,6 +172,22 @@ from 125, 170, 440 and 500 km. Written with ``if``, a tape that was recorded at 
 still use the formulas for 400 km at 150 km. Here every integral is clamped to its layer, and a
 choice between two values is an operation that the tape makes again each time. One tape is
 therefore right from 90 km up.
+
+Two atmospheres become one
+--------------------------
+
+Below 90 km the air is mixed by its own motion, and a table of temperatures over the altitude says all. Above,
+each gas settles by its own weight, and the Sun decides how hot it is. No simple model does both, so NASA has two and
+mixes them from 90 to 120 km, and Aetherion does the same.
+
+The two agree there to 7 %, so the join hardly changes either of them. How it is done matters more
+than where. A change at one altitude would be a step in the density. A mixture in straight proportion has no step and
+has a kink at each end. The squared cosine has neither: it leaves one model and arrives at the
+other with slope zero. The integrator and the derivatives see one smooth atmosphere.
+
+Little happens at these altitudes in a reentry. At 120 km a capsule feels some thousandths of a metre per
+second squared, and its greatest load comes near 40 km. The join matters for where the capsule lands, for
+satellites in their last days, and because a run need not stop.
 
 Older models on purpose
 -----------------------

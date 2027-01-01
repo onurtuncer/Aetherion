@@ -3,7 +3,8 @@
 How to add drag in orbit
 ========================
 
-For satellites between 90 km and 2500 km. Below 86 km use ``DragOnlyAeroPolicy``
+For satellites between 90 km and 2500 km. For launch and reentry see
+:doc:`fly_launch_and_reentry`, for flight below 86 km ``DragOnlyAeroPolicy``
 (:doc:`../aero_wind_policies`).
 
 Choose the solar activity
@@ -81,5 +82,5 @@ Read the density alone
 If the run stops with ``std::out_of_range``
 -------------------------------------------
 
-The satellite came below 90 km, where the model starts. Stop the run there, or go on from the
-last state with an atmosphere for lower altitudes.
+The satellite came below 90 km, where the model starts. Stop the run there, or take
+``GroundToSpaceDragPolicy`` and go on to the ground (:doc:`fly_launch_and_reentry`).

@@ -570,6 +570,11 @@ Policy Composition Summary
      - ✗
      - Earth rotation only
      - orbits
+   * - ``GroundToSpaceDragPolicy`` (every altitude, :doc:`gravity_models`)
+     - ✓
+     - ✗
+     - Earth rotation only
+     - launch, reentry
    * - ``WindAwareDragPolicy<ZeroWind>``
      - ✓
      - ✗

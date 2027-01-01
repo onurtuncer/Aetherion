@@ -41,5 +41,6 @@ acceptance criteria are listed in :doc:`evidence`.
    0019-gravity-for-spaceflight
    0020-thermosphere-and-drag-in-orbit
    0021-solar-radiation-pressure
+   0022-ground-to-space-atmosphere
    evidence
    inventory
