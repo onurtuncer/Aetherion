@@ -13,7 +13,7 @@
 //
 // Model identity : TwoStageRocket
 // FMI standard   : FMI 2.0 (Co-Simulation)
-// Integrator     : Radau IIA RKMK (3-stage implicit, Lie-group preserving)
+// Integrator     : DOP853 RKMK (explicit, order 8, on SE(3) x R^7)
 //
 // Unlike F16PlantFMU (which bypasses ISimulator and owns the stepper
 // directly), this FMU composes Examples::TwoStageRocket::TwoStageRocketSimulator
@@ -284,6 +284,7 @@ public:
 
         // 6. Construct the simulator (owns its own RocketStageModel built from
         //    inertiaDml/propDml; aeroDml feeds the RocketAeroPolicy).
+        m_poorStepTold = false;
         m_sim.emplace(ip, x0, m_theta0,
             std::move(inertiaDml), std::move(propDml), aeroDml,
             p_stg2_ignition_time_s_);
@@ -330,8 +331,13 @@ public:
 
             const auto obs = m_sim->step(step);
             if (!obs.converged) {
-                debugLog(fmiWarning, "TwoStageRocketFMU: Radau IIA Newton did not converge.");
+                debugLog(fmiWarning, "TwoStageRocketFMU: the step did not give a finite state.");
                 return false;
+            }
+            if (obs.error_over_limit > 1.0 && !m_poorStepTold) {
+                m_poorStepTold = true;
+                debugLog(fmiWarning, "TwoStageRocketFMU: the estimated error of a step is above its limit; set solver.max_step_s "
+                                     "to a shorter step. Further ones are not reported.");
             }
             remaining -= step;
         }
@@ -879,6 +885,7 @@ private:
 
     // Simulator is empty until exit_initialisation_mode; cleared on reset.
     std::optional<RocketSimulator> m_sim;
+    bool m_poorStepTold = false; ///< One warning for each run (ADR-0024).
 
     // ── FMU state (POD) ───────────────────────────────────────────────────────
     TwoStageRocketState state_{};
@@ -894,7 +901,7 @@ model_info fmu4cpp::get_model_info()
     // shipped modelDescription.xml rather than trusting the build tree it was found in.
     info.version = AETHERION_VERSION;
     info.description = "Aetherion two-stage rocket 6-DoF plant "
-                       "(Radau IIA RKMK on SE(3), DAVE-ML aero/prop/inertia, "
+                       "(DOP853 RKMK on SE(3), DAVE-ML aero/prop/inertia, "
                        "J2 gravity, stage separation) — NASA TM-2015-218675 Scenario 17";
     info.canGetAndSetFMUstate = true;
     info.canSerializeFMUstate = true;

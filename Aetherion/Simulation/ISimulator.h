@@ -65,7 +65,7 @@ namespace Aetherion::Simulation {
         // -----------------------------------------------------------------------
         explicit ISimulator(const RigidBody::InertialParameters& ip,
             RigidBody::StateD initialState,
-            ODE::RKMK::Core::NewtonOptions opt = {})
+            typename Stepper::Options opt = {})
             : m_Stepper(ip, std::move(opt))
             , m_State(std::move(initialState))
             , m_Time(0.0)
@@ -79,7 +79,7 @@ namespace Aetherion::Simulation {
         /// and S_ref parameters).
         explicit ISimulator(VectorField vf,
             RigidBody::StateD initialState,
-            ODE::RKMK::Core::NewtonOptions opt = {})
+            typename Stepper::Options opt = {})
             : m_Stepper(std::move(vf), std::move(opt))
             , m_State(std::move(initialState))
             , m_Time(0.0)

@@ -30,7 +30,6 @@
 #include <Eigen/Dense>
 
 #include <Aetherion/Math/Lie/SE3.h>
-#include <Aetherion/ODE/RKMK/Core/NewtonOptions.h>
 
 namespace Aetherion::ODE::RKMK::Integrators {
 
@@ -47,6 +46,9 @@ namespace Aetherion::ODE::RKMK::Integrators {
         using Vec6 = Eigen::Matrix<Scalar, 6, 1>;
         using VecE = Eigen::Matrix<Scalar, EuclidDim, 1>;
 
+        struct Options
+        {}; ///< None.
+
         struct StepResult
         {
             SE3d g1;
@@ -62,14 +64,13 @@ namespace Aetherion::ODE::RKMK::Integrators {
 
         // step() -- explicit RK4 RKMK on SE(3) x R^EuclidDim.
         //
-        // The NewtonOptions argument is accepted to satisfy the IntegratorFor
-        // concept but is not used (explicit methods require no Newton solve).
+        // There are no options, and no estimate of the error.
         StepResult step(
             double t0,
             const SE3d& g0,
             const VecE& x0,
             double h,
-            const Core::NewtonOptions& /*opt*/ = Core::NewtonOptions{}) const
+            const Options& /*opt*/ = Options{}) const
         {
             // ------------------------------------------------------------------
             // Stage 1  (at t0, g0, x0)

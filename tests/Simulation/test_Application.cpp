@@ -5,9 +5,13 @@
 // ------------------------------------------------------------------------------
 
 #define CATCH_CONFIG_MAIN
+#include <spdlog/sinks/ostream_sink.h>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
 
+#include <memory>
+#include <string>
+#include <array>
 #include <filesystem>
 #include <iostream>
 #include <sstream>
@@ -379,6 +383,48 @@ TEST_CASE("Application::run continues past a non-converging step", "[Application
     REQUIRE_NOTHROW(app.run());
     CHECK(app.stepsCalled() == 3);
 
+    std::filesystem::remove(outFile);
+}
+
+class PoorStepStub : public RunableStub
+{
+public:
+    explicit PoorStepStub(FakeArgv& args)
+        : RunableStub(args)
+    {
+    }
+
+protected:
+    StepObservation stepAndRecord(std::ofstream& csv, double h, bool doWrite) const override
+    {
+        auto obs = RunableStub::stepAndRecord(csv, h, doWrite);
+        constexpr std::array overLimit{ 0.5, 3.0, 0.5, 7.0, 0.5 };
+        obs.error_over_limit = overLimit.at(static_cast<std::size_t>(stepsCalled()) - 1);
+        return obs;
+    }
+};
+
+TEST_CASE("Application::run warns of the first poor step and counts them (ADR-0024)", "[Application][run]")
+{
+    const std::string outFile = "_ae_run_test_poor.csv";
+    FakeArgv args{ "test_program",
+        "--timeStep", "0.1",
+        "--endTime", "0.5",
+        "--outputFileName", outFile.c_str() };
+    std::ostringstream text;
+    PoorStepStub app(args);
+    Aetherion::Simulation::Log::Init(); // does nothing if it is there already
+    auto& sinks = Aetherion::Simulation::Log::GetCoreLogger()->sinks();
+    sinks.push_back(std::make_shared<spdlog::sinks::ostream_sink_mt>(text));
+    REQUIRE_NOTHROW(app.run());
+    sinks.pop_back();
+    CHECK(app.stepsCalled() == 5); // and changes no step
+
+    const auto log = text.str();
+    CAPTURE(log);
+    CHECK(log.find("Step 2 is poor") != std::string::npos);
+    CHECK(log.find("Step 4 is poor") == std::string::npos);
+    CHECK(log.find("Poor steps  : 2  (worst: 7 times the limit, at t=0.4") != std::string::npos);
     std::filesystem::remove(outFile);
 }
 

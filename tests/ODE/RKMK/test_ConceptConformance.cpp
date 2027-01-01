@@ -101,6 +101,9 @@ namespace {
 
     // --- StepResult / Integrator doubles ---
 
+    struct NoOptions
+    {};
+
     struct GoodStepResult
     {
         SE3d g1;
@@ -112,13 +115,14 @@ namespace {
     {
         using VecE = Eigen::Matrix<double, 7, 1>;
         using StepResult = GoodStepResult;
+        using Options = NoOptions;
 
         static StepResult step(
             const double&,
             const SE3d&,
             const VecE&,
             const double&,
-            const Core::NewtonOptions&)
+            const Options&)
         {
             return {};
         }
@@ -135,13 +139,14 @@ namespace {
     {
         using VecE = Eigen::Matrix<double, 7, 1>;
         using StepResult = BadStepResult_NoConverged;
+        using Options = NoOptions;
 
         static StepResult step(
             const double&,
             const SE3d&,
             const VecE&,
             const double&,
-            const Core::NewtonOptions&)
+            const Options&)
         {
             return {};
         }
@@ -152,16 +157,26 @@ namespace {
     {
         using VecE = Eigen::Matrix<double, 6, 1>; // 6 != 7
         using StepResult = GoodStepResult;
+        using Options = NoOptions;
 
         static StepResult step(
             const double&,
             const SE3d&,
             const VecE&,
             const double&,
-            const Core::NewtonOptions&)
+            const Options&)
         {
             return {};
         }
+    };
+
+    // Without Options of its own -- must fail RKMKIntegratorOnProductSE3.
+    struct BadIntegrator_NoOptions
+    {
+        using VecE = Eigen::Matrix<double, 7, 1>;
+        using StepResult = GoodStepResult;
+
+        static StepResult step(const double&, const SE3d&, const VecE&, const double&, const NoOptions&) { return {}; }
     };
 
     // Does not satisfy ConstructibleFromInertialParameters -- no matching ctor.
@@ -184,6 +199,7 @@ namespace {
     {
         using VecE = Eigen::Matrix<double, 7, 1>;
         using StepResult = GoodStepResult;
+        using Options = NoOptions;
 
         GoodIntegratorFor(const KFd&, const CVFd&) {}
 
@@ -192,7 +208,7 @@ namespace {
             const SE3d&,
             const VecE&,
             const double&,
-            const Core::NewtonOptions&)
+            const Options&)
         {
             return {};
         }
@@ -249,7 +265,21 @@ TEST_CASE("RKMKIntegratorOnProductSE3 - negative conformance", "[concepts][integ
 {
     STATIC_REQUIRE_FALSE(RKMKIntegratorOnProductSE3<BadIntegrator_NoConverged, 7>);
     STATIC_REQUIRE_FALSE(RKMKIntegratorOnProductSE3<BadIntegrator_WrongDim, 7>);
+    STATIC_REQUIRE_FALSE(RKMKIntegratorOnProductSE3<BadIntegrator_NoOptions, 7>);
     STATIC_REQUIRE_FALSE(RKMKIntegratorOnProductSE3<int, 7>);
+}
+
+// ------------------------------------------------------------------------------
+// The two refinements (ADR-0024)
+// ------------------------------------------------------------------------------
+TEST_CASE("ImplicitIntegrator and DifferentiableIntegrator: Radau IIA is both, a plain integrator neither", "[concepts][integrator]")
+{
+    STATIC_REQUIRE(ImplicitIntegrator<Itgd, 7>);
+    STATIC_REQUIRE(DifferentiableIntegrator<Itgd, 7>);
+    STATIC_REQUIRE(std::is_same_v<Itgd::Options, Core::NewtonOptions>);
+    STATIC_REQUIRE_FALSE(ImplicitIntegrator<GoodIntegrator, 7>);
+    STATIC_REQUIRE_FALSE(DifferentiableIntegrator<GoodIntegrator, 7>);
+    STATIC_REQUIRE_FALSE(ImplicitIntegrator<Itgd, 6>);
 }
 
 // ------------------------------------------------------------------------------

@@ -12,7 +12,8 @@ Shipped FMUs and Their Ports
 ============================
 
 Aetherion ships three FMI 2.0 **Co-Simulation** FMUs.  Each is a self-contained
-archive carrying its own Radau IIA RKMK integrator, its DAVE-ML data files under
+archive carrying its own integrator (explicit DOP853 in ``TwoStageRocket``, implicit
+Radau IIA in the other two), its DAVE-ML data files under
 ``resources/``, and a ``modelDescription.xml`` naming every port below.
 
 .. contents:: Units
@@ -159,7 +160,8 @@ subdivided.  For ``F16Plant`` at the scenario-11 trim point, communication steps
 from 0.01 s to 0.5 s give trajectories identical to plotting precision; at 1 s
 the Radau step visibly degrades, and derived quantities such as ``out.specificForce_*``
 degrade with it.  If outputs are only needed at a coarse rate, set
-``solver.max_step_s`` rather than slowing the master.
+``solver.max_step_s`` rather than slowing the master.  ``TwoStageRocket`` logs one warning
+if the estimated error of a step is above its limit (:doc:`howto/choose_integrator`).
 
 .. _fmu_specific_force:
 

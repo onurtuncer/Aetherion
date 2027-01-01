@@ -12,7 +12,7 @@
 #include <concepts>
 #include <Eigen/Core>
 #include <Aetherion/Math/Lie/SE3.h>
-#include <Aetherion/ODE/RKMK/Core/NewtonOptions.h>
+#include <Aetherion/ODE/RKMK/Core/StepLinearization.h>
 #include <Aetherion/RigidBody/InertialParameters.h>
 
 namespace Aetherion::ODE::RKMK {
@@ -52,12 +52,18 @@ namespace Aetherion::ODE::RKMK {
     };
 
     // ------------------------------------------------------------------------------
-    // RKMKIntegratorOnProductSE3<I, N, Scalar>
+    // RKMKIntegratorOnProductSE3<I, N, Scalar>  (ADR-0024)
     //
-    // I must expose:
+    // What every integrator has. I must expose:
+    //   typename Options     -- its own, default-constructible; may be empty
     //   typename StepResult  -- with fields g1, x1, converged
     //   typename VecE        -- Eigen::Matrix<Scalar, N, 1>
     //   step(t0, g0, x0, h, opt) -> StepResult
+    //
+    // converged means that the new state may be used: the stage equations are
+    // solved, if there are any, and every number is finite. It does not judge the
+    // accuracy. That g1 is on SE(3) cannot be said here;
+    // tests/RigidBody/test_IntegratorManifold.cpp holds every integrator to it.
     // ------------------------------------------------------------------------------
     template <typename I, int N, typename Scalar = double>
     concept RKMKIntegratorOnProductSE3 = requires(
@@ -66,7 +72,8 @@ namespace Aetherion::ODE::RKMK {
         const Math::Lie::SE3<Scalar>& g0,
         const typename I::VecE& x0,
         const Scalar& h,
-        const Core::NewtonOptions& opt) {
+        const typename I::Options& opt) {
+        requires std::default_initializable<typename I::Options>;
         typename I::StepResult;
         typename I::VecE;
 
@@ -88,6 +95,64 @@ namespace Aetherion::ODE::RKMK {
             } -> std::convertible_to<bool>;
         };
     };
+
+    // ------------------------------------------------------------------------------
+    // ImplicitIntegrator<I, N, Scalar>
+    //
+    // Refinement: solves equations for its stages and says how that went.
+    // ------------------------------------------------------------------------------
+    template <typename I, int N, typename Scalar = double>
+    concept ImplicitIntegrator =
+        RKMKIntegratorOnProductSE3<I, N, Scalar> &&
+        requires(const typename I::StepResult& r) {
+            {
+                r.iters
+            } -> std::convertible_to<int>;
+            {
+                r.residual_norm
+            } -> std::convertible_to<double>;
+        };
+
+    // ------------------------------------------------------------------------------
+    // DifferentiableIntegrator<I, N, Scalar>
+    //
+    // Refinement: gives the derivative of its step (ADR-0011). Independent of the
+    // other one.
+    // ------------------------------------------------------------------------------
+    template <typename I, int N, typename Scalar = double>
+    concept DifferentiableIntegrator =
+        RKMKIntegratorOnProductSE3<I, N, Scalar> &&
+        requires(
+            const I& integrator,
+            const Scalar& t0,
+            const Math::Lie::SE3<Scalar>& g0,
+            const typename I::VecE& x0,
+            const Scalar& h,
+            const Core::SensitivityRequest& request,
+            const typename I::Options& opt) {
+            integrator.linearize(t0, g0, x0, h, request, opt);
+        };
+
+    /// @brief Residual of the stage equations, from the result of any integrator: 0 if it solves none.
+    template <class StepResult>
+    [[nodiscard]] constexpr double ResidualNorm(const StepResult& result)
+    {
+        if constexpr (requires { result.residual_norm; })
+            return static_cast<double>(result.residual_norm);
+        else
+            return 0.0;
+    }
+
+    /// @brief Estimated error of the step over its limit, from the result of any integrator: 0 if it estimates none.
+    ///        Above 1 the step is poor.
+    template <class StepResult>
+    [[nodiscard]] constexpr double ErrorOverLimit(const StepResult& result)
+    {
+        if constexpr (requires { result.error_over_limit; })
+            return static_cast<double>(result.error_over_limit);
+        else
+            return 0.0;
+    }
 
     // ------------------------------------------------------------------------------
     // ConstructibleFromInertialParameters<VF>

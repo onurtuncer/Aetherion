@@ -4,7 +4,7 @@
 ADR-0024: One small integrator concept and two refinements
 ==========================================================
 
-:Status: Proposed
+:Status: Accepted, implemented
 :Date: 2027-01-02
 :Depends on: :ref:`adr-0005`, :ref:`adr-0007`, :ref:`adr-0011`
 
@@ -91,13 +91,14 @@ anyway (Hairer, Nørsett and Wanner, *Solving Ordinary Differential Equations I*
 
 * ``pose_error``, rotation [rad] and position [m], and ``state_error``, twist and mass: the estimates as they
   are, in their own units. The pose error is formed in the Lie algebra, as the step is.
-* ``poor``: true if one of them is above ``StepErrorLimits``.
+* ``error_over_limit``: the largest of them divided by its limit in ``StepErrorLimits``, and ``poor``: true if that is
+  above 1.
 
 The integrator never repeats, shortens or refuses a step. The library does not print either. The simulators and the
 examples warn once when the first poor step comes, and at the end say how many there were and how bad the worst was. RK4
 has no estimate and no ``poor``.
 
-.. list-table:: Proposed limits for one step
+.. list-table:: Limits for one step
    :header-rows: 1
    :widths: 25 25 25 25
 
@@ -115,11 +116,11 @@ Each quantity has its own limit, because a norm over different units is a tolera
 
 **Membership of the manifold is tested.** A concept cannot express it. One test runs over every integrator:
 after 100 000 steps of a tumbling body :math:`\|R^\mathsf T R - I\| < 10^{-11}`; and a force-free step
-from :math:`a\,g_0` ends at :math:`a\,g_1`. A new integrator is added to its list. Until now such a test exists for
+from :math:`a\,g_0` ends at :math:`a\,g_1`. A new integrator is added to its list. Until now such a test existed for
 Radau and RK4 and not for DOP853.
 
-**The rocket names its integrator.** ``TwoStageRocketSimulator`` has one written in its example and its FMU, and no default.
-Which one is a decision of its own; this record does not change it.
+**The rocket flies with DOP853.** It is the default of ``TwoStageRocketSimulator``, and so of its example, its FMU and
+the filter study. Another one is a template argument. Everything else keeps Radau as the default.
 
 Measurements
 ------------
@@ -185,6 +186,31 @@ The estimate is of lower order than the method, so for a good step it is much to
 here. It warns early. At 4 s it is about the size of the error and can be below it, and far above every limit: the
 brick is lost in the third step, ``converged`` is true for the first two, and ``poor`` is true from the start.
 
+The two-stage rocket, 200 s, against Radau at the same step or, for 0.1 s, at 0.001 s. No step is poor:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 25 25 25
+
+   * - Step
+     - DOP853
+     - Radau
+     - Difference in height
+   * - 0.001 s
+     - 8 s
+     - some minutes
+     - 6 µm
+   * - 0.01 s
+     - 0.6 s
+     - 26 s
+     - 1 mm
+   * - 0.1 s
+     - 0.1 s
+     -
+     - 1.2 m
+
+Most of the 1.2 m comes from mass and thrust, which are held during a step whatever the integrator.
+
 Manifold, tumbling brick with steps of 0.1 s:
 
 .. list-table::
@@ -232,4 +258,6 @@ Order of work
 #. The three concepts, ``Options`` in the integrators, stepper and simulators.
 #. Estimate, limits and the warning.
 #. The manifold test over all integrators.
-#. The rocket and its FMU name their integrator.
+#. The rocket, its FMU and the filter study on DOP853.
+
+All done on 2027-01-02. ``tests/RigidBody/test_IntegratorManifold.cpp`` holds the manifold and estimate tests.

@@ -489,7 +489,7 @@ def plot_trajectory_3d(t, sim_df, ref_df, out_dir, dpi, fmt, show,
                  f"  ({(alt_ae[-1]-alt_ref2[-1])/alt_ref2[-1]*100:+.2f} %)\n"
                  "The two NASA implementations differ by "
                  f"{abs(alt_ref[-1]-alt_ref2[-1])/1000:.0f} km at t = 200 s; Aetherion lies between them.\n")
-    note += "dt = 0.001 s, Radau IIA RKMK"
+    note += "dt = 0.001 s, DOP853 on SE(3)"
     fig.text(0.02, 0.02, note, fontsize=8, color="#374151",
              bbox=dict(boxstyle="round,pad=0.4", facecolor="white",
                        edgecolor="#D1D5DB", alpha=0.9))

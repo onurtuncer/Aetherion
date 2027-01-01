@@ -9,6 +9,7 @@ add_executable(
   test_AerodynamicWrench.cpp
   test_GravitationalWrench.cpp
   test_ExplicitStepper.cpp
+  test_IntegratorManifold.cpp
   test_SE3StateInit.cpp
   test_Config.cpp
   test_SpatialInertiaContract.cpp

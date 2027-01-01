@@ -236,7 +236,8 @@ namespace Aetherion::Examples::CircleNorthPole {
             .latitude_rad = s2.latitude_rad,
             .longitude_rad = s2.longitude_rad,
             .converged = res.converged,
-            .residual = res.residual_norm,
+            .residual = ODE::RKMK::ResidualNorm(res),
+            .error_over_limit = ODE::RKMK::ErrorOverLimit(res),
         };
     }
 

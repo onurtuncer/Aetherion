@@ -60,8 +60,8 @@ The simulation composes four physics policies into a single ``VectorField``:
 
    using Stepper = RigidBody::SixDoFStepper<TwoStageRocketVF>;
 
-All four policies are evaluated at every stage evaluation of the Radau IIA
-RKMK integrator.  The mass properties (inertia matrix, CG offset) and
+All four policies are evaluated at every stage of the explicit
+DOP853 integrator.  The mass properties (inertia matrix, CG offset) and
 propulsion state (thrust, mass flow rate) are refreshed once per integration
 *step* using a zero-order-hold (ZOH) scheme.
 
@@ -781,7 +781,7 @@ Per-Step Integration Loop
 -------------------------
 
 The ``TwoStageRocketSimulator`` employs a **zero-order-hold (ZOH)** scheme to
-couple the variable-mass state with the fixed-structure Radau IIA RKMK
+couple the variable-mass state with the DOP853
 integrator.  The sequence for each time step of size :math:`h` is:
 
 1. **Propulsion query** — evaluate ``twostage_prop.dml`` at the current
@@ -797,9 +797,8 @@ integrator.  The sequence for each time step of size :math:`h` is:
 
 3. **Integration** — advance the 13-component ODE state
    :math:`(\mathbf{q},\,\mathbf{p},\,\boldsymbol{\nu}_B,\,m)` by one step
-   :math:`h` using the 3-stage Radau IIA RKMK integrator.  The VectorField
-   is evaluated multiple times per step (6 function evaluations for a
-   3-stage implicit Runge-Kutta method) but the inertia and propulsion
+   :math:`h` using the explicit DOP853 integrator (order 8).  The VectorField
+   is evaluated 12 times per step but the inertia and propulsion
    parameters are held **constant** throughout the step (ZOH).
 
 4. **Fuel advance** — call ``RocketStageModel::advance(h, mdot)`` to
@@ -995,15 +994,16 @@ reference CSV cadence:
        --timeStep       0.001               \
        --writeInterval  100
 
-The run takes some minutes, most of them for the derivatives of the implicit integrator.  The flight is not stiff, and
-the explicit one gives the same answer to 1 mm at Δt = 0.01 s in 1/47 of the time.  The
-simulator takes it as a template argument:
+The run takes some seconds.  The flight is not stiff, so the simulator uses the explicit DOP853.  With the implicit
+Radau IIA the flight is the same to 0.01 mm at Δt = 0.001 s and takes some minutes.  At Δt = 0.01 s DOP853 still agrees
+with it to 1 mm, at 0.1 s it ends 1.2 m higher, and no step is poor (:doc:`../howto/choose_integrator`).  Another integrator is a template
+argument:
 
 .. code-block:: cpp
 
-   using Explicit = ODE::RKMK::Integrators::ExplicitDop853_RKMK_ProductSE3<
+   using Implicit = ODE::RKMK::Integrators::RadauIIA_RKMK_ProductSE3<
        RigidBody::KinematicsXiField, TwoStageRocketVF, 7>;
-   TwoStageRocketSimulator<7, Explicit> simulator(/* the same arguments */);
+   TwoStageRocketSimulator<7, Implicit> simulator(/* the same arguments */);
 
 The DML files are read from
 :file:`data/TwoStageRocket_S119_source/` at configure time and their absolute
@@ -1028,7 +1028,7 @@ directly:
                logFinalSummary()           print final altitude, speed, mass
 
    TwoStageRocketSimulator                (owns state directly — no ISimulator)
-       ├── SixDoFStepper<TwoStageRocketVF>   Radau IIA RKMK integrator
+       ├── SixDoFStepper<TwoStageRocketVF>   DOP853 integrator
        ├── RocketStageModel                  fuel tracker + DML engine wrapper
        │       ├── twostage_inertia.dml      mass properties interpolation
        │       └── twostage_prop.dml         thrust / mdot selection
@@ -1181,7 +1181,7 @@ end **17 km above** sim_06 with a **10.6°** pitch difference.  The reference
 envelope for this scenario is therefore about 1.7 × 10⁴ m wide — an order of
 magnitude wider than Aetherion's deviation from the closest run.
 
-Aetherion at :math:`\Delta t = 0.001\ \text{s}` (Radau IIA RKMK) ends at
+Aetherion at :math:`\Delta t = 0.001\ \text{s}` ends at
 **248 km**, between the two implementations.  The NASA TM recommends an integration time step of :math:`\Delta t \leq
 0.001\ \text{s}` for this scenario.
 

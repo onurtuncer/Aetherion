@@ -190,6 +190,9 @@ namespace Aetherion::Simulation {
         std::size_t failed_steps = 0;
         std::size_t stalled_steps = 0; // consecutive failures that left the clock where it was
         double t_current = 0.0;        // elapsed
+        std::size_t poor_steps = 0;
+        double worst_error = 0.0; // over its limit
+        double worst_time = 0.0;
 
         while (t_current < t_end - 1e-12)
         {
@@ -223,6 +226,22 @@ namespace Aetherion::Simulation {
                 stalled_steps = 0;
             }
 
+            // Reported, and the step stays as it was asked for (ADR-0024).
+            if (obs.error_over_limit > 1.0)
+            {
+                if (poor_steps == 0)
+                    AE_CORE_WARN(
+                        "Step {} is poor at t={:.6f} s: its estimated error is {:.3g} times the limit. "
+                        "Try a shorter step. Further ones are only counted.",
+                        step_count, obs.time_s, obs.error_over_limit);
+                ++poor_steps;
+                if (obs.error_over_limit > worst_error)
+                {
+                    worst_error = obs.error_over_limit;
+                    worst_time = obs.time_s;
+                }
+            }
+
             if (step_count % 10 == 0 || t_current >= t_end - 1e-12)
             {
                 constexpr double kToDeg = 180.0 / std::numbers::pi;
@@ -235,6 +254,8 @@ namespace Aetherion::Simulation {
         }
 
         AE_CORE_INFO("  Total steps : {}  (failed: {})", step_count, failed_steps);
+        if (poor_steps > 0)
+            AE_CORE_WARN("  Poor steps  : {}  (worst: {:.3g} times the limit, at t={:.6f} s)", poor_steps, worst_error, worst_time);
     }
 
 } // namespace Aetherion::Simulation

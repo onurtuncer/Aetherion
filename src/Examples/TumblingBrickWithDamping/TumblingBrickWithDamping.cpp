@@ -112,7 +112,8 @@ namespace Aetherion::Examples::TumblingBrickWithDamping {
             .latitude_rad = snap.latitude_rad,
             .longitude_rad = snap.longitude_rad,
             .converged = res.converged,
-            .residual = res.residual_norm,
+            .residual = ODE::RKMK::ResidualNorm(res),
+            .error_over_limit = ODE::RKMK::ErrorOverLimit(res),
         };
     }
 

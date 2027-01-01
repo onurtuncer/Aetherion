@@ -169,6 +169,13 @@ component of the integration stack:
      IS  [label="ISimulator\<VF, Snapshot, EuclidDim, IntegratorPolicy\>"
           fillcolor="#F0FDF4" color="#15803D" shape=component]
 
+     II  [label="«concept»\nImplicitIntegrator\<I, N\>"
+          fillcolor="#DBEAFE" color="#1D4ED8"]
+     DI  [label="«concept»\nDifferentiableIntegrator\<I, N\>"
+          fillcolor="#DBEAFE" color="#1D4ED8"]
+
+     RI -> II  [label="refined by" style=dashed]
+     RI -> DI  [label="refined by" style=dashed]
      RI -> IF  [label="subsumed by" style=dashed]
      KF -> IF  [label="XiField ctor" style=dashed]
      VF -> IF  [label="FField ctor" style=dashed]
@@ -176,7 +183,7 @@ component of the integration stack:
      SP -> IS  [label="wraps"]
    }
 
-The four concepts, in dependency order:
+The concepts, in dependency order (:ref:`adr-0024`):
 
 .. list-table::
    :header-rows: 1
@@ -191,13 +198,46 @@ The four concepts, in dependency order:
      - ``vf(t, g, x) → Matrix<Scalar,N,1>`` — Newton-Euler right-hand side on
        :math:`SE(3) \times \mathbb{R}^N`.
    * - ``RKMKIntegratorOnProductSE3<I, N, Scalar>``
-     - ``I::step(t0, g0, x0, h, opt) → StepResult``; ``StepResult`` exposes
-       ``{g1, x1, converged}``.
+     - ``step(t0, g0, x0, h, opt) → StepResult``; ``StepResult`` exposes
+       ``{g1, x1, converged}``. ``opt`` is of the integrator's own type ``I::Options``, which can be
+       default-constructed. ``converged`` means that the new state may be used. It does not judge accuracy.
    * - ``IntegratorFor<I, XiField, FField, N, Scalar>``
      - Combines ``RKMKIntegratorOnProductSE3`` **and**
        ``std::constructible_from<I, XiField, FField>``. This is the concept that
        gates the ``IntegratorPolicy`` template parameter of ``SixDoFStepper``
        and ``ISimulator``.
+   * - ``ImplicitIntegrator<I, N>``
+     - Refinement: the result also has ``iters`` and ``residual_norm``. Radau IIA.
+   * - ``DifferentiableIntegrator<I, N>``
+     - Refinement: ``linearize(t0, g0, x0, h, request, opt)`` exists. Radau IIA.
+       ``SixDoFStepper::linearize`` needs it.
+
+``ResidualNorm(result)`` and ``ErrorOverLimit(result)`` read those values from the result of any
+integrator, and give zero where it has none.
+
+**Options and the quality of a step:**
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 25 40
+
+   * - Integrator
+     - ``Options``
+     - In the result
+   * - ``RadauIIA_RKMK_ProductSE3``
+     - ``Core::NewtonOptions``
+     - ``iters``, ``residual_norm``
+   * - ``ExplicitDop853_RKMK_ProductSE3``
+     - ``Core::StepErrorLimits``
+     - ``pose_error`` [rad, m], ``state_error`` [rad/s, m/s, kg], ``error_over_limit``, ``poor``
+   * - ``ExplicitRK4_RKMK_ProductSE3``
+     - empty
+     - nothing more
+
+``StepErrorLimits`` are 1e-6 rad, 0.01 m, 1e-6 rad/s and 1e-4 m/s for one step. Mass has no limit
+unless ``mass_kg`` is set, and added states have none. ``error_over_limit`` is the largest estimate
+divided by its limit, and ``poor`` says that it is above 1. The integrator never changes the step.
+``Simulation::Application`` warns at the first poor step and counts them at the end.
 
 **Plugging in a custom integrator** — any type that satisfies
 ``IntegratorFor<I, KinematicsXiField, VF, N>`` can replace the default
@@ -211,11 +251,12 @@ Radau IIA scheme without changing any other part of the stack:
    public:
        using VecE      = Eigen::Matrix<double, N, 1>;
        using StepResult = /* ... */;
+       struct Options {};             // or Core::NewtonOptions, or a type of your own
 
        MyExplicitRKMK4(XiField xi, FField f);
        StepResult step(double t0, const SE3<double>& g0,
                        const VecE& x0, double h,
-                       const NewtonOptions& opt) const;
+                       const Options& opt) const;
    };
 
    // 2. Verify the concept at compile time (optional but recommended).
@@ -596,7 +637,7 @@ Increase ``EuclidDim`` to extend the Euclidean state (e.g. for Kalman-filter aug
 Pass a custom ``IntegratorPolicy`` to use an alternative integrator.
 
 ``TwoStageRocketSimulator<EuclidDim, IntegratorPolicy>`` uses the same parameters
-directly (without inheriting ``ISimulator``) because it requires mutable access
+directly, with ``ExplicitDop853_RKMK_ProductSE3`` as the default integrator. It does not inherit ``ISimulator`` because it requires mutable access
 to the state for the discontinuous staging mass drop.
 
 .. graphviz::
