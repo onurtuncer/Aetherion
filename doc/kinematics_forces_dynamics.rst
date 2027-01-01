@@ -188,6 +188,10 @@ Solving for acceleration:
      \mathbf{v}_B \times^{*}(\mathbf{I}_B\mathbf{v}_B)
    \right].
 
+The moment part of the bias contains :math:`\mathbf{v}\times m\mathbf{v}`, which is
+zero. ``VectorField`` leaves it out. Computed, it is a difference of two products of the
+size :math:`m|\mathbf{v}|^2`, and at orbital speed its rounding error acts as a torque.
+
 Component form:
 
 .. math::

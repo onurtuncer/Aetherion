@@ -389,6 +389,8 @@ untouched. ctest in `out/build/windows-release`: 760/760.
 
 - [x] Spherical-harmonic field (GEM-T1 to 8x8, ICGEM files), gravity policies
       that depend on time, gravity-gradient torque.
+- [x] Orbits with the explicit integrator of order 8 (DOP853); implicit steps
+      converge at orbital speed and keep their tape.
 - [ ] Sun and Moon with pinned ephemerides.
 - [ ] J2000 to the pole of date, Earth rotation angle from UTC.
 - [ ] First orbital NASA cases under ADR-0018: 2, then 3A, 3B, 8, 10.

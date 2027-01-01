@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <Aetherion/ODE/RKMK/Core/TapeParameters.h>
+
 namespace Aetherion::FlightDynamics {
 
     /// @brief Mass policy for a vehicle with constant mass (no propellant burn).
@@ -51,6 +53,17 @@ namespace Aetherion::FlightDynamics {
         S mdot(S /*t*/, S /*mass*/) const
         {
             return S(mdot_kgs);
+        }
+
+        /// @brief Tape parameters (ODE/RKMK/Core/TapeParameters.h): none.
+        template <class Visitor>
+        void forEachTapeParameter(const Visitor& /*visit*/) const noexcept
+        {}
+
+        /// @brief True when @p other has the same constants, bit for bit.
+        [[nodiscard]] bool tapeConstantsIdentical(const LinearBurnPolicy& other) const noexcept
+        {
+            return ODE::RKMK::Core::BitIdentical(mdot_kgs, other.mdot_kgs);
         }
     };
 

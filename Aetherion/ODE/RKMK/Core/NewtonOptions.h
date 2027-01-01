@@ -112,12 +112,12 @@ namespace Aetherion::ODE::RKMK::Core {
         /// @name Jacobian
         ///@{
         /// Read by the integrators that take the Jacobian from an AD tape. If
-        /// `false` (the default) the tape's Jacobian is CppAD's dense driver:
-        /// one first-order sweep of the tape per unknown. If `true` all
-        /// directions are carried through a single sweep, which costs a
-        /// fraction of the time and gives the same matrix (see
-        /// `detail::tape_jacobian` in Newton.h for what "the same" rests on).
-        bool jacobian_single_sweep = false;
+        /// `true` (the default) all directions are carried through a single
+        /// first-order sweep of the tape. If `false` the Jacobian is CppAD's
+        /// dense driver, one sweep per unknown, which gives the same matrix at
+        /// several times the cost (see `detail::tape_jacobian` in Newton.h for
+        /// what "the same" rests on).
+        bool jacobian_single_sweep = true;
         ///@}
 
         /// @name Failure behaviour

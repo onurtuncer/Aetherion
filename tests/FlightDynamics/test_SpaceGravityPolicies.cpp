@@ -138,6 +138,38 @@ TEST_CASE("WithGravityGradient: zero on a principal axis, inverse cube of the di
     CHECK(policy(pose(off, vertical), 1.0, 0.0).f(2) < 0.0);
 }
 
+TEST_CASE("Implicit stepper: every step of an orbit converges, on one tape", "[gravity][stepper]")
+{
+    using Gravity = WithGravityGradient<CentralGravityPolicy>;
+    using VF = RigidBody::VectorField<Gravity>;
+    using Stepper = RigidBody::SixDoFStepper<VF>;
+    static_assert(Stepper::Integrator::kKeepsTape);
+
+    RigidBody::InertialParameters ip{};
+    ip.mass_kg = 1000.0;
+    ip.Ixx = 500.0;
+    ip.Iyy = 12250.0;
+    ip.Izz = 12250.0;
+    const Gravity gravity{ .base = {}, .inertia_kg_m2 = Vector3d(500.0, 12250.0, 12250.0).asDiagonal() };
+    const Stepper stepper(VF(ip, gravity));
+    int tapes = 0;
+    for (const double h : { 0.01, 0.1, 1.0, 10.0 }) {
+        RigidBody::StateD s{};
+        s.g = pose(someAttitude(), kPosition);
+        s.nu_B << 0.0, -0.00113, 0.0, s.g.R.transpose() * kVelocity;
+        s.m = ip.mass_kg;
+        for (int k = 0; k < 200; ++k) {
+            const auto res = stepper.step(k * h, s, h);
+            CAPTURE(h, k, res.residual_norm);
+            REQUIRE(res.converged);
+            REQUIRE(res.iters <= 4);
+            tapes += res.tapes_recorded;
+            s = Stepper::unpack(res);
+        }
+    }
+    CHECK(tapes == 1);
+}
+
 TEST_CASE("SphericalHarmonicGravityPolicy: an orbit keeps its Jacobi integral", "[gravity][stepper]")
 {
     // In a field that turns at a constant rate, energy is not conserved but
