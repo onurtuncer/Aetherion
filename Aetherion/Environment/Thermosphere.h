@@ -168,7 +168,7 @@ namespace Aetherion::Environment {
     template <class S>
     ThermosphereState<S> MarshallThermosphere::evaluate(const Vec3<S>& ecef, const S& t) const
     {
-        using detail::ArcSine, detail::ArcTangent, detail::ArcTangent2, detail::Cosine, detail::Exponential,
+        using detail::ArcSine, detail::ArcTangent, detail::Cosine, detail::Exponential,
             detail::Maximum, detail::Minimum, detail::Power, detail::SelectLess, detail::Sine, detail::SquareRoot;
         constexpr double ln10 = std::numbers::ln10;
         constexpr double tiny = 1e-30; // keeps the derivative of a root finite at zero
@@ -179,12 +179,14 @@ namespace Aetherion::Environment {
             return log(v) / std::numbers::ln10;
         };
 
-        // Geodetic latitude by Bowring's formula, then the height along the normal.
+        // Geodetic latitude by Bowring's formula, then the height along the normal. The distance from the axis is
+        // kept above zero, so an arc tangent of one argument will do. That of two divides by both, and on the equator
+        // one is zero.
         constexpr double a = WGS84::kSemiMajorAxis_m, e2 = WGS84::kEccentricitySq;
         constexpr double b = a * (1.0 - WGS84::kFlattening), ep2 = e2 / (1.0 - e2);
         const S p = SquareRoot(S((ecef[0] * ecef[0]) + (ecef[1] * ecef[1]) + 1e-6));
-        const S beta = ArcTangent2(S(ecef[2] * a), S(p * b));
-        const S latitude = ArcTangent2(S(ecef[2] + (ep2 * b * cube(Sine(beta)))), S(p - (e2 * a * cube(Cosine(beta)))));
+        const S beta = ArcTangent(S(ecef[2] * a / (p * b)));
+        const S latitude = ArcTangent(S((ecef[2] + (ep2 * b * cube(Sine(beta)))) / (p - (e2 * a * cube(Cosine(beta))))));
         const S sinLat = Sine(latitude), cosLat = Cosine(latitude);
         const S altitude = (p * cosLat) + (ecef[2] * sinLat) - (a * SquareRoot(S(1.0 - (e2 * sinLat * sinLat))));
         if constexpr (std::is_same_v<S, double>) {
