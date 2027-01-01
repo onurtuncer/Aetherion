@@ -30,7 +30,6 @@ Flight Dynamics with Spatial Vector Algebra
    :caption: Start here
 
    intro
-   software_impl
 
 .. toctree::
    :maxdepth: 2
@@ -43,7 +42,6 @@ Flight Dynamics with Spatial Vector Algebra
    :caption: How-to guides
 
    examples/index
-   codegen
    howto/use_installed_package
    howto/build_without_dynamics
    howto/measure_performance
@@ -61,35 +59,44 @@ Flight Dynamics with Spatial Vector Algebra
    howto/add_drag_in_orbit
    howto/fly_f16_with_px4_probe
    howto/add_px4_airframe
+   howto/replay_flight_log
+   howto/tune_filter
+   howto/generate_filter_code
 
 .. toctree::
    :maxdepth: 2
    :caption: Reference
 
    api
+   build_options
    fmus
    px4_bridge
    px4_measurement_contract
    benchmarks
+   replay_log_contract
+   codegen
+   nomenclature
    frames_notation
    unified_notation
    aero_wind_policies
    gravity_models
    daveml
-   appendices
 
 .. toctree::
    :maxdepth: 2
    :caption: Explanation
 
+   software_impl
    sva_basics
    kinematics_forces_dynamics
    launch_initialization
    space_environment
+   appendices
    product_manifolds
    group_exp_log
    rkmk
    sensor_fusion
+   codegen_case_study
    fmu_signal_paths
    px4_sitl
    adr/index

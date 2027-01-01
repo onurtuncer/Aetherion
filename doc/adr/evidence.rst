@@ -88,10 +88,10 @@ Implementation matrix
        campaigns, statistical and release gates.
 
 Detailed evidence and gaps
--------------------------
+---------------------------
 
 ADR-0001: Modular architecture
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 * src/CMakeLists.txt:17-52 creates a single STATIC/SHARED Aetherion
   target, links Eigen and CppAD and adds Coordinate, FlightDynamics,
@@ -120,7 +120,7 @@ DAG including a negative fixture. Preserve the numerical baseline
 and generated-artifact contract.
 
 ADR-0002: Frames and units
-~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 * :doc:`../frames_notation`, :doc:`../unified_notation` and
   :doc:`../sensor_fusion` define reference conventions.
@@ -201,7 +201,7 @@ branch audit, inactive expression safety, tape ownership and
 invalidation, qualified concurrency and optional-configuration CI.
 
 ADR-0005: Numerical precision
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 * tests/ODE/test_Scalar.cpp:100-129 covers series and threshold
   continuity.

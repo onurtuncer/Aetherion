@@ -110,7 +110,7 @@ Runge–Kutta for the :math:`\mathbb{R}^n` factors and multiplicative Runge–Ku
 for the :math:`\SO(3)` factors, but *in one unified framework*.
 
 A second number-line example: :math:`(\mathbb{R}_{>0}, \times)`
---------------------------------------------------------------
+---------------------------------------------------------------
 
 Now take the *multiplicative* group of positive real numbers:
 
