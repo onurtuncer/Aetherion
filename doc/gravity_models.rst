@@ -211,7 +211,8 @@ Thermosphere, Version 2.0 (NASA/TM-2002-211786).
        the moment about the origin. No other wind.
 
 The model is made for 90 km to 2500 km and continues above with the same formulas. Like other
-models of its kind it is good to about 15 %. Activity is constant over a run.
+models of its kind it is good to about 15 %. Activity is constant over a run. A third argument,
+``DayCount::WholeDaysFromOne``, counts the days as NASA's programs do, for comparisons with them.
 
 Density in kg/m³ on 20 November at 17° N, mean over the longitudes:
 
@@ -307,4 +308,4 @@ Verification
    * - Eight hours at 800 km with sunlight
      - SciPy with rays, 0.05 mm in steps of 2 s
 
-No result has been compared with NASA's histories of the orbital cases yet (:ref:`adr-0018`).
+NASA's 26 orbital check cases are in :doc:`examples/orbital_cases`.

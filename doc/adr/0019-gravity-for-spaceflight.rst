@@ -4,7 +4,7 @@
 ADR-0019: Gravity models for spaceflight
 ========================================
 
-:Status: Accepted, implemented except for the NASA comparisons (see `Implementation`_)
+:Status: Accepted, implemented, compared with the NASA cases (see `Implementation`_)
 :Date: 2026-12-31
 :Depends on: :ref:`adr-0002`, :ref:`adr-0004`, :ref:`adr-0018`
 
@@ -148,8 +148,9 @@ Evidence:
   The same script gives 13 mm for holding the matrix, so nothing else is left over.
 * Without precession and nutation the end is off by 1060 m.
 
-NASA's report says that polar motion is a constant in the cases and does not give it. A
-comparison has to find it; 0.2 arc seconds move the end by 1 m.
+NASA's report says that polar motion is a constant in the cases and does not give it. The
+comparison shows that it is zero: 0.2 arc seconds would move the end by 1 m, and cases 3 and 7
+agree to 12 mm without.
 
 2027-01-01, the fourth slice: ``VectorField`` gives every gravity policy the position of the
 centre of mass. The policies did not change.
@@ -162,7 +163,4 @@ Evidence:
 * Vehicles whose origin is their centre of mass, the F-16 at its reference loading among them, give
   the same results as before. The two-stage rocket ends 200 s of flight 0.8 m from where it did.
 
-Not done:
-
-#. The comparison with the NASA histories of cases 2, 3A, 3B, 4, 7, 8 and 10. No
-   orbital case is verified yet: the reference of case 4 above is our own.
+The comparison with NASA's histories is in :ref:`orbital_cases`.

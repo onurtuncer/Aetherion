@@ -48,6 +48,7 @@ run is used.
    f16_scenario_15
    f16_scenario_16
    two_stage_rocket
+   orbital_cases
 
 .. toctree::
    :maxdepth: 1

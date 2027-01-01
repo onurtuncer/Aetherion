@@ -4,7 +4,7 @@
 ADR-0018: NASA NESC orbital 6-DoF verification and coverage roadmap
 ===================================================================
 
-:Status: Proposed
+:Status: Accepted; all 26 cases compared at the full hours
 :Date: 2026-12-30
 :Depends on: :ref:`adr-0002`, :ref:`adr-0003`, :ref:`adr-0005`, :ref:`adr-0006`
 
@@ -146,6 +146,24 @@ Verification and acceptance
    counts as verified. Keep the denominator fixed at 26. Run small
    frame and physics tests on pull requests and the full available suite
    on scheduled and release builds. Flag lost coverage explicitly.
+
+Results
+-------
+
+2027-01-01: all 26 cases are flown by ``tests/Validation/Orbital`` on every pull request and agree
+with NASA's simulations. The numbers, the reading of them and the faults in the reference data are
+in :ref:`orbital_cases`.
+
+Tolerances are to the closest NASA simulation: 0.2 mm where all programs solve the same equations,
+20 mm with the gravity field, 10 mm for the burns, and 1.5 m with drag. The second closest must be no
+farther than NASA's simulations are from each other.
+
+Open before a case counts as *verified* in the sense above:
+
+* The reference data are an extract at the full hours (``data/Orbital_checkcases/README.md``). The
+  histories with a sample every minute are in NASA's archive, which could not be downloaded from the
+  machine where this was done. Peaks between the hours are not checked.
+* The comparison uses ``DOP853``. The implicit integrator was not run on these cases.
 
 Alternatives and consequences
 -----------------------------

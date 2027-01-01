@@ -175,7 +175,7 @@ notation for spatial transforms, keeping the frame algebra explicit and AD-frien
 
 ## Validated Examples
 
-Each example below runs an atmospheric check case from **NASA TM-2015-218675** (NESC 6-DOF flight simulation check cases). How closely it reproduces the reference runs -- per scenario, per quantity, and against the spread among the NASA implementations themselves, which for some scenarios exceeds Aetherion's difference from any one of them -- is tabulated in the [validation chapter](https://onurtuncer.github.io/Aetherion/examples.html); `scripts/checkpoint_tables.py` regenerates those tables from a run. (`EkfReplay`, a sensor-fusion tool, and [`IssOrbit`](src/Examples/IssOrbit/IssOrbit.cpp), the program of the orbit tutorial, are not check cases.)
+Each example below runs an atmospheric check case from **NASA TM-2015-218675** (NESC 6-DOF flight simulation check cases). How closely it reproduces the reference runs -- per scenario, per quantity, and against the spread among the NASA implementations themselves, which for some scenarios exceeds Aetherion's difference from any one of them -- is tabulated in the [validation chapter](https://onurtuncer.github.io/Aetherion/examples.html); `scripts/checkpoint_tables.py` regenerates those tables from a run. NASA's **26 orbital cases** are flown by a test, and agree with the closest NASA simulation to 12 mm after eight hours without drag and to 1 m with it ([results](doc/examples/orbital_cases.rst)). (`EkfReplay`, a sensor-fusion tool, and [`IssOrbit`](src/Examples/IssOrbit/IssOrbit.cpp), the program of the orbit tutorial, are not check cases.)
 
 | Example | Vehicle | Scenario |
 |---------|---------|----------|
