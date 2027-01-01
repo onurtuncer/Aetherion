@@ -21,7 +21,7 @@ Decision
 
 **Force.** ``Environment::SolarPressure`` is that of a sphere: along the line from the Sun, with the
 inverse square of the distance, times the visible fraction of the Sun. A coefficient and an area
-belong to the satellite.
+belong to the satellite. It acts at one fixed point of the body, by default the origin.
 
 **Shadow.** ``Environment::SunlitFraction`` takes the Sun and the Earth as two disks in the sky of
 the satellite and computes the area that they share, as in Montenbruck and Gill. It covers the

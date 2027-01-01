@@ -33,6 +33,9 @@ Without drag, the base is ``FlightDynamics::ZeroAeroPolicy``.
 ``cr`` is 1 for a black satellite and at most 2 for a mirror that faces the Sun; 1.3 is a usual
 value. ``area_m2`` is the area that the Sun sees.
 
+The light presses at the body origin. To have its torque, set ``.point_m`` to the point where it
+acts, from the origin in body axes. The drag in ``base`` has its own point.
+
 Choose the step
 ---------------
 
