@@ -397,7 +397,7 @@ untouched. ctest in `out/build/windows-release`: 760/760.
 - [ ] First orbital NASA cases under ADR-0018: 2, 4, 7, then 3A, 3B, 8, 10. Needs
       NASA's `Orbital_checkcases.zip`.
 - [x] Gravity at the centre of mass when it is not the body origin.
-- [ ] Drag and sunlight at a point other than the body origin.
+- [x] Drag and sunlight at a point other than the body origin.
 
 ## ADR-0020: thermosphere and drag in orbit (done 2027-01-01)
 
@@ -405,7 +405,7 @@ untouched. ctest in `out/build/windows-release`: 760/760.
 - [x] Compared with NASA's JEOD: 0.8 %, or 0.08 % with its count of the days.
 - [ ] NASA cases 5, 6, 9 and FULL; they need `Orbital_checkcases.zip`.
 - [x] Solar radiation pressure (ADR-0021).
-- [ ] Light reflected by the Earth; panels with their own attitude and their torque.
+- [ ] Light reflected by the Earth; panels with their own attitude.
 
 ## ADR-0015: indexed DAVE-ML engine (done 2026-12-31)
 

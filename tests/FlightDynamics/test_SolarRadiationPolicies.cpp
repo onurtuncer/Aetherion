@@ -123,9 +123,81 @@ TEST_CASE("WithSolarRadiation: another area, Sun or epoch is another tape", "[su
     b.cr = 1.4;
     CHECK_FALSE(a.tapeConstantsIdentical(b));
     b = a;
+    b.point_m.x() = 1.0;
+    CHECK_FALSE(a.tapeConstantsIdentical(b));
+    b = a;
     b.epoch_s += 1.0;
     CHECK_FALSE(a.tapeConstantsIdentical(b));
     b = a;
     b.sun = light().sun;
     CHECK_FALSE(a.tapeConstantsIdentical(b));
+}
+
+TEST_CASE("Drag and sunlight: a moment about the origin from where they act", "[sunlight][drag][point]")
+{
+    const Vector3d point(0.5, -1.5, 2.0);
+    auto s = start();
+    s.g.p = -s.g.p; // in the Sun
+    s.nu_B.head<3>() << 0.001, 0.002, -0.001;
+
+    auto lit = light();
+    lit.point_m = point;
+    const auto air = std::make_shared<const Environment::MarshallThermosphere>(
+        Environment::SolarActivity{ .f107 = 128.8, .f107Mean = 128.8, .ap = 15.7 },
+        std::chrono::sys_days{ std::chrono::year{ 2007 } / 11 / 20 });
+    const auto check = [&](const auto& policy) {
+        const auto w = policy(s.g, s.nu_B, 1000.0, 100.0);
+        const Vector3d force = w.f.template tail<3>();
+        CHECK(force.norm() > 1e-7);
+        CHECK((w.f.template head<3>() - point.cross(force)).norm() < 1e-15 * point.norm());
+    };
+    check(lit);
+    check(ThermosphereDragPolicy(air, 2.0, 20.0, BodyOrientation{}, point));
+}
+
+TEST_CASE("Drag and sunlight: the flight does not depend on where the body origin is", "[sunlight][drag][point][stepper]")
+{
+    // A satellite whose panels are 2 m from its centre of mass, with its origin at the centre of mass and elsewhere.
+    // Air and light turn it, and the two runs must turn alike.
+    using Surface = WithSolarRadiation<ThermosphereDragPolicy>;
+    using Field = RigidBody::VectorField<CentralGravityPolicy, Surface>;
+    using Stepper = RigidBody::SixDoFStepper<Field, 7,
+        ODE::RKMK::Integrators::ExplicitDop853_RKMK_ProductSE3<RigidBody::KinematicsXiField, Field, 7>>;
+    const auto air = std::make_shared<const Environment::MarshallThermosphere>(
+        Environment::SolarActivity{ .f107 = 128.8, .f107Mean = 128.8, .ap = 15.7 },
+        std::chrono::sys_days{ std::chrono::year{ 2007 } / 11 / 20 });
+    const Vector3d panels(0.3, 2.0, -0.2);
+
+    const auto fly = [&](const Vector3d& c, double strength) {
+        RigidBody::InertialParameters ip{};
+        ip.mass_kg = 1000.0;
+        ip.Ixx = 500.0;
+        ip.Iyy = 700.0;
+        ip.Izz = 900.0;
+        ip.xbar_m = c.x();
+        ip.ybar_m = c.y();
+        ip.zbar_m = c.z();
+        const auto sun = light();
+        const Surface surface{ .base = ThermosphereDragPolicy(air, 2.2, 20.0 * strength, BodyOrientation{}, panels + c),
+            .sun = sun.sun,
+            .epoch_s = sun.epoch_s,
+            .cr = 1.3,
+            .area_m2 = 20.0 * strength,
+            .point_m = panels + c };
+        const Stepper stepper(Field(ip, CentralGravityPolicy{}, surface));
+        auto s = start();
+        s.g.p = Vector3d(-6778137.0, 0.0, 0.0) - (s.g.R * c);
+        s.nu_B.head<3>() << 0.0, 0.001, 0.0;
+        s.nu_B.tail<3>() = (s.g.R.transpose() * Vector3d(0.0, -7668.0, 0.0)) - Vector3d(s.nu_B.head<3>()).cross(c);
+        for (int k = 0; k < 360; ++k) s = Stepper::unpack(stepper.step(k * 10.0, s, 10.0));
+        s.g.p += s.g.R * c;
+        return s;
+    };
+    const auto at = fly(Vector3d::Zero(), 1.0);
+    const auto away = fly(Vector3d(1.0, -0.7, 0.4), 1.0);
+    const auto none = fly(Vector3d::Zero(), 0.0);
+    CAPTURE((at.g.p - away.g.p).norm(), (at.g.R - away.g.R).norm(), (at.g.R - none.g.R).norm());
+    CHECK((at.g.p - away.g.p).norm() < 1e-5);
+    CHECK((at.g.R - away.g.R).norm() < 1e-7);
+    CHECK((at.g.R - none.g.R).norm() > 0.1); // the torque matters
 }

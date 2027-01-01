@@ -28,8 +28,9 @@ namespace Aetherion::FlightDynamics {
     /// @brief Drag of a satellite in the thermosphere, against air that turns with
     ///        the Earth.
     ///
-    /// The pose is inertial. The force is at the body origin and has no moment, as
-    /// for DragOnlyAeroPolicy; put the origin at the centre of mass.
+    /// The pose is inertial. The force acts at one fixed point of the body, the
+    /// centre of pressure, with the density and the velocity of that point. The
+    /// wrench is about the body origin, as the equations of motion need it.
     class ThermosphereDragPolicy
     {
     public:
@@ -37,11 +38,13 @@ namespace Aetherion::FlightDynamics {
         /// @param cd           Drag coefficient, about 2.2 for a compact satellite.
         /// @param area_m2      Area it refers to.
         /// @param orientation  The Earth, as in the gravity policy of the run.
+        /// @param point_m      Centre of pressure from the body origin, body axes [m].
         ThermosphereDragPolicy(std::shared_ptr<const Environment::MarshallThermosphere> air, double cd, double area_m2,
-            BodyOrientation orientation)
+            BodyOrientation orientation, Eigen::Vector3d point_m = Eigen::Vector3d::Zero())
             : m_air(std::move(air))
             , m_cdA(cd * area_m2)
             , m_orientation(std::move(orientation))
+            , m_point(std::move(point_m))
         {
             if (!m_air) throw std::invalid_argument("ThermosphereDragPolicy: no atmosphere");
         }
@@ -49,16 +52,20 @@ namespace Aetherion::FlightDynamics {
         template <class S>
         Spatial::Wrench<S> operator()(const Math::Lie::SE3<S>& g, const Eigen::Matrix<S, 6, 1>& nu_B, S /*mass*/, S t) const
         {
-            const Eigen::Matrix<S, 3, 1> fixed = m_orientation.fixedFromInertial(t) * g.p;
+            const Eigen::Matrix<S, 3, 1> point = m_point.template cast<S>();
+            const Eigen::Matrix<S, 3, 1> at = g.p + (g.R * point);
+            const Eigen::Matrix<S, 3, 1> fixed = m_orientation.fixedFromInertial(t) * at;
             const S rho = m_air->evaluate(Environment::Vec3<S>{ fixed(0), fixed(1), fixed(2) }, t).density_kg_m3;
 
             const Eigen::Matrix<S, 3, 1> spin =
                 (m_orientation.rate_rad_s * m_orientation.poleFromInertial.row(2).transpose()).template cast<S>();
-            const Eigen::Matrix<S, 3, 1> v = nu_B.template tail<3>() - (g.R.transpose() * spin.cross(g.p));
+            const Eigen::Matrix<S, 3, 1> w_B = nu_B.template head<3>();
+            const Eigen::Matrix<S, 3, 1> v = nu_B.template tail<3>() + w_B.cross(point) - (g.R.transpose() * spin.cross(at));
+            const Eigen::Matrix<S, 3, 1> force =
+                v * (-0.5 * m_cdA * rho * Environment::detail::SquareRoot(S(v.squaredNorm() + 1e-30)));
 
             Spatial::Wrench<S> w{};
-            w.f.setZero();
-            w.f.template tail<3>() = v * (-0.5 * m_cdA * rho * Environment::detail::SquareRoot(S(v.squaredNorm() + 1e-30)));
+            w.f << point.cross(force), force;
             return w;
         }
 
@@ -70,13 +77,14 @@ namespace Aetherion::FlightDynamics {
         [[nodiscard]] bool tapeConstantsIdentical(const ThermosphereDragPolicy& other) const noexcept
         {
             return m_air == other.m_air && ODE::RKMK::Core::BitIdentical(m_cdA, other.m_cdA) &&
-                   m_orientation.identical(other.m_orientation);
+                   m_orientation.identical(other.m_orientation) && ODE::RKMK::Core::BitIdentical(m_point, other.m_point);
         }
 
     private:
         std::shared_ptr<const Environment::MarshallThermosphere> m_air;
         double m_cdA;
         BodyOrientation m_orientation;
+        Eigen::Vector3d m_point;
     };
 
     static_assert(AeroPolicy<ThermosphereDragPolicy>);

@@ -55,6 +55,21 @@ Give it to the equations of motion
 A drag coefficient of 2.2 is usual for a compact satellite. The area is the one that faces the
 flight; it does not change with the attitude.
 
+Say where the air presses
+-------------------------
+
+The force acts at the body origin unless you say otherwise. Give the centre of pressure from the
+origin in body axes as the last argument, and the drag turns the satellite too:
+
+.. code-block:: cpp
+
+   const Eigen::Vector3d centreOfPressure(0.3, 2.0, -0.2);   // metres
+   const FlightDynamics::ThermosphereDragPolicy drag(
+       air, 2.2, areaInSquareMetres, earth, centreOfPressure);
+
+If the origin is not the centre of mass and you want no torque, give the centre of mass here. The
+point is fixed in the body; it does not move when the satellite turns.
+
 Read the density alone
 ----------------------
 

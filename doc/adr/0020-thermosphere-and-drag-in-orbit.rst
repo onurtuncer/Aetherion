@@ -39,6 +39,10 @@ square root of the height. The error of the density is below 1e-7 up to 500 km a
 
 **Wind.** The air turns with the Earth and has no other wind.
 
+**Point.** The force acts at one fixed point of the body, by default the origin, with the density
+and the velocity there. A moving centre of pressure needs a model of the surfaces, which is another
+policy.
+
 **Limits.** Below 90 km ``double`` evaluations throw, and the integrators evaluate every step in
 ``double``. A step between this model and the US 1976 one is not made smooth: the two differ
 between 86 and 90 km, and no case needs the transition yet.
@@ -65,6 +69,9 @@ Evidence
   older formula for the Sun.
 * Eight hours of the ISS end 0.04 mm from an integration with SciPy and ERFA. Drag moves the end
   by 1270 m.
+* With drag and sunlight 2 m from the centre of mass, an hour of flight is the same to 1e-7 m and
+  3e-9 in attitude wherever the origin of the body axes is. Without their torque the attitude is
+  another one altogether.
 * One evaluation takes 0.75 µs (GCC 13 ``-O3``).
 
 For a comparison with NASA's histories the count of the days matters: 0.6 % of the density is

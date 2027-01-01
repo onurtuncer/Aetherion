@@ -205,9 +205,10 @@ Thermosphere, Version 2.0 (NASA/TM-2002-211786).
    * - ``evaluate(ecef, t)``
      - ``density_kg_m3``, ``temperature_K``, ``exosphericTemperature_K``. For ``double``, throws
        ``std::out_of_range`` below 90 km.
-   * - ``ThermosphereDragPolicy(air, cd, area_m2, orientation)``
-     - Force :math:`-\tfrac12\rho\,C_D A\,|\mathbf v|\,\mathbf v` at the body origin, with the
-       velocity against air that turns with the Earth. No moment, no other wind.
+   * - ``ThermosphereDragPolicy(air, cd, area_m2, orientation, point_m)``
+     - Force :math:`-\tfrac12\rho\,C_D A\,|\mathbf v|\,\mathbf v` at ``point_m``, a fixed point of the
+       body (default: the origin), with its velocity against air that turns with the Earth, and
+       the moment about the origin. No other wind.
 
 The model is made for 90 km to 2500 km and continues above with the same formulas. Like other
 models of its kind it is good to about 15 %. Activity is constant over a run.
@@ -258,8 +259,9 @@ Sunlight
    * - ``SolarPressure(r, s)``
      - Force in N for each m² at a coefficient of 1, away from the Sun
    * - ``WithSolarRadiation<Base>``
-     - Adds ``cr * area_m2 * SolarPressure`` to an aerodynamic policy, at the body origin, without a
-       moment. Members ``base``, ``sun``, ``epoch_s``, ``cr``, ``area_m2``.
+     - Adds ``cr * area_m2 * SolarPressure`` to an aerodynamic policy, at ``point_m`` with its
+       moment about the origin. Members ``base``, ``sun``, ``epoch_s``, ``cr``, ``area_m2``,
+       ``point_m`` (default: the origin).
 
 Pressure at one astronomical unit: 1361 W/m² over the speed of light, 4.54e-6 N/m². Radius of the
 Sun 6.957e8 m. The Earth is a sphere of 6378137 m without air; the Moon casts no shadow; light from
