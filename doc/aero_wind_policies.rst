@@ -565,6 +565,11 @@ Policy Composition Summary
      - ✓
      - Earth rotation only
      - 3
+   * - ``ThermosphereDragPolicy`` (90 km and above, :doc:`gravity_models`)
+     - ✓
+     - ✗
+     - Earth rotation only
+     - orbits
    * - ``WindAwareDragPolicy<ZeroWind>``
      - ✓
      - ✗

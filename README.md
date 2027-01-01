@@ -80,6 +80,7 @@ See [`doc/sensor_fusion.rst`](doc/sensor_fusion.rst) and [`TODO-sensor-fusion.md
 - **Steady wind and Dryden turbulence (MIL-F-8785C)** on the F-16 and rocket plants, exposed as FMU ports
 - **WGS84 gravity model** with ECI/ECEF/geodetic coordinate conversions
 - **Spherical-harmonic gravity fields** for orbital flight: GEM-T1 to 8x8 or any static ICGEM model, with gravity-gradient torque, the **Sun and Moon** from JPL ephemerides, and the Earth's orientation in J2000 from UTC
+- **Thermosphere and drag in orbit**: NASA's Marshall Engineering Thermosphere from 90 km up, for any solar activity
 - **Branch-free formulations** designed for AD and Kalman filtering
 
 ### Aerodynamics & Propulsion

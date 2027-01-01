@@ -398,6 +398,13 @@ untouched. ctest in `out/build/windows-release`: 760/760.
       NASA's `Orbital_checkcases.zip`.
 - [ ] Gravity at the centre of mass when it is not the body origin.
 
+## ADR-0020: thermosphere and drag in orbit (done 2027-01-01)
+
+- [x] Marshall Engineering Thermosphere 2.0, without branches; drag policy.
+- [x] Compared with NASA's JEOD: 0.8 %, or 0.08 % with its count of the days.
+- [ ] NASA cases 5, 6, 9 and FULL; they need `Orbital_checkcases.zip`.
+- [ ] Solar radiation pressure, the next largest force above 600 km.
+
 ## ADR-0015: indexed DAVE-ML engine (done 2026-12-31)
 
 - [x] Indexed plan behind `DAVEMLAeroModel`: same bits, 12 times faster.

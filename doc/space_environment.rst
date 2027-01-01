@@ -2,11 +2,11 @@
 
 .. _space_environment:
 
-Gravity in orbit: what matters and why
-======================================
+Forces in orbit: what matters and why
+=====================================
 
 This page explains the models behind :doc:`gravity_models`. The decisions, with the
-alternatives that were rejected, are in :ref:`adr-0019`.
+alternatives that were rejected, are in :ref:`adr-0019` and :ref:`adr-0020`.
 
 How large each effect is
 ------------------------
@@ -35,6 +35,9 @@ On the orbit of the International Space Station, 390 km up:
    * - Sun and Moon
      - 1e-6
      - 26 m
+   * - Drag, average solar activity, 0.007 m² of :math:`C_DA` per kg
+     - 7e-7
+     - 1200 m
 
 and for errors in how the Earth stands:
 
@@ -57,6 +60,11 @@ and for errors in how the Earth stands:
 
 The second table is why J2000 axes need an orientation even for a short run: the pole has moved
 0.04 degrees since 2000, and the bulge with it.
+
+Drag is as small as the pull of the Moon and moves the satellite 40 times as far. The Moon
+pulls one way and then the other during a revolution. Drag always acts against the motion, so
+it takes energy away all the time. The orbit shrinks, the satellite runs ahead, and the
+distance grows with the square of the time.
 
 Why gravity needs the time
 --------------------------
@@ -114,10 +122,32 @@ the Earth almost equally, and only the difference, 5e-7 at most, changes the orb
 Earth. Computed as it stands, that difference of two nearly equal numbers loses four digits.
 ``ThirdBodyGravity`` uses a rearrangement by Battin that never subtracts them.
 
+Why the density is so uncertain
+-------------------------------
+
+The air above 200 km is heated by the extreme ultraviolet of the Sun, and hot air reaches
+higher. At 400 km the density is 20 times larger at solar maximum than at minimum, and by day
+twice that of the night. At 200 km the same factors are 2 and 1.2.
+
+The heating cannot be measured from the ground. Models use the radio flux at 10.7 cm in its
+place, which comes from the same active regions, and ``ap`` for the heat that magnetic storms
+bring. That is why they are good to 15 % and no better, whatever the quality of the arithmetic.
+For the orbit above, 15 % of the density is 190 m after eight hours, more than every other
+error on this page together. Leave digits out of a comparison with reality, and keep them in a
+comparison with another program.
+
+One set of equations for all layers
+-----------------------------------
+
+The model has layers: mixed air to 105 km, gases that separate by weight above, other formulas
+from 125, 170, 440 and 500 km. Written with ``if``, a tape that was recorded at 400 km would
+still use the formulas for 400 km at 150 km. Here every integral is clamped to its layer, and a
+choice between two values is an operation that the tape makes again each time. One tape is
+therefore right from 90 km up.
+
 Older models on purpose
 -----------------------
 
 IAU 1976 and 1980 have been replaced by IAU 2006/2000A. NASA's JEOD, one of the tools behind the orbital
 check cases, uses the older ones, and in a comparison the models must be the same. In low orbit the
-difference is 0.16 m after eight hours, far below what is left out otherwise: drag, solar
-pressure, and the terms of the field above degree 8.
+difference is 0.16 m after eight hours, far below the uncertainty of the drag.

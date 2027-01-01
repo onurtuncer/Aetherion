@@ -354,7 +354,8 @@ four policy types.  Each policy must satisfy the corresponding C++20 concept:
        ``WithThirdBodies<Base>``
    * - ``AeroPolicy``
      - ``Wrench<S> operator()(const SE3<S>&, const Matrix<S,6,1>&, S mass, S t) const``
-     - ``ZeroAeroPolicy``
+     - ``ZeroAeroPolicy``, ``DragOnlyAeroPolicy``, ``BrickDampingAeroPolicy``,
+       ``WindAwareDragPolicy<Wind>``, ``ThermosphereDragPolicy``
    * - ``PropulsionPolicy``
      - same as ``AeroPolicy``
      - ``ZeroPropulsionPolicy``, ``ConstantThrustPolicy``
@@ -506,6 +507,8 @@ Atmospheric models, gravity acceleration models, and WGS-84 geodetic constants.
   ``ReadEphemerisArcs``, ``EphemerisTime`` (from UTC), and ``ThirdBodyGravity(r, s, mu)``.
 * **Earth orientation** — ``ComputeEarthOrientation``: precession, nutation, sidereal time and
   polar motion at a UTC time, from J2000 to ECEF.
+* **Thermosphere** — ``MarshallThermosphere``: density and temperature from 90 km up, for
+  given solar activity (:doc:`howto/add_drag_in_orbit`).
 * **World Magnetic Model** — ``WorldMagneticField_NED_nT(lat, lon, alt, year)``,
   WMM2025 to degree 12, checked against NOAA's 100 reference values. Valid from
   2025.0 to 2030.0; it throws outside that window and at the poles.

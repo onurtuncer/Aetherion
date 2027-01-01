@@ -9,6 +9,7 @@
 #pragma once
 
 #include <cmath>
+#include <type_traits>
 
 namespace Aetherion::Environment::detail {
 
@@ -70,6 +71,29 @@ namespace Aetherion::Environment::detail {
     {
         using std::asin;
         return asin(x);
+    }
+
+    /// @brief @p a where @p x < @p y, @p b elsewhere. On a tape the choice is
+    ///        made again at every replay, so it is no branch.
+    template <class S>
+    inline S SelectLess(const S& x, const S& y, const S& a, const S& b)
+    {
+        if constexpr (std::is_arithmetic_v<S>)
+            return x < y ? a : b;
+        else
+            return CondExpLt(x, y, a, b);
+    }
+
+    template <class S>
+    inline S Minimum(const S& a, const S& b)
+    {
+        return SelectLess(a, b, a, b);
+    }
+
+    template <class S>
+    inline S Maximum(const S& a, const S& b)
+    {
+        return SelectLess(a, b, b, a);
     }
 
 } // namespace Aetherion::Environment::detail

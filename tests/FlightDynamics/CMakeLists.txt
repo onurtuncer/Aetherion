@@ -116,4 +116,12 @@ if(AETHERION_WITH_AD)
   target_link_libraries(test_space_gravity PRIVATE Aetherion Catch2::Catch2WithMain Eigen3::Eigen)
 
   catch_discover_tests(test_space_gravity)
+
+  add_executable(test_space_drag test_SpaceDragPolicies.cpp)
+
+  target_compile_options(test_space_drag PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+
+  target_link_libraries(test_space_drag PRIVATE Aetherion Catch2::Catch2WithMain Eigen3::Eigen)
+
+  catch_discover_tests(test_space_drag)
 endif()

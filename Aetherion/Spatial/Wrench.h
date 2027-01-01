@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <Eigen/Core>
+
 namespace Aetherion::Spatial {
 
     /// @brief Spatial force (wrench) following Featherstone conventions.

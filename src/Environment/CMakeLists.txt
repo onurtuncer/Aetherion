@@ -12,4 +12,5 @@ target_sources(
   PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/EarthOrientation.cpp
           ${CMAKE_CURRENT_SOURCE_DIR}/Ephemeris.cpp
           ${CMAKE_CURRENT_SOURCE_DIR}/SphericalHarmonicGravity.cpp
+          ${CMAKE_CURRENT_SOURCE_DIR}/Thermosphere.cpp
           ${CMAKE_CURRENT_SOURCE_DIR}/WorldMagneticModel.cpp)
