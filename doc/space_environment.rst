@@ -75,6 +75,15 @@ The other terms are fixed to continents and ocean basins, which turn under the o
 Sun and the Moon move. A policy for them takes the time as a third argument. The older policies
 do not, and did not have to change.
 
+Five metres matter
+------------------
+
+Gravity falls by 3e-6 m/s² for every metre of height. For an aircraft nobody would notice. In orbit
+the error acts all the time, and the orbit answers to a wrong force with a wrong period: for a
+body whose origin is 5 m from its centre of mass, gravity taken at the origin puts it 50 m off
+after two hours. So gravity is always taken at the centre of mass, wherever the origin of the
+body axes is.
+
 Which time is it?
 -----------------
 

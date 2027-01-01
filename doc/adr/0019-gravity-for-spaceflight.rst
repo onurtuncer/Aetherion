@@ -90,10 +90,9 @@ Alternatives and consequences
 * *EGM2008 built in.* It is the better field. The NASA cases use GEM-T1, and a
   comparison with another field would measure the difference of the fields.
 
-The policy takes the position of the body origin for that of the centre of mass, as
-the existing ones do. For the ISS model, whose centre of mass is 5 m from its
-origin, that is an error of about 1e-5 m/s\ :sup:`2`. A verification case must
-therefore put the origin at the centre of mass until this is changed.
+The first slice took the position of the body origin for that of the centre of mass. For
+the ISS model, whose centre of mass is 5 m from its origin, that is an error of about
+1e-5 m/s\ :sup:`2`. The fourth slice below corrects it.
 
 Implementation
 --------------
@@ -151,6 +150,17 @@ Evidence:
 
 NASA's report says that polar motion is a constant in the cases and does not give it. A
 comparison has to find it; 0.2 arc seconds move the end by 1 m.
+
+2027-01-01, the fourth slice: ``VectorField`` gives every gravity policy the position of the
+centre of mass. The policies did not change.
+
+Evidence:
+
+* A tumbling body of 400 t was flown for two hours twice, with its origin at the centre of mass
+  and 5 m away. The two end 52 m apart with gravity at the origin and 1e-7 m with gravity at the
+  centre of mass.
+* Vehicles whose origin is their centre of mass, the F-16 at its reference loading among them, give
+  the same results as before. The two-stage rocket ends 200 s of flight 0.8 m from where it did.
 
 Not done:
 

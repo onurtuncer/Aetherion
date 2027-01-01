@@ -36,9 +36,12 @@
 // into W_ext must be about the body origin too. The aero and propulsion
 // policies return theirs about the origin already: the vehicle model's moment
 // reference centre, where the DAVE-ML moment coefficients are defined. The
-// gravity policy returns the wrench at the centre of mass, where gravity
-// acts (force m g in body axes, and a gravity-gradient torque if the model
-// has one); operator() moves it to the origin, adding the moment c x F. The
+// gravity policy is given the pose with its position at the centre of mass
+// and returns the wrench there, where gravity acts (force m g in body axes,
+// and a gravity-gradient torque if the model has one); operator() moves it to
+// the origin, adding the moment c x F. (Until 2027-01-01 the policy was given
+// the position of the origin, an error of 3e-6 m/s^2 for each metre of height
+// between the two.) The
 // moment used to be dropped, so a body at rest with its centre of mass off
 // the origin turned under gravity alone (second pre-DOI audit, finding N01).
 // The rocket example had its own transfer in RocketGravityPolicy; that
@@ -101,7 +104,7 @@ namespace Aetherion::RigidBody {
         Eigen::Matrix<double, 6, 6> M;                    ///< 6×6 spatial inertia about the body origin (body frame).
         Eigen::Matrix<double, 6, 6> M_inv;                ///< Inverse of @c M.
         double mass_kg{ 0.0 };                            ///< Mass @c M was built with [kg]; handed to the wrench policies.
-        Eigen::Vector3d com_m{ Eigen::Vector3d::Zero() }; ///< Centre of mass from the body origin, body frame [m]; the gravity wrench is moved from here to the origin.
+        Eigen::Vector3d com_m{ Eigen::Vector3d::Zero() }; ///< Centre of mass from the body origin, body frame [m]; gravity is evaluated and acts here.
 
         Gravity gravity;     ///< Gravity wrench policy instance; returns the wrench at the centre of mass.
         Aero aero;           ///< Aerodynamic wrench policy instance.
@@ -200,14 +203,19 @@ namespace Aetherion::RigidBody {
             // 1. External wrenches about the body origin, with the mass M was
             //    built with: gravity divided by M must give g, whatever the
             //    integrated mass state x(6) says (it only feeds the mass
-            //    policy below). The gravity policy returns its wrench at the
-            //    centre of mass, where the force acts; it is moved to the
-            //    origin here (moment c x F) so that it is about the same point
-            //    as M. The aero and propulsion wrenches are about the origin
-            //    already.
+            //    policy below). Gravity is evaluated where the centre of mass
+            //    is, acts there, and is moved to the origin (moment c x F) so
+            //    that it is about the same point as M. The aero and propulsion
+            //    wrenches are about the origin already.
             const S m = S(mass_kg);
-            const Eigen::Matrix<S, 3, 1> c = com_m.template cast<S>();
-            Spatial::Wrench<S> W_ext = Spatial::ShiftWrenchToNewPoint(FD::GravityWrench(gravity, g, m, t), c);
+            Spatial::Wrench<S> W_ext{};
+            if (com_m.isZero(0.0))
+                W_ext = FD::GravityWrench(gravity, g, m, t);
+            else {
+                const Eigen::Matrix<S, 3, 1> c = com_m.template cast<S>();
+                const Eigen::Matrix<S, 3, 1> at = g.p + (g.R * c);
+                W_ext = Spatial::ShiftWrenchToNewPoint(FD::GravityWrench(gravity, Math::Lie::SE3<S>{ g.R, at }, m, t), c);
+            }
             W_ext.f += aero(g, nu_B, m, t).f;
             W_ext.f += thrust(g, nu_B, m, t).f;
 

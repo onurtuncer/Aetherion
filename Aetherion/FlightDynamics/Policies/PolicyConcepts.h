@@ -84,7 +84,9 @@ namespace Aetherion::FlightDynamics {
     /// @code
     ///   Spatial::Wrench<S> operator()(const SE3<S>& g, S mass) const;
     /// @endcode
-    /// The returned wrench must be in the **body frame** with storage convention
+    /// The position in @c g is that of the **centre of mass**; the caller,
+    /// @c RigidBody::VectorField, puts it there. The returned wrench must be in
+    /// the **body frame** with storage convention
     /// @f$[M;\,F]@f$ (moment first, force last), and is the wrench **at the
     /// centre of mass**, where gravity acts: force @f$m\,\mathbf{g}@f$ and no
     /// moment (a gravity-gradient torque about the centre of mass, if the model

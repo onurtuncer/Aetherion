@@ -396,7 +396,8 @@ untouched. ctest in `out/build/windows-release`: 760/760.
 - [x] Tutorial, how-to guides, reference and explanation for orbits.
 - [ ] First orbital NASA cases under ADR-0018: 2, 4, 7, then 3A, 3B, 8, 10. Needs
       NASA's `Orbital_checkcases.zip`.
-- [ ] Gravity at the centre of mass when it is not the body origin.
+- [x] Gravity at the centre of mass when it is not the body origin.
+- [ ] Drag and sunlight at a point other than the body origin.
 
 ## ADR-0020: thermosphere and drag in orbit (done 2027-01-01)
 

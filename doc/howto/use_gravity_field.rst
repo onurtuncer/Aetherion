@@ -61,8 +61,9 @@ Wrap the policy and give the inertia about the centre of mass:
        FlightDynamics::WithGravityGradient<FlightDynamics::SphericalHarmonicGravityPolicy>;
    const Gravity withTorque{.base = gravity, .inertia_kg_m2 = inertia, .mu = field->mu()};
 
-Put the body origin at the centre of mass in such a run. The field is evaluated at the
-origin.
+If the centre of mass is not the body origin, give its position in the
+``InertialParameters``. Gravity is evaluated and acts at the centre of mass. Drag and sunlight
+act at the origin, so with those put the origin there.
 
 Related guides
 --------------
