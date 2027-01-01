@@ -40,11 +40,11 @@ namespace Aetherion::FlightDynamics {
         /// @param orientation  The Earth, as in the gravity policy of the run.
         /// @param point_m      Centre of pressure from the body origin, body axes [m].
         ThermosphereDragPolicy(std::shared_ptr<const Environment::MarshallThermosphere> air, double cd, double area_m2,
-            BodyOrientation orientation, const Eigen::Vector3d& point_m = Eigen::Vector3d::Zero())
+            BodyOrientation orientation, Eigen::Vector3d point_m = Eigen::Vector3d::Zero())
             : m_air(std::move(air))
             , m_cdA(cd * area_m2)
             , m_orientation(std::move(orientation))
-            , m_point(point_m)
+            , m_point(std::move(point_m))
         {
             if (!m_air) throw std::invalid_argument("ThermosphereDragPolicy: no atmosphere");
         }
