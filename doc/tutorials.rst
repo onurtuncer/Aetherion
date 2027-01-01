@@ -20,6 +20,7 @@ with no choices to make on the way.
    tutorials/first_simulation
    tutorials/drag_and_wind
    tutorials/f16_trim
+   tutorials/first_orbit
 
 A further tutorial, replaying a recorded flight through the invariant EKF, is
 planned. It needs sensor logs from a Hemerion co-simulation run, which this
@@ -47,20 +48,25 @@ documentation by what the reader is trying to do:
    * - Tutorials
      - learn by doing
      - :doc:`tutorials/first_simulation`, :doc:`tutorials/drag_and_wind`,
-       :doc:`tutorials/f16_trim`
+       :doc:`tutorials/f16_trim`, :doc:`tutorials/first_orbit`
    * - How-to guides
      - get a specific task done
      - :doc:`examples/index` (run a validation case), :doc:`codegen`,
        :doc:`howto/use_installed_package`, :doc:`howto/build_without_dynamics`,
        :doc:`howto/regenerate_figures`, :doc:`howto/run_tests`,
        :doc:`howto/run_fmu`, :doc:`howto/daveml`,
-       :doc:`howto/fly_f16_with_px4_bridge`, :doc:`howto/add_px4_airframe`
+       :doc:`howto/fly_f16_with_px4_bridge`, :doc:`howto/add_px4_airframe`,
+       :doc:`howto/fly_f16_with_px4_probe`, :doc:`howto/build_without_ad`,
+       :doc:`howto/linearize_step`, :doc:`howto/measure_performance`,
+       :doc:`howto/choose_integrator`, :doc:`howto/use_gravity_field`,
+       :doc:`howto/set_earth_orientation`, :doc:`howto/add_sun_and_moon`
    * - Reference
      - look a fact up
-     - :doc:`api`, :doc:`fmus`, :doc:`px4_bridge`, :doc:`px4_measurement_contract`, notation and frames, models and policies
+     - :doc:`api`, :doc:`fmus`, :doc:`px4_bridge`, :doc:`px4_measurement_contract`,
+       :doc:`benchmarks`, :doc:`gravity_models`, notation and frames, models and policies
    * - Explanation
      - understand why
      - the mathematics (spatial algebra, Lie groups, RKMK, sensor fusion),
-       :doc:`px4_sitl` and the architecture decision records
+       :doc:`space_environment`, :doc:`px4_sitl` and the architecture decision records
 
 A new page should say which of the four it is, and keep to it.

@@ -79,7 +79,7 @@ See [`doc/sensor_fusion.rst`](doc/sensor_fusion.rst) and [`TODO-sensor-fusion.md
 - **US1976 Standard Atmosphere** (temperature, pressure, density, speed of sound), with ISA + dT and sea-level pressure offsets re-integrated hydrostatically
 - **Steady wind and Dryden turbulence (MIL-F-8785C)** on the F-16 and rocket plants, exposed as FMU ports
 - **WGS84 gravity model** with ECI/ECEF/geodetic coordinate conversions
-- **Spherical-harmonic gravity fields** for orbital flight: GEM-T1 to 8x8 or any static ICGEM model, with gravity-gradient torque, and the **Sun and Moon** from JPL ephemerides
+- **Spherical-harmonic gravity fields** for orbital flight: GEM-T1 to 8x8 or any static ICGEM model, with gravity-gradient torque, the **Sun and Moon** from JPL ephemerides, and the Earth's orientation in J2000 from UTC
 - **Branch-free formulations** designed for AD and Kalman filtering
 
 ### Aerodynamics & Propulsion
@@ -173,7 +173,7 @@ notation for spatial transforms, keeping the frame algebra explicit and AD-frien
 
 ## Validated Examples
 
-Each example below runs an atmospheric check case from **NASA TM-2015-218675** (NESC 6-DOF flight simulation check cases). How closely it reproduces the reference runs -- per scenario, per quantity, and against the spread among the NASA implementations themselves, which for some scenarios exceeds Aetherion's difference from any one of them -- is tabulated in the [validation chapter](https://onurtuncer.github.io/Aetherion/examples.html); `scripts/checkpoint_tables.py` regenerates those tables from a run. (`EkfReplay`, a sensor-fusion tool, is not a check case.)
+Each example below runs an atmospheric check case from **NASA TM-2015-218675** (NESC 6-DOF flight simulation check cases). How closely it reproduces the reference runs -- per scenario, per quantity, and against the spread among the NASA implementations themselves, which for some scenarios exceeds Aetherion's difference from any one of them -- is tabulated in the [validation chapter](https://onurtuncer.github.io/Aetherion/examples.html); `scripts/checkpoint_tables.py` regenerates those tables from a run. (`EkfReplay`, a sensor-fusion tool, and [`IssOrbit`](src/Examples/IssOrbit/IssOrbit.cpp), the program of the orbit tutorial, are not check cases.)
 
 | Example | Vehicle | Scenario |
 |---------|---------|----------|

@@ -90,3 +90,11 @@ target_compile_definitions(test_ephemeris PRIVATE "EPHEMERIS_DATA_DIR=\"${PROJEC
 target_link_libraries(test_ephemeris PRIVATE Aetherion::Environment Catch2::Catch2WithMain)
 
 catch_discover_tests(test_ephemeris)
+
+add_executable(test_earth_orientation test_EarthOrientation.cpp)
+
+target_compile_options(test_earth_orientation PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+
+target_link_libraries(test_earth_orientation PRIVATE Aetherion::Environment Catch2::Catch2WithMain Eigen3::Eigen)
+
+catch_discover_tests(test_earth_orientation)

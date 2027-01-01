@@ -328,3 +328,53 @@ TEST_CASE("WithThirdBodies: another Moon or epoch is another tape", "[gravity][t
     copy.bodies.back().mu_m3_s2 *= 2.0;
     CHECK_FALSE(policy.tapeConstantsIdentical(copy));
 }
+
+TEST_CASE("BodyOrientation::Earth: eight hours with every model end where an independent integration does", "[gravity][stepper][orientation]")
+{
+    // tests/Environment/data/earth_orientation_reference.py: GEM-T1, the Sun and the Moon, and a new matrix from
+    // ERFA at every evaluation. Here the Earth turns at a constant rate from the matrix of the start; the script
+    // gives 13 mm for that.
+    const Vector3d expected(-1255255.530756, -6089440.014718, 2656913.813528);
+    using Gravity = WithThirdBodies<SphericalHarmonicGravityPolicy>;
+    using VF = RigidBody::VectorField<Gravity>;
+    using std::chrono::year;
+    const auto bodies = sunAndMoon();
+    const auto orientation =
+        BodyOrientation::Earth(std::chrono::sys_days{ year{ 2007 } / 11 / 20 }, 33, { -0.469, 0.1, 0.2 });
+    const Gravity gravity{ .base = SphericalHarmonicGravityPolicy(std::make_shared<const Field>(Field::GemT1()), orientation),
+        .bodies = bodies.bodies,
+        .epoch_s = bodies.epoch_s };
+
+    RigidBody::InertialParameters ip{};
+    ip.mass_kg = 1000.0;
+    ip.Ixx = ip.Iyy = ip.Izz = 500.0;
+    const auto fly = [&](const auto& stepper, double h) {
+        RigidBody::StateD s{};
+        s.g = pose(someAttitude(), kPosition);
+        s.nu_B << 0.0, 0.0, 0.0, s.g.R.transpose() * kVelocity;
+        s.m = ip.mass_kg;
+        for (int k = 0; k * h < 28800.0; ++k) {
+            const auto res = stepper.step(k * h, s, h);
+            REQUIRE(res.converged);
+            s = std::decay_t<decltype(stepper)>::unpack(res);
+        }
+        return (s.g.p - expected).norm();
+    };
+    using Explicit = RigidBody::SixDoFStepper<VF, 7,
+        ODE::RKMK::Integrators::ExplicitDop853_RKMK_ProductSE3<RigidBody::KinematicsXiField, VF, 7>>;
+    const double withDop853 = fly(Explicit(VF(ip, gravity)), 30.0);
+    const double withRadau = fly(RigidBody::SixDoFStepper<VF>(VF(ip, gravity)), 10.0);
+    CAPTURE(withDop853, withRadau);
+    CHECK((withDop853 > 0.010 && withDop853 < 0.016));
+    CHECK(withRadau < 0.03);
+}
+
+TEST_CASE("BodyOrientation: polar motion is part of the tape", "[gravity][orientation]")
+{
+    const BodyOrientation a{};
+    BodyOrientation b{};
+    CHECK(a.identical(b));
+    b.fixedFromPole = Eigen::AngleAxisd(1e-6, Vector3d::UnitX()).toRotationMatrix();
+    CHECK_FALSE(a.identical(b));
+    CHECK((b.fixedFromInertial(100.0) - (b.fixedFromPole * a.fixedFromInertial(100.0))).norm() == 0.0);
+}

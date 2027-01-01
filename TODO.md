@@ -392,7 +392,8 @@ untouched. ctest in `out/build/windows-release`: 760/760.
 - [x] Orbits with the explicit integrator of order 8 (DOP853); implicit steps
       converge at orbital speed and keep their tape.
 - [x] Sun and Moon, from arcs of the JPL ephemerides (DE405 for the NASA epoch).
-- [ ] J2000 to the pole of date, Earth rotation angle from UTC.
+- [x] J2000 to the pole of date, Earth rotation angle from UTC, polar motion.
+- [x] Tutorial, how-to guides, reference and explanation for orbits.
 - [ ] First orbital NASA cases under ADR-0018: 2, 4, 7, then 3A, 3B, 8, 10. Needs
       NASA's `Orbital_checkcases.zip`.
 - [ ] Gravity at the centre of mass when it is not the body origin.
