@@ -5,6 +5,7 @@ out/*
 .vs/
 
 *.csv
+!/data/Orbital_checkcases/*.csv
 
 # Repo dump file (via Python script under /scripts)
 output.txt
