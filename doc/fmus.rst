@@ -749,7 +749,8 @@ TwoStageRocket
 Two-stage rocket ascent with a zero-order-hold per-step update of thrust,
 propellant flow and spatial inertia, plus a discontinuous mass drop at stage
 separation.  There are no control inputs: the vehicle flies an open-loop gravity
-turn from the initial pitch attitude.
+turn from the initial pitch attitude.  The air goes from the ground to space
+(:ref:`adr-0022`), with average solar activity above 90 km.
 
 Parameters
 ~~~~~~~~~~

@@ -260,7 +260,7 @@ From the ground to space
    * - Below the ellipsoid
      - Sea level
    * - 0 to 90 km
-     - US Standard Atmosphere 1976, standard day, no wind
+     - US Standard Atmosphere 1976, no wind
    * - 90 to 120 km
      - Both, mixed with the squared cosine of Earth-GRAM
    * - From 120 km
@@ -272,8 +272,10 @@ From the ground to space
 
    * - Name
      - Meaning
-   * - ``evaluate(ecef, t)``
+   * - ``evaluate(ecef, t, offsets)``
      - ``density_kg_m3``, ``temperature_K``, ``pressure_Pa``, ``speedOfSound_m_s``. Never throws.
+       ``offsets`` is optional: an ``AtmosphereOffsets`` for a day that is warmer or has another pressure at sea
+       level. It acts below 90 km and fades out to 120 km.
    * - ``GroundToSpaceDragPolicy(air, cd, area_m2, orientation, point_m)``
      - As ``ThermosphereDragPolicy``, at every altitude.
 

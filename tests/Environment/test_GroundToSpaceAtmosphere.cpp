@@ -68,6 +68,17 @@ TEST_CASE("GroundToSpaceAtmosphere: the standard atmosphere up to 90 km", "[atmo
         CHECK_THAT(s.temperature_K, WithinAbs(ref.T, 0.035));
         CHECK_THAT(s.speedOfSound_m_s, WithinRel(ref.a, 1e-6));
     }
+    // Another day, as far as US1976Atmosphere goes.
+    const AtmosphereOffsets cold{ .deltaT_K = -25.0, .deltaP_sl_Pa = 1200.0 };
+    for (int step = 0; step < 28; ++step) {
+        const double h = 3000.0 * step;
+        const auto s = air.evaluate(over(h), 0.0, cold);
+        const auto ref = US1976Atmosphere(h, cold);
+        CAPTURE(h);
+        CHECK_THAT(s.density_kg_m3, WithinRel(ref.rho, 2e-5));
+        CHECK_THAT(s.pressure_Pa, WithinRel(ref.p, 2e-5));
+    }
+    CHECK(air.evaluate(over(130e3), 0.0, cold).density_kg_m3 == air.evaluate(over(130e3), 0.0).density_kg_m3);
     CHECK(air.evaluate(over(-300.0), 0.0).density_kg_m3 == air.evaluate(over(-1.0), 0.0).density_kg_m3);
 
     struct Row

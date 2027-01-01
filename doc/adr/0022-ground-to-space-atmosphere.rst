@@ -80,7 +80,12 @@ Consequences
   0.03 % above.
 * ``MarshallThermosphere`` gives the pressure too, from the number of its particles.
 * ``ThermosphereDragPolicy`` and the new ``GroundToSpaceDragPolicy`` are the same template.
-* Steady winds and days that are not standard are not in this model.
+* Winds are not in this model. Days that are not standard are, in the lower one: ``AtmosphereOffsets``
+  as for ``US1976Atmosphere``, fading out with it from 90 to 120 km.
+* The two-stage rocket flies in it, in the example and in the FMU (:doc:`../examples/two_stage_rocket`). Its end
+  moves by 85 m. The published filter study keeps its old air.
+* On a tape the thermosphere doubles the time of an implicit step of the rocket. An explicit
+  integrator has no tape and does not notice.
 
 Evidence
 --------

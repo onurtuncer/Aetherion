@@ -40,7 +40,8 @@ Set-up
 
 * **Truth.** ``TwoStageRocketSimulator`` with the initial conditions and
   stage-2 timing of :doc:`two_stage_rocket`, 0 to 200 s, final altitude
-  247.7 km, 690 km from the pad. The attitude is the integrated rigid-body
+  247.7 km, 690 km from the pad. The air is ``US1976Atmosphere`` alone, in which the results
+  below were made. The attitude is the integrated rigid-body
   attitude: the largest rotation in a 10 ms step is
   :math:`5.1\times10^{-4}` rad. The altitude is within 0.14 km of NASA
   simulations 04 and 05 until stage-2 ignition and 3.8 km below them at 200 s;

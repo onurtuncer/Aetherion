@@ -608,5 +608,5 @@ Policy Composition Summary
    * - ``RocketAeroPolicy``
      - ✓ (DAVE-ML)
      - ✗
-     - Earth rotation + steady wind; ISA offsets
+     - Earth rotation + steady wind; ISA offsets; ground-to-space atmosphere (:doc:`gravity_models`)
      - 17, TwoStageRocket FMU

@@ -94,7 +94,13 @@ namespace Aetherion::Simulation {
         if constexpr (requires { aero.atmosphereOffsets(); }) {
             atmOffsets = aero.atmosphereOffsets();
         }
-        const auto atm = Env::US1976Atmosphere(alt_m, atmOffsets);
+        auto atm = Env::US1976Atmosphere(alt_m, atmOffsets);
+        if constexpr (requires { aero.spaceAtmosphere()->evaluate(r_ecef_arr, t, atmOffsets); }) {
+            if (aero.spaceAtmosphere()) {
+                const auto air = aero.spaceAtmosphere()->evaluate(r_ecef_arr, t, atmOffsets);
+                atm = { air.temperature_K, air.pressure_Pa, air.density_kg_m3, air.speedOfSound_m_s };
+            }
+        }
         snap.speedOfSound_m_s = atm.a;
         snap.airDensity_kg_m3 = atm.rho;
         snap.ambientPressure_Pa = atm.p;

@@ -525,8 +525,8 @@ and the dynamic pressure:
 
    \bar{q} = \tfrac{1}{2}\,\rho(h)\,V_T^2
 
-where :math:`\rho(h)` is the US Standard Atmosphere 1976 density at the
-current geocentric altitude :math:`h \approx \lVert\mathbf{r}\rVert - R_e`.
+where :math:`\rho(h)` is the density at the current geodetic altitude
+(*Atmosphere Model* below).
 
 **Aerodynamic angles**
 
@@ -815,9 +815,53 @@ integrator.  The sequence for each time step of size :math:`h` is:
 Atmosphere Model
 ----------------
 
-The aerodynamic policy uses the **US Standard Atmosphere 1976** to compute
-air density at the current altitude.  This is the same model used throughout
-the Aetherion validation suite.
+The rocket flies in ``Environment::GroundToSpaceAtmosphere`` (:ref:`adr-0022`):
+the **US Standard Atmosphere 1976** up to 90 km, the **Marshall Engineering
+Thermosphere** from 120 km, and a smooth mixture between.  The thermosphere has
+average solar activity (F10.7 = 128.8, ap = 15.7) on 20 November 2007, as in NASA's
+orbital check cases; Scenario 17 itself has no date.  Below 90 km, where the
+air decides the flight, no date enters.
+
+The NASA runs are no reference above 86 km.  Sims 04 and 05 have no air at all
+there, with zero density, temperature and speed of sound.  Sim 06 keeps the temperature of
+86 km and lets the density decay, as ``US1976Atmosphere`` does.
+
+.. list-table:: What the air above 86 km changes, against ``US1976Atmosphere`` (Δt = 0.01 s)
+   :header-rows: 1
+   :widths: 20 20 20 20 20
+
+   * - t [s]
+     - Altitude [km]
+     - Density, before → now [kg/m³]
+     - Altitude [m]
+     - Pitch [°]
+   * - 100
+     - 109
+     - 9.7e-8 → 1.1e-7
+     - 0.004
+     - −0.004
+   * - 131.8
+     - 138
+     - 4.7e-10 → 4.3e-9
+     - 0.007
+     - −0.016
+   * - 200
+     - 248
+     - 1.0e-18 → 7.1e-11
+     - −85
+     - −0.048
+
+The drag is far too small to matter.  The air turns the rocket a little during
+the coast, and the second stage then burns in a direction that is 0.016° lower.
+
+To fly in ``US1976Atmosphere`` alone, or in other solar activity, call ``setAtmosphere()`` on the
+simulator before the first step:
+
+.. code-block:: cpp
+
+   simulator.setAtmosphere(nullptr);   // US 1976 alone
+
+The layers of the lower model:
 
 .. list-table::
    :header-rows: 1
@@ -843,9 +887,7 @@ At the launch pad (sea level, 288.15 K):
    \rho_0 = 1.225\ \text{kg/m}^3, \qquad
    p_0    = 101\,325\ \text{Pa}
 
-The altitude used for the atmospheric query is the geocentric height
-:math:`h = \lVert\mathbf{r}\rVert - R_e`, consistent with the spherical
-approximation used in the NASA reference.
+The altitude is the geodetic height above the WGS-84 ellipsoid.
 
 Output Format
 -------------
@@ -953,6 +995,16 @@ reference CSV cadence:
        --timeStep       0.001               \
        --writeInterval  100
 
+The run takes some minutes, most of them for the derivatives of the implicit integrator.  The flight is not stiff, and
+the explicit one gives the same answer to 1 mm at Δt = 0.01 s in 1/47 of the time.  The
+simulator takes it as a template argument:
+
+.. code-block:: cpp
+
+   using Explicit = ODE::RKMK::Integrators::ExplicitDop853_RKMK_ProductSE3<
+       RigidBody::KinematicsXiField, TwoStageRocketVF, 7>;
+   TwoStageRocketSimulator<7, Explicit> simulator(/* the same arguments */);
+
 The DML files are read from
 :file:`data/TwoStageRocket_S119_source/` at configure time and their absolute
 paths are embedded into the binary via ``-DTWOSTAGE_INERTIA_FILE``,
@@ -1001,14 +1053,14 @@ S1 burnout (t = 37.4 s) and S2 ignition (t = 131.8 s).
    Side-by-side comparison of Aetherion vs. NASA Sim 06 for all key output
    quantities over the 200-second two-stage ascent.
 
-**Altitude** — :math:`h(t)` with phase markers (final 247.7 km; Sim 04 251.5 km, Sim 06 234.5 km):
+**Altitude** — :math:`h(t)` with phase markers (final 247.6 km; Sim 04 251.5 km, Sim 06 234.5 km):
 
 .. figure:: /_static/atmos17/altitudeMsl_m.png
    :alt: Altitude MSL comparison
    :align: center
    :width: 90%
 
-**Euler pitch angle** — gravity-turn nose-down rotation (final 19.0°; Sim 04 22.3°, Sim 06 12.2°):
+**Euler pitch angle** — gravity-turn nose-down rotation (final 18.9°; Sim 04 22.3°, Sim 06 12.2°):
 
 .. figure:: /_static/atmos17/eulerAngle_rad_Pitch.png
    :alt: Euler pitch angle comparison
@@ -1023,7 +1075,9 @@ S1 burnout (t = 37.4 s) and S2 ignition (t = 131.8 s).
    :width: 90%
 
 **Mach number** and **dynamic pressure** — show S1 max-q and the high-altitude
-near-vacuum regime after ~80 km:
+near-vacuum regime after ~80 km.  Above 86 km the Mach numbers part: the thermosphere is
+hot, about 900 K, and its sound is fast, while Sim 06 stays at 187 K.  Neither number has an effect
+on the flight there:
 
 .. figure:: /_static/atmos17/mach.png
    :alt: Mach number comparison
@@ -1071,8 +1125,8 @@ above ~70 km:
    :align: center
    :width: 90%
 
-**Atmospheric state** (US Standard Atmosphere 1976 — the model reaches its
-84.852 km ceiling during the coast and applies exponential decay above it):
+**Atmospheric state** (US Standard Atmosphere 1976 to 90 km, thermosphere from 120 km;
+Sim 06 stays at the temperature of 86 km):
 
 .. figure:: /_static/atmos17/ambientTemperature_K.png
    :alt: Ambient temperature comparison
@@ -1244,40 +1298,40 @@ Run with :math:`\Delta t = 0.001\ \text{s}`, ``--writeInterval 100``,
      - 138 479.1
      - 138 345.0
      - 138 238.7
-     - 25.42
+     - 25.41
      - 28.58
      - 24.72
      - 2 264.56
      - 2 267.03
      - 2 266.91
    * - 150 (S2 burn)
-     - 155 229.7
+     - 155 227.1
      - 154 455.7
      - 153 859.6
-     - 23.38
+     - 23.35
      - 27.21
      - 22.08
-     - 3 254.61
+     - 3 254.64
      - 3 097.49
      - 3 105.22
    * - 175 (S2 burn)
-     - 189 380.6
+     - 189 358.8
      - 189 142.4
      - 184 730.7
-     - 20.87
+     - 20.83
      - 25.09
      - 17.91
-     - 5 356.46
+     - 5 356.57
      - 5 072.55
      - 5 098.14
    * - 200 (end)
-     - 247 691.7
+     - 247 606.7
      - 251 450.8
      - 234 477.0
-     - 18.95
+     - 18.91
      - 22.26
      - 12.16
-     - 8 363.19
+     - 8 363.40
      - 8 335.71
      - 8 380.79
 
@@ -1303,11 +1357,11 @@ while Aetherion's stays constant (see *Known Modelling Differences*), and the
 NASA runs end 17 km and 10° apart from each other.  The final state at
 t = 200 s:
 
-* Altitude: **247.7 km** — −1.5 % against Sim 04 (251.5 km), +5.6 % against
+* Altitude: **247.6 km** — −1.5 % against Sim 04 (251.5 km), +5.6 % against
   Sim 06 (234.5 km); between the two.
 * TAS: **8 363 m/s** — +0.33 % against Sim 04 (8 336 m/s), −0.21 % against
   Sim 06 (8 381 m/s).
-* Pitch: **18.95°** — −3.3° against Sim 04 (22.26°), +6.8° against Sim 06
+* Pitch: **18.91°** — −3.4° against Sim 04 (22.26°), +6.7° against Sim 06
   (12.16°); between the two.
 
 Known Modelling Differences
