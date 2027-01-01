@@ -110,3 +110,15 @@ target_compile_options(test_thermosphere PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-
 target_link_libraries(test_thermosphere PRIVATE Aetherion::Environment Catch2::Catch2WithMain)
 
 catch_discover_tests(test_thermosphere)
+
+# --------------------------------------------------------------------------
+# Pressure of sunlight (ADR-0021)
+# --------------------------------------------------------------------------
+
+add_executable(test_solar_radiation test_SolarRadiation.cpp)
+
+target_compile_options(test_solar_radiation PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+
+target_link_libraries(test_solar_radiation PRIVATE Aetherion::Environment Catch2::Catch2WithMain)
+
+catch_discover_tests(test_solar_radiation)
