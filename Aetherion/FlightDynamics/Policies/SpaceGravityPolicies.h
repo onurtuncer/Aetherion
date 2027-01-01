@@ -7,11 +7,13 @@
 // ------------------------------------------------------------------------------
 //
 // SpaceGravityPolicies.h -- gravity for orbital flight (ADR-0019): the field of
-// the rotating Earth in spherical harmonics, and the gravity-gradient torque.
+// the rotating Earth in spherical harmonics, the gravity-gradient torque, and
+// the Sun and the Moon.
 // ------------------------------------------------------------------------------
 
 #pragma once
 
+#include <Aetherion/Environment/Ephemeris.h>
 #include <Aetherion/Environment/SphericalHarmonicGravity.h>
 #include <Aetherion/Environment/WGS84.h>
 #include <Aetherion/FlightDynamics/Policies/PolicyConcepts.h>
@@ -21,10 +23,12 @@
 
 #include <Eigen/Dense>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 namespace Aetherion::FlightDynamics {
 
@@ -151,6 +155,58 @@ namespace Aetherion::FlightDynamics {
             using ODE::RKMK::Core::BitIdentical;
             return BitIdentical(inertia_kg_m2, other.inertia_kg_m2) && BitIdentical(mu, other.mu) &&
                    base.tapeConstantsIdentical(other.base);
+        }
+    };
+
+    /// @brief A body that disturbs an orbit: where it is, and its attraction.
+    struct ThirdBody
+    {
+        std::shared_ptr<const Environment::EphemerisArc> path;
+        double mu_m3_s2{ 0.0 };
+    };
+
+    /// @brief Adds the attraction of other bodies to another gravity policy.
+    ///
+    /// The inertial axes of the run must be those of the ephemeris, J2000 for the
+    /// JPL ones. The force is at the centre of mass; the torque of the bodies is
+    /// left out.
+    template <GravityPolicy Base>
+    struct WithThirdBodies
+    {
+        Base base;
+        std::vector<ThirdBody> bodies;
+        double epoch_s{ 0.0 }; ///< Ephemeris time of t = 0 (Environment::EphemerisTime).
+
+        template <class S>
+        Spatial::Wrench<S> operator()(const Math::Lie::SE3<S>& g, S mass, S t) const
+        {
+            Spatial::Wrench<S> w = GravityWrench(base, g, mass, t);
+            const Environment::Vec3<S> r{ g.p(0), g.p(1), g.p(2) };
+            Eigen::Matrix<S, 3, 1> sum = Eigen::Matrix<S, 3, 1>::Zero();
+            for (const auto& body : bodies) {
+                const auto a = Environment::ThirdBodyGravity(r, body.path->position(epoch_s, t), body.mu_m3_s2);
+                sum += Eigen::Matrix<S, 3, 1>(a[0], a[1], a[2]);
+            }
+            w.f.template tail<3>() += g.R.transpose() * sum * mass;
+            return w;
+        }
+
+        template <class Visitor>
+        // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): the base gets the same visitor as an lvalue.
+        void forEachTapeParameter(Visitor&& visit) const
+            requires ODE::RKMK::Core::TapeParameterised<Base>
+        {
+            base.forEachTapeParameter(visit);
+        }
+
+        [[nodiscard]] bool tapeConstantsIdentical(const WithThirdBodies& other) const
+            requires ODE::RKMK::Core::TapeParameterised<Base>
+        {
+            using ODE::RKMK::Core::BitIdentical;
+            return BitIdentical(epoch_s, other.epoch_s) && base.tapeConstantsIdentical(other.base) &&
+                   std::ranges::equal(bodies, other.bodies, [](const ThirdBody& a, const ThirdBody& b) {
+                       return a.path == b.path && BitIdentical(a.mu_m3_s2, b.mu_m3_s2);
+                   });
         }
     };
 

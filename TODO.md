@@ -391,9 +391,10 @@ untouched. ctest in `out/build/windows-release`: 760/760.
       that depend on time, gravity-gradient torque.
 - [x] Orbits with the explicit integrator of order 8 (DOP853); implicit steps
       converge at orbital speed and keep their tape.
-- [ ] Sun and Moon with pinned ephemerides.
+- [x] Sun and Moon, from arcs of the JPL ephemerides (DE405 for the NASA epoch).
 - [ ] J2000 to the pole of date, Earth rotation angle from UTC.
-- [ ] First orbital NASA cases under ADR-0018: 2, then 3A, 3B, 8, 10.
+- [ ] First orbital NASA cases under ADR-0018: 2, 4, 7, then 3A, 3B, 8, 10. Needs
+      NASA's `Orbital_checkcases.zip`.
 - [ ] Gravity at the centre of mass when it is not the body origin.
 
 ## ADR-0015: indexed DAVE-ML engine (done 2026-12-31)

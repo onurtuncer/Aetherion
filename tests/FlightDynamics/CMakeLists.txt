@@ -111,6 +111,8 @@ if(AETHERION_WITH_AD)
 
   target_compile_options(test_space_gravity PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
 
+  target_compile_definitions(test_space_gravity PRIVATE "EPHEMERIS_DATA_DIR=\"${PROJECT_SOURCE_DIR}/data/ephemeris\"")
+
   target_link_libraries(test_space_gravity PRIVATE Aetherion Catch2::Catch2WithMain Eigen3::Eigen)
 
   catch_discover_tests(test_space_gravity)

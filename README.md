@@ -79,7 +79,7 @@ See [`doc/sensor_fusion.rst`](doc/sensor_fusion.rst) and [`TODO-sensor-fusion.md
 - **US1976 Standard Atmosphere** (temperature, pressure, density, speed of sound), with ISA + dT and sea-level pressure offsets re-integrated hydrostatically
 - **Steady wind and Dryden turbulence (MIL-F-8785C)** on the F-16 and rocket plants, exposed as FMU ports
 - **WGS84 gravity model** with ECI/ECEF/geodetic coordinate conversions
-- **Spherical-harmonic gravity fields** for orbital flight: GEM-T1 to 8x8 or any static ICGEM model, with gravity-gradient torque
+- **Spherical-harmonic gravity fields** for orbital flight: GEM-T1 to 8x8 or any static ICGEM model, with gravity-gradient torque, and the **Sun and Moon** from JPL ephemerides
 - **Branch-free formulations** designed for AD and Kalman filtering
 
 ### Aerodynamics & Propulsion
