@@ -69,4 +69,5 @@ Related guides
 
 * :doc:`set_earth_orientation` for J2000 axes and a real date.
 * :doc:`add_sun_and_moon`.
+* :doc:`add_drag_in_orbit`.
 * Every model, limit and constant: :doc:`../gravity_models`.

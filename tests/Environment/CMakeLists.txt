@@ -98,3 +98,15 @@ target_compile_options(test_earth_orientation PRIVATE $<$<CXX_COMPILER_ID:MSVC>:
 target_link_libraries(test_earth_orientation PRIVATE Aetherion::Environment Catch2::Catch2WithMain Eigen3::Eigen)
 
 catch_discover_tests(test_earth_orientation)
+
+# --------------------------------------------------------------------------
+# Thermosphere (ADR-0020)
+# --------------------------------------------------------------------------
+
+add_executable(test_thermosphere test_Thermosphere.cpp)
+
+target_compile_options(test_thermosphere PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+
+target_link_libraries(test_thermosphere PRIVATE Aetherion::Environment Catch2::Catch2WithMain)
+
+catch_discover_tests(test_thermosphere)

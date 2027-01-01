@@ -5,8 +5,8 @@
 Gravity and orbit environment: reference
 ========================================
 
-Every gravity model in Aetherion, with its inputs, limits and accuracy. To use them, see
-:doc:`howto/use_gravity_field`; for the reasons, :doc:`space_environment`.
+Every gravity model in Aetherion and the atmosphere of low orbits, with inputs, limits and
+accuracy. To use them, see :doc:`howto/use_gravity_field` and :doc:`howto/add_drag_in_orbit`; for the reasons, :doc:`space_environment`.
 
 Policies
 --------
@@ -184,11 +184,70 @@ the Chebyshev polynomials T0, T1, ... over that window in metres.
 
 The degree grows with the window: for the Moon 13 over 10 days and 58 over 60 days.
 
+Thermosphere
+------------
+
+``Environment::MarshallThermosphere(activity, utc)``, NASA's Marshall Engineering
+Thermosphere, Version 2.0 (NASA/TM-2002-211786).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 36 64
+
+   * - Name
+     - Meaning
+   * - ``SolarActivity::f107``
+     - 10.7 cm flux of the day before, in 1e-22 W/m²/Hz. Must be positive.
+   * - ``SolarActivity::f107Mean``
+     - Mean over 162 days about the day. Must be positive.
+   * - ``SolarActivity::ap``
+     - Linear planetary index, 6 to 7 hours before. Not negative. Not Kp.
+   * - ``evaluate(ecef, t)``
+     - ``density_kg_m3``, ``temperature_K``, ``exosphericTemperature_K``. For ``double``, throws
+       ``std::out_of_range`` below 90 km.
+   * - ``ThermosphereDragPolicy(air, cd, area_m2, orientation)``
+     - Force :math:`-\tfrac12\rho\,C_D A\,|\mathbf v|\,\mathbf v` at the body origin, with the
+       velocity against air that turns with the Earth. No moment, no other wind.
+
+The model is made for 90 km to 2500 km and continues above with the same formulas. Like other
+models of its kind it is good to about 15 %. Activity is constant over a run.
+
+Density in kg/m³ on 20 November at 17° N, mean over the longitudes:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 25 25 25
+
+   * - Altitude
+     - Minimum
+     - Mean
+     - Maximum
+   * - 200 km
+     - 1.8e-10
+     - 3.1e-10
+     - 4.2e-10
+   * - 300 km
+     - 8.0e-12
+     - 2.6e-11
+     - 5.7e-11
+   * - 400 km
+     - 7.1e-13
+     - 3.9e-12
+     - 1.4e-11
+   * - 500 km
+     - 8.9e-14
+     - 7.9e-13
+     - 4.0e-12
+   * - 700 km
+     - 6.7e-15
+     - 5.1e-14
+     - 5.0e-13
+
 Cost
 ----
 
 One evaluation in ``double``, GCC 13 ``-O3``: field of degree 4 0.07 µs, of degree 8 0.18 µs,
-Sun and Moon together 0.07 µs. The orientation is computed once per run.
+Sun and Moon together 0.07 µs, thermosphere 0.75 µs. The orientation is computed once per run.
 
 Verification
 ------------
@@ -211,5 +270,12 @@ Verification
      - SciPy with jplephem, 0.0013 mm
    * - Eight hours of the ISS, everything
      - SciPy with jplephem and ERFA, 13 mm, from holding **P** and **N**
+
+   * - Thermosphere
+     - Same equations by adaptive quadrature: 1e-7 to 500 km, 3e-5 at 2000 km
+   * - Thermosphere
+     - NASA's JEOD: 0.8 %, and 0.08 % with its count of the days (:ref:`adr-0020`)
+   * - Eight hours of the ISS with drag
+     - SciPy with ERFA, 0.04 mm
 
 No result has been compared with NASA's histories of the orbital cases yet (:ref:`adr-0018`).

@@ -59,7 +59,8 @@ documentation by what the reader is trying to do:
        :doc:`howto/fly_f16_with_px4_probe`, :doc:`howto/build_without_ad`,
        :doc:`howto/linearize_step`, :doc:`howto/measure_performance`,
        :doc:`howto/choose_integrator`, :doc:`howto/use_gravity_field`,
-       :doc:`howto/set_earth_orientation`, :doc:`howto/add_sun_and_moon`
+       :doc:`howto/set_earth_orientation`, :doc:`howto/add_sun_and_moon`,
+       :doc:`howto/add_drag_in_orbit`
    * - Reference
      - look a fact up
      - :doc:`api`, :doc:`fmus`, :doc:`px4_bridge`, :doc:`px4_measurement_contract`,

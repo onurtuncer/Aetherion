@@ -25,10 +25,16 @@ add_custom_command(
 
 # The last rows that the tutorial quotes.
 if(BUILD_TESTING OR AETHERION_BUILD_TESTS)
-  foreach(model central field all)
+  foreach(
+    model
+    central
+    field
+    all
+    drag)
     add_test(NAME iss_orbit_${model} COMMAND IssOrbit ${model} WORKING_DIRECTORY "$<TARGET_FILE_DIR:IssOrbit>")
   endforeach()
   set_tests_properties(iss_orbit_central PROPERTIES PASS_REGULAR_EXPRESSION "-1024266[.0-9]+ +-6151091[.0-9]+ +2599979")
   set_tests_properties(iss_orbit_field PROPERTIES PASS_REGULAR_EXPRESSION "-1255261[.0-9]+ +-6089429[.0-9]+ +2656936")
   set_tests_properties(iss_orbit_all PROPERTIES PASS_REGULAR_EXPRESSION "-1255255[.0-9]+ +-6089440[.0-9]+ +265691[23]")
+  set_tests_properties(iss_orbit_drag PROPERTIES PASS_REGULAR_EXPRESSION "-1254552[.0-9]+ +-6089894[.0-9]+ +2656111")
 endif()

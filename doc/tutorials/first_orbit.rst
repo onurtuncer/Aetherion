@@ -5,9 +5,8 @@
 Tutorial: your first orbit
 ==========================
 
-In this tutorial you fly the International Space Station for eight hours, three times.
-Each time the model of gravity gets better, and you read from the output what that
-changes. You need the build from :doc:`first_simulation`.
+In this tutorial you fly the International Space Station for eight hours, four times.
+Each time one more effect is added, and you read from the output what it changes. You need the build from :doc:`first_simulation`.
 
 The station starts where NASA's orbital check cases start it, on 20 November 2007 at
 0 h UTC.
@@ -74,12 +73,30 @@ The plane is the same to the fourth digit. Subtract the positions: the Sun and t
 have moved the station by 26 m. In a low orbit they matter ten thousand times less than the
 bulge.
 
+5. The air
+----------
+
+There is still some air at 390 km, 300 billion times thinner than on the ground.
+
+.. code-block:: bash
+
+   ./IssOrbit drag
+
+.. code-block:: text
+
+       8.0     6761.335      51.6714    98.0972    -1254552.0    -6089894.9     2656111.6
+
+Compare ``radius_km`` with the last run: the station is 36 m lower. Now subtract the
+positions. They are 1160 m apart, and the station is *ahead* of where it was without the air.
+Drag takes energy from the orbit, the orbit shrinks, and on a smaller orbit it goes round
+faster. In eight hours this has become 40 times the effect of the Sun and the Moon.
+
 What you have done
 ------------------
 
-You composed three models of gravity from the same parts and saw the size of each. The
-program is short: open ``src/Examples/IssOrbit/IssOrbit.cpp`` and find ``field()`` and
-``all()``, which are the only difference between the runs.
+You composed four models from the same parts and saw the size of each effect. The program is
+short: open ``src/Examples/IssOrbit/IssOrbit.cpp`` and find ``field()``, ``all()`` and
+``drag()``, which are the only difference between the runs.
 
-To use the parts in your own program, go to :doc:`../howto/use_gravity_field`. For why the
-numbers are what they are, read :doc:`../space_environment`.
+To use the parts in your own program, go to :doc:`../howto/use_gravity_field` and
+:doc:`../howto/add_drag_in_orbit`. For why the numbers are what they are, read :doc:`../space_environment`.
