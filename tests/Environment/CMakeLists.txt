@@ -112,6 +112,18 @@ target_link_libraries(test_thermosphere PRIVATE Aetherion::Environment Catch2::C
 catch_discover_tests(test_thermosphere)
 
 # --------------------------------------------------------------------------
+# From the ground to space (ADR-0022)
+# --------------------------------------------------------------------------
+
+add_executable(test_ground_to_space_atmosphere test_GroundToSpaceAtmosphere.cpp)
+
+target_compile_options(test_ground_to_space_atmosphere PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+
+target_link_libraries(test_ground_to_space_atmosphere PRIVATE Aetherion::Environment Catch2::Catch2WithMain)
+
+catch_discover_tests(test_ground_to_space_atmosphere)
+
+# --------------------------------------------------------------------------
 # Pressure of sunlight (ADR-0021)
 # --------------------------------------------------------------------------
 

@@ -53,6 +53,7 @@ namespace Aetherion::Environment {
         S density_kg_m3;
         S temperature_K;
         S exosphericTemperature_K;
+        S pressure_Pa;
     };
 
     namespace detail {
@@ -93,6 +94,32 @@ namespace Aetherion::Environment {
             QuadraturePoint{ 0.98942902003641275, 0.027008564070533293 }
         };
 
+        /// @brief A place by the normal of the WGS-84 ellipsoid.
+        template <class S>
+        struct GeodeticPlace
+        {
+            S fromAxis_m;
+            S latitude_rad;
+            S sinLatitude;
+            S altitude_m;
+        };
+
+        /// Geodetic latitude by Bowring's formula, then the height along the normal. The distance from the axis is
+        /// kept above zero, so an arc tangent of one argument will do. That of two divides by both, and on the equator
+        /// one is zero.
+        template <class S>
+        [[nodiscard]] GeodeticPlace<S> ToGeodeticPlace(const Vec3<S>& ecef)
+        {
+            const auto cube = [](const S& v) -> S { return v * v * v; };
+            constexpr double a = WGS84::kSemiMajorAxis_m, e2 = WGS84::kEccentricitySq;
+            constexpr double b = a * (1.0 - WGS84::kFlattening), ep2 = e2 / (1.0 - e2);
+            const S p = SquareRoot(S((ecef[0] * ecef[0]) + (ecef[1] * ecef[1]) + 1e-6));
+            const S beta = ArcTangent(S(ecef[2] * a / (p * b)));
+            const S latitude = ArcTangent(S((ecef[2] + (ep2 * b * cube(Sine(beta)))) / (p - (e2 * a * cube(Cosine(beta))))));
+            const S sinLat = Sine(latitude), cosLat = Cosine(latitude);
+            return { p, latitude, sinLat, (p * cosLat) + (ecef[2] * sinLat) - (a * SquareRoot(S(1.0 - (e2 * sinLat * sinLat)))) };
+        }
+
     } // namespace detail
 
     /// @brief Density and temperature of the thermosphere, MET Version 2.0.
@@ -124,6 +151,12 @@ namespace Aetherion::Environment {
         [[nodiscard]] ThermosphereState<S> evaluate(const Vec3<S>& ecef, const S& t) const;
 
     private:
+        friend class GroundToSpaceAtmosphere;
+
+        /// The air over @p place at the altitude @p z [km], which may differ from that of the place.
+        template <class S>
+        [[nodiscard]] ThermosphereState<S> over(const Vec3<S>& ecef, const detail::GeodeticPlace<S>& place, const S& z, const S& t) const;
+
         /// What the time alone decides.
         template <class S>
         struct Season
@@ -179,6 +212,17 @@ namespace Aetherion::Environment {
     template <class S>
     ThermosphereState<S> MarshallThermosphere::evaluate(const Vec3<S>& ecef, const S& t) const
     {
+        const auto place = detail::ToGeodeticPlace(ecef);
+        if constexpr (std::is_same_v<S, double>) {
+            if (!(place.altitude_m >= kLowest_m))
+                throw std::out_of_range(std::format("thermosphere: {} km is below the 90 km where the model starts", place.altitude_m / 1e3));
+        }
+        return over(ecef, place, S(place.altitude_m * 1e-3), t);
+    }
+
+    template <class S>
+    ThermosphereState<S> MarshallThermosphere::over(const Vec3<S>& ecef, const detail::GeodeticPlace<S>& place, const S& z, const S& t) const
+    {
         using detail::ArcSine, detail::ArcTangent, detail::Cosine, detail::Exponential,
             detail::Maximum, detail::Minimum, detail::Power, detail::SelectLess, detail::Sine, detail::SquareRoot;
         constexpr double ln10 = std::numbers::ln10;
@@ -189,22 +233,7 @@ namespace Aetherion::Environment {
             using std::log;
             return log(v) / std::numbers::ln10;
         };
-
-        // Geodetic latitude by Bowring's formula, then the height along the normal. The distance from the axis is
-        // kept above zero, so an arc tangent of one argument will do. That of two divides by both, and on the equator
-        // one is zero.
-        constexpr double a = WGS84::kSemiMajorAxis_m, e2 = WGS84::kEccentricitySq;
-        constexpr double b = a * (1.0 - WGS84::kFlattening), ep2 = e2 / (1.0 - e2);
-        const S p = SquareRoot(S((ecef[0] * ecef[0]) + (ecef[1] * ecef[1]) + 1e-6));
-        const S beta = ArcTangent(S(ecef[2] * a / (p * b)));
-        const S latitude = ArcTangent(S((ecef[2] + (ep2 * b * cube(Sine(beta)))) / (p - (e2 * a * cube(Cosine(beta))))));
-        const S sinLat = Sine(latitude), cosLat = Cosine(latitude);
-        const S altitude = (p * cosLat) + (ecef[2] * sinLat) - (a * SquareRoot(S(1.0 - (e2 * sinLat * sinLat))));
-        if constexpr (std::is_same_v<S, double>) {
-            if (!(altitude >= kLowest_m))
-                throw std::out_of_range(std::format("thermosphere: {} km is below the 90 km where the model starts", altitude / 1e3));
-        }
-        const S z = altitude * 1e-3; // [km] from here
+        const auto& [p, latitude, sinLat, _] = place;
 
         // (20), (25): the exospheric temperature. The cosine of the hour angle comes from the two
         // directions, so there is no angle to wrap.
@@ -273,11 +302,19 @@ namespace Aetherion::Environment {
         S density = species(S(0.78110 * share), 28.0134) + species(S((share * 1.20955) - 1.0), 31.9988) +
                     species(S(2.0 * (1.0 - share)), 15.9994) + species(S(0.009343 * share), 39.948) + helium;
         density = SelectLess(z, S(105.0), S(moles * M * 1e-3), density);
+        const auto count = [&](const S& amount, double molar) -> S {
+            return amount * moles * cooling * Exponential(S(-molar * diffusion));
+        };
+        S particles = count(S(0.78110 * share), 28.0134) + count(S((share * 1.20955) - 1.0), 31.9988) +
+                      count(S(2.0 * (1.0 - share)), 15.9994) + count(S(0.009343 * share), 39.948) + (helium / 4.0026e-3); // [mol/m^3]
+        particles = SelectLess(z, S(105.0), moles, particles);
 
         // (26) to (28), below 170 km. sin|phi| without the sign that a branch would need.
         const S dz = z - 90.0;
         const S lower = 0.014 * dz * Exponential(S(-0.0013 * dz * dz)) * now.lower * sinLat * SquareRoot(S((sinLat * sinLat) + tiny));
-        density = density * Exponential(S(ln10 * SelectLess(z, S(170.0), lower, S(0.0))));
+        const S seasonal = Exponential(S(ln10 * SelectLess(z, S(170.0), lower, S(0.0))));
+        density = density * seasonal;
+        particles = particles * seasonal;
 
         // (29) to (31): helium over the winter pole, in full from 500 km, blended in from 440 km.
         const S summer = SelectLess(declination, S(0.0), S(-0.5 * latitude), S(0.5 * latitude));
@@ -285,7 +322,9 @@ namespace Aetherion::Environment {
         const S winter = size * (cube(Sine(S((std::numbers::pi / 4.0) - summer))) - 0.35355339059327373);
         const S ratio = 1.0 + ((helium / density) * (Exponential(S(ln10 * winter)) - 1.0));
         const S blend = square(Cosine(S((Minimum(Maximum(z, S(440.0)), S(500.0)) - 440.0) * (std::numbers::pi / 120.0))));
-        density = density * Power(ratio, S(1.0 - blend));
+        const S more = density * (Power(ratio, S(1.0 - blend)) - 1.0);
+        density = density + more;
+        particles = particles + (more / 4.0026e-3);
 
         // (6): hydrogen, only above 500 km.
         const S high = Maximum(z, S(500.0));
@@ -293,9 +332,11 @@ namespace Aetherion::Environment {
         const S hydrogen = Exponential(S(ln10 * (79.13 + (logT * (-39.40 + (5.5 * logT)))))) * (1.00797e-3 / 6.02257e23) *
                            (above125(S(500.0)) / above125(high)) *
                            Exponential(S(-1.00797 * integral(detail::kGauss6, S(500.0), high, above125, one)));
-        density = density + SelectLess(S(500.0), z, hydrogen, S(0.0));
+        const S present = SelectLess(S(500.0), z, hydrogen, S(0.0));
+        density = density + present;
+        particles = particles + (present / 1.00797e-3);
 
-        return { density, temperature, T };
+        return { density, temperature, T, particles * 8.31432 * temperature };
     }
 
 } // namespace Aetherion::Environment

@@ -35,6 +35,13 @@ namespace Aetherion::Environment::detail {
     }
 
     template <class S>
+    inline S Logarithm(const S& x)
+    {
+        using std::log;
+        return log(x);
+    }
+
+    template <class S>
     inline S Sine(const S& x)
     {
         using std::sin;

@@ -6,11 +6,13 @@
 // License-Filename: LICENSE
 // ------------------------------------------------------------------------------
 //
-// SpaceDragPolicies.h -- drag in orbit (ADR-0020).
+// SpaceDragPolicies.h -- drag in orbit (ADR-0020), and from orbit to the ground
+// (ADR-0022).
 // ------------------------------------------------------------------------------
 
 #pragma once
 
+#include <Aetherion/Environment/GroundToSpaceAtmosphere.h>
 #include <Aetherion/Environment/Thermosphere.h>
 #include <Aetherion/Environment/detail/MathWrappers.h>
 #include <Aetherion/FlightDynamics/Policies/PolicyConcepts.h>
@@ -25,13 +27,17 @@
 
 namespace Aetherion::FlightDynamics {
 
-    /// @brief Drag of a satellite in the thermosphere, against air that turns with
-    ///        the Earth.
+    /// @brief Drag with a constant coefficient, against air that turns with the Earth.
+    ///
+    /// ThermosphereDragPolicy is for orbits and throws below 90 km. GroundToSpaceDragPolicy
+    /// is for launch and reentry.
     ///
     /// The pose is inertial. The force acts at one fixed point of the body, the
     /// centre of pressure, with the density and the velocity of that point. The
     /// wrench is about the body origin, as the equations of motion need it.
-    class ThermosphereDragPolicy
+    /// @tparam Air  Has evaluate(ecef, t), which gives density_kg_m3.
+    template <class Air>
+    class AirDragPolicy
     {
     public:
         /// @param air          With its t = 0 at that of the run.
@@ -39,14 +45,14 @@ namespace Aetherion::FlightDynamics {
         /// @param area_m2      Area it refers to.
         /// @param orientation  The Earth, as in the gravity policy of the run.
         /// @param point_m      Centre of pressure from the body origin, body axes [m].
-        ThermosphereDragPolicy(std::shared_ptr<const Environment::MarshallThermosphere> air, double cd, double area_m2,
+        AirDragPolicy(std::shared_ptr<const Air> air, double cd, double area_m2,
             BodyOrientation orientation, Eigen::Vector3d point_m = Eigen::Vector3d::Zero())
             : m_air(std::move(air))
             , m_cdA(cd * area_m2)
             , m_orientation(std::move(orientation))
             , m_point(std::move(point_m))
         {
-            if (!m_air) throw std::invalid_argument("ThermosphereDragPolicy: no atmosphere");
+            if (!m_air) throw std::invalid_argument("AirDragPolicy: no atmosphere");
         }
 
         template <class S>
@@ -74,19 +80,23 @@ namespace Aetherion::FlightDynamics {
         void forEachTapeParameter(const Visitor& /*visit*/) const noexcept
         {}
 
-        [[nodiscard]] bool tapeConstantsIdentical(const ThermosphereDragPolicy& other) const noexcept
+        [[nodiscard]] bool tapeConstantsIdentical(const AirDragPolicy& other) const noexcept
         {
             return m_air == other.m_air && ODE::RKMK::Core::BitIdentical(m_cdA, other.m_cdA) &&
                    m_orientation.identical(other.m_orientation) && ODE::RKMK::Core::BitIdentical(m_point, other.m_point);
         }
 
     private:
-        std::shared_ptr<const Environment::MarshallThermosphere> m_air;
+        std::shared_ptr<const Air> m_air;
         double m_cdA;
         BodyOrientation m_orientation;
         Eigen::Vector3d m_point;
     };
 
+    using ThermosphereDragPolicy = AirDragPolicy<Environment::MarshallThermosphere>;
+    using GroundToSpaceDragPolicy = AirDragPolicy<Environment::GroundToSpaceAtmosphere>;
+
     static_assert(AeroPolicy<ThermosphereDragPolicy>);
+    static_assert(AeroPolicy<GroundToSpaceDragPolicy>);
 
 } // namespace Aetherion::FlightDynamics

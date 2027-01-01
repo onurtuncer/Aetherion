@@ -57,6 +57,7 @@ Flight Dynamics with Spatial Vector Algebra
    howto/set_earth_orientation
    howto/add_sun_and_moon
    howto/add_drag_in_orbit
+   howto/fly_launch_and_reentry
    howto/add_solar_radiation
    howto/fly_f16_with_px4_probe
    howto/add_px4_airframe

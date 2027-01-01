@@ -356,7 +356,7 @@ four policy types.  Each policy must satisfy the corresponding C++20 concept:
      - ``Wrench<S> operator()(const SE3<S>&, const Matrix<S,6,1>&, S mass, S t) const``
      - ``ZeroAeroPolicy``, ``DragOnlyAeroPolicy``, ``BrickDampingAeroPolicy``,
        ``WindAwareDragPolicy<Wind>``, ``ThermosphereDragPolicy``,
-       ``WithSolarRadiation<Base>``
+       ``GroundToSpaceDragPolicy``, ``WithSolarRadiation<Base>``
    * - ``PropulsionPolicy``
      - same as ``AeroPolicy``
      - ``ZeroPropulsionPolicy``, ``ConstantThrustPolicy``
@@ -498,7 +498,7 @@ Environment
 
 Atmospheric models, gravity acceleration models, and WGS-84 geodetic constants.
 
-* **US Standard Atmosphere 1976** — density, pressure, temperature, and speed of
+* **US Standard Atmosphere 1976** — to 85 km; density, pressure, temperature, and speed of
   sound as functions of altitude.  CppAD-friendly.
 * **Gravity models** — ``CentralGravity(r, mu)`` (inverse-square) and
   ``J2(r, mu, Re, J2)`` (first zonal harmonic).
@@ -510,6 +510,8 @@ Atmospheric models, gravity acceleration models, and WGS-84 geodetic constants.
   polar motion at a UTC time, from J2000 to ECEF.
 * **Thermosphere** — ``MarshallThermosphere``: density and temperature from 90 km up, for
   given solar activity (:doc:`howto/add_drag_in_orbit`).
+* **From the ground to space** — ``GroundToSpaceAtmosphere``: the two above as one smooth
+  atmosphere, for launch and reentry (:doc:`howto/fly_launch_and_reentry`).
 * **Sunlight** — ``SolarPressure`` and ``SunlitFraction``, the pressure and the shadow of the
   Earth (:doc:`howto/add_solar_radiation`).
 * **World Magnetic Model** — ``WorldMagneticField_NED_nT(lat, lon, alt, year)``,

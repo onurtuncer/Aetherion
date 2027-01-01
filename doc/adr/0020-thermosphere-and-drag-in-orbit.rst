@@ -44,8 +44,7 @@ and the velocity there. A moving centre of pressure needs a model of the surface
 policy.
 
 **Limits.** Below 90 km ``double`` evaluations throw, and the integrators evaluate every step in
-``double``. A step between this model and the US 1976 one is not made smooth: the two differ
-between 86 and 90 km, and no case needs the transition yet.
+``double``. The join to the air below is :ref:`adr-0022`.
 
 Alternatives
 ------------

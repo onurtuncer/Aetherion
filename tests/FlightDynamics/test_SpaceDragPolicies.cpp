@@ -153,3 +153,40 @@ TEST_CASE("ThermosphereDragPolicy: other air, area or Earth is another tape", "[
     CHECK_FALSE(a.tapeConstantsIdentical(ThermosphereDragPolicy(shared, 2.1, 3.5, earth())));
     CHECK_FALSE(a.tapeConstantsIdentical(ThermosphereDragPolicy(shared, 2.0, 3.5, BodyOrientation{})));
 }
+
+TEST_CASE("GroundToSpaceDragPolicy: one tape from orbit to the ground", "[drag][stepper]")
+{
+    // The flight that the thermosphere alone cannot finish, for a capsule of 400 kg/m^2.
+    using Field = RigidBody::VectorField<CentralGravityPolicy, GroundToSpaceDragPolicy>;
+    const auto joined = std::make_shared<const Environment::GroundToSpaceAtmosphere>(*air());
+    const Field field(satellite(), CentralGravityPolicy{}, GroundToSpaceDragPolicy(joined, 1.25, 2.0, earth()));
+    int tapes = 0;
+    double seconds = 0.0;
+    const auto fly = [&](const auto& stepper, double h) {
+        auto s = start(Vector3d(6628137.0, 0.0, 0.0), Vector3d(-700.0, 0.0, 7700.0));
+        for (int k = 0; k * h < 880.0; ++k) {
+            const auto res = stepper.step(k * h, s, h);
+            REQUIRE(res.converged);
+            if constexpr (requires { res.tapes_recorded; }) tapes += res.tapes_recorded;
+            s = std::decay_t<decltype(stepper)>::unpack(res);
+            seconds = (k + 1) * h;
+        }
+        return s;
+    };
+    using Explicit = RigidBody::SixDoFStepper<Field, 7,
+        ODE::RKMK::Integrators::ExplicitDop853_RKMK_ProductSE3<RigidBody::KinematicsXiField, Field, 7>>;
+    const auto a = fly(Explicit(field), 0.1);
+    const auto b = fly(Explicit(field), 0.2);
+    const auto c = fly(RigidBody::SixDoFStepper<Field>(field), 0.5);
+    const Vector3d fixed = earth().fixedFromInertial(seconds) * a.g.p;
+    const auto state = joined->evaluate(Environment::Vec3<double>{ fixed.x(), fixed.y(), fixed.z() }, seconds);
+    const Vector3d ground = Vector3d(0.0, 0.0, 7.292115e-5).cross(a.g.p);
+    const double speed = ((a.g.R * a.nu_B.tail<3>()) - ground).norm();
+    const double terminal = std::sqrt(2.0 * 1000.0 * (3.986004418e14 / a.g.p.squaredNorm()) / (2.5 * state.density_kg_m3));
+    CAPTURE(state.density_kg_m3, speed, terminal, tapes, (a.g.p - b.g.p).norm(), (a.g.p - c.g.p).norm());
+    CHECK(state.density_kg_m3 > 0.5);
+    CHECK(std::abs(speed - terminal) < 0.05 * terminal);
+    CHECK((a.g.p - b.g.p).norm() < 0.01);
+    CHECK((a.g.p - c.g.p).norm() < 0.1);
+    CHECK(tapes == 1);
+}
