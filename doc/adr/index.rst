@@ -43,5 +43,6 @@ acceptance criteria are listed in :doc:`evidence`.
    0021-solar-radiation-pressure
    0022-ground-to-space-atmosphere
    0023-solar-panels
+   0024-integrator-concepts
    evidence
    inventory
