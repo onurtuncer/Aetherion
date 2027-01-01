@@ -82,6 +82,7 @@ See [`doc/sensor_fusion.rst`](doc/sensor_fusion.rst) and [`TODO-sensor-fusion.md
 - **Spherical-harmonic gravity fields** for orbital flight: GEM-T1 to 8x8 or any static ICGEM model, with gravity-gradient torque, the **Sun and Moon** from JPL ephemerides, and the Earth's orientation in J2000 from UTC
 - **Thermosphere and drag in orbit**: NASA's Marshall Engineering Thermosphere from 90 km up, for any solar activity
 - **One atmosphere for launch and reentry**: the US Standard Atmosphere 1976 joined to the thermosphere as in NASA's Earth-GRAM, smooth and differentiable from the ground to orbit
+- **Solar panels that turn to the Sun**: free-molecular drag and light pressure on each panel, with its torque
 - **Solar radiation pressure** with umbra and penumbra of the Earth
 - **Branch-free formulations** designed for AD and Kalman filtering
 

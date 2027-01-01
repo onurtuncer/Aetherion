@@ -34,7 +34,8 @@ Without drag, the base is ``FlightDynamics::ZeroAeroPolicy``.
 value. ``area_m2`` is the area that the Sun sees.
 
 The light presses at the body origin. To have its torque, set ``.point_m`` to the point where it
-acts, from the origin in body axes. The drag in ``base`` has its own point.
+acts, from the origin in body axes. The drag in ``base`` has its own point. For panels that turn to
+the Sun see :doc:`add_solar_panels`.
 
 Choose the step
 ---------------

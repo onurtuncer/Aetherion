@@ -40,8 +40,8 @@ Alternatives
 * *A cylinder for the shadow.* Simple, and a jump instead of an edge of 10 s: no derivative, and an
   error that depends on where the step happens to fall.
 * *A fifth policy in the vector field.* Every user of ``VectorField`` would see it.
-* *Panels with their own attitude.* Needed for torques and for satellites with large arrays. It can
-  be another policy; the shadow and the pressure stay.
+* *Panels with their own attitude.* Needed for torques and for satellites with large arrays. Done
+  since as another policy, :ref:`adr-0023`.
 * *Stop the integrator at the edge.* Exact with long steps, but the steppers have a fixed step and
   the edges would have to be found first.
 
