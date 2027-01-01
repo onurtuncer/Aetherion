@@ -141,3 +141,18 @@ TEST_CASE("MarshallThermosphere: one tape is right in every layer, and so are it
     }
 }
 #endif
+
+TEST_CASE("MarshallThermosphere: NASA's count of the days", "[thermosphere]")
+{
+    // 20 November 12 h is 323.5 days after the New Year; NASA's programs call it day 324, all day long.
+    const auto& ecef = kNovember2007.at(4).ecef;
+    const auto noon = sys_days{ year{ 2007 } / 11 / 20 } + 12h;
+    const auto rho = [&](sys_time<milliseconds> utc, double t, DayCount count) {
+        return MarshallThermosphere(kNasaMean, utc, count).evaluate(ecef, t).density_kg_m3;
+    };
+    CHECK_THAT(rho(noon, 0.0, DayCount::WholeDaysFromOne), WithinRel(rho(noon, 0.0, DayCount::SinceNewYear), 0.01));
+    CHECK(rho(noon, 0.0, DayCount::WholeDaysFromOne) != rho(noon, 0.0, DayCount::SinceNewYear));
+    // The hour of the day still runs.
+    CHECK_THAT(rho(noon - 6h, 21600.0, DayCount::WholeDaysFromOne),
+        WithinRel(rho(noon, 0.0, DayCount::WholeDaysFromOne), 1e-9));
+}

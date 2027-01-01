@@ -13,7 +13,7 @@
 namespace Aetherion::Environment {
 
     MarshallThermosphere::MarshallThermosphere(const SolarActivity& activity,
-        std::chrono::sys_time<std::chrono::milliseconds> utc)
+        std::chrono::sys_time<std::chrono::milliseconds> utc, DayCount count)
         : m_activity(activity)
         , m_base_K(383.0 + (3.32 * activity.f107Mean) + (1.8 * (activity.f107 - activity.f107Mean)))
         , m_geomagnetic_K(activity.ap + (100.0 * (1.0 - std::exp(-0.08 * activity.ap))))
@@ -26,6 +26,8 @@ namespace Aetherion::Environment {
         const auto midnight = floor<days>(utc);
         m_days2000 = inDays(utc - (sys_days{ year{ 2000 } / January / 1 } + hours{ 12 }));
         m_dayOfYear = inDays(utc - sys_days{ year_month_day{ midnight }.year() / January / 1 });
+        m_dayRuns = count == DayCount::SinceNewYear ? 1.0 : 0.0;
+        if (count == DayCount::WholeDaysFromOne) m_dayOfYear = std::floor(m_dayOfYear) + 1.0;
         m_ofDay = inDays(utc - midnight);
     }
 

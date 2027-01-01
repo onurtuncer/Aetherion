@@ -24,6 +24,7 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <format>
 #include <numbers>
 #include <stdexcept>
@@ -37,6 +38,13 @@ namespace Aetherion::Environment {
         double f107{ 0.0 };     ///< 10.7 cm radio flux of the day before [1e-22 W/m^2/Hz].
         double f107Mean{ 0.0 }; ///< Its mean over 162 days about the day.
         double ap{ 0.0 };       ///< Planetary index, linear, 6 to 7 hours before.
+    };
+
+    /// @brief How the season counts the days of the year.
+    enum class DayCount : std::uint8_t
+    {
+        SinceNewYear,     ///< Days and their parts since 1 January 0 h, as the report of the model has it.
+        WholeDaysFromOne, ///< 1 January is day 1, and the day does not change during a run: NASA's programs.
     };
 
     template <class S>
@@ -101,8 +109,10 @@ namespace Aetherion::Environment {
 
         /// @param activity  Held constant over the run.
         /// @param utc       Civil time of t = 0.
+        /// @param count     Use WholeDaysFromOne only to compare with NASA's check cases; it is 0.6 % of the density.
         /// @throws std::invalid_argument for a flux that is not positive or a negative index.
-        MarshallThermosphere(const SolarActivity& activity, std::chrono::sys_time<std::chrono::milliseconds> utc);
+        MarshallThermosphere(const SolarActivity& activity, std::chrono::sys_time<std::chrono::milliseconds> utc,
+            DayCount count = DayCount::SinceNewYear);
 
         [[nodiscard]] const SolarActivity& activity() const noexcept { return m_activity; }
 
@@ -130,7 +140,8 @@ namespace Aetherion::Environment {
         double m_base_K;        ///< (19)
         double m_geomagnetic_K; ///< (22)
         double m_days2000;      ///< n of (34) at t = 0.
-        double m_dayOfYear;     ///< d at t = 0, days since 1 January 0 h.
+        double m_dayOfYear;     ///< d at t = 0.
+        double m_dayRuns;       ///< 1 if d grows during the run, else 0.
         double m_ofDay;         ///< UT as a fraction of a day.
     };
 
@@ -156,7 +167,7 @@ namespace Aetherion::Environment {
         const S c = Cosine(greenwich), s = Sine(greenwich);
 
         // (23), (24), (28).
-        const S year = (m_dayOfYear + days) * (turn / tropicalYear);
+        const S year = (m_dayOfYear + (m_dayRuns * days)) * (turn / tropicalYear);
         const S rise = Power(S(0.5 * (1.0 + Sine(S(year + (342.3 * deg)))) + 1e-30), S(2.16));
         const S tau = year + (turn * 0.1145 * (rise - 0.5));
         const S semiannual = 2.41 + (m_activity.f107Mean * (0.349 + (0.206 * Sine(S(tau + (226.5 * deg))))) *

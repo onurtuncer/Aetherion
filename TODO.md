@@ -394,8 +394,8 @@ untouched. ctest in `out/build/windows-release`: 760/760.
 - [x] Sun and Moon, from arcs of the JPL ephemerides (DE405 for the NASA epoch).
 - [x] J2000 to the pole of date, Earth rotation angle from UTC, polar motion.
 - [x] Tutorial, how-to guides, reference and explanation for orbits.
-- [ ] First orbital NASA cases under ADR-0018: 2, 4, 7, then 3A, 3B, 8, 10. Needs
-      NASA's `Orbital_checkcases.zip`.
+- [x] All 26 orbital NASA cases under ADR-0018, at the full hours.
+- [ ] The same against every sample of NASA's `Orbital_checkcases.zip`, which has to be downloaded by hand.
 - [x] Gravity at the centre of mass when it is not the body origin.
 - [x] Drag and sunlight at a point other than the body origin.
 
@@ -403,7 +403,7 @@ untouched. ctest in `out/build/windows-release`: 760/760.
 
 - [x] Marshall Engineering Thermosphere 2.0, without branches; drag policy.
 - [x] Compared with NASA's JEOD: 0.8 %, or 0.08 % with its count of the days.
-- [ ] NASA cases 5, 6, 9 and FULL; they need `Orbital_checkcases.zip`.
+- [x] NASA cases 5, 6, 9 and FULL.
 - [x] Solar radiation pressure (ADR-0021).
 - [ ] Light reflected by the Earth; panels with their own attitude.
 

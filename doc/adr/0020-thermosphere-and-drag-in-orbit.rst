@@ -4,7 +4,7 @@
 ADR-0020: Thermosphere and drag in orbit
 ========================================
 
-:Status: Accepted, implemented; not yet compared with the NASA cases
+:Status: Accepted, implemented, compared with the NASA cases
 :Date: 2027-01-01
 :Depends on: :ref:`adr-0002`, :ref:`adr-0004`, :ref:`adr-0018`, :ref:`adr-0019`
 
@@ -74,5 +74,6 @@ Evidence
   another one altogether.
 * One evaluation takes 0.75 µs (GCC 13 ``-O3``).
 
-For a comparison with NASA's histories the count of the days matters: 0.6 % of the density is
-8 m after eight hours.
+NASA's histories of the orbital cases use the count of JEOD too. ``DayCount::WholeDaysFromOne``
+gives it, for comparisons only. With it the density of cases 5A to 5C is NASA's to 0.06 % and the
+temperature to 0.001 K, and the cases with drag agree to 1 m (:ref:`orbital_cases`).
