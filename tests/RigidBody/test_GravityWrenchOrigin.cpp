@@ -85,6 +85,12 @@ namespace {
         return g;
     }
 
+    /// The pose that VectorField hands to the gravity policy: its position is that of the centre of mass.
+    SE3d atCentreOfMass(const SE3d& g, const InertialParameters& ip)
+    {
+        return { g.R, g.p + (g.R * Vec3(ip.xbar_m, ip.ybar_m, ip.zbar_m)) };
+    }
+
     /// Gravity stand-in: a fixed wrench at the centre of mass, mass-independent.
     struct FixedWrenchAtCM
     {
@@ -122,8 +128,9 @@ TEST_CASE("Gravity wrench: the audit's offset body falls without turning",
     // of the origin, at rest on the z axis one Earth radius out, central
     // gravity. The derivative came out with an angular acceleration of
     // 98 rad/s^2 and an origin acceleration of 108 m/s^2. At rest every point
-    // of the body accelerates at g: no angular acceleration, and the origin
-    // accelerates at mu / a^2 = 9.798 m/s^2 towards the Earth.
+    // of the body accelerates at the g of its centre of mass: no angular
+    // acceleration, and the origin accelerates at mu / r^2 = 9.798 m/s^2, with
+    // r the distance of the centre of mass and along its direction.
     const InertialParameters ip = params(10.0, { 1.0, 1.0, 1.0 }, { 1.0, 0.0, 0.0 });
     const VectorField<FlightDynamics::CentralGravityPolicy> vf(ip);
 
@@ -131,10 +138,11 @@ TEST_CASE("Gravity wrench: the audit's offset body falls without turning",
     g.p = Vec3(0.0, 0.0, Environment::WGS84::kSemiMajorAxis_m);
 
     const Vec7 xdot = vf(0.0, g, restState(10.0));
-    const double g0 = Environment::WGS84::kGM_m3_s2 / (Environment::WGS84::kSemiMajorAxis_m * Environment::WGS84::kSemiMajorAxis_m);
+    const Vec3 cm(1.0, 0.0, Environment::WGS84::kSemiMajorAxis_m);
+    const double g0 = Environment::WGS84::kGM_m3_s2 / cm.squaredNorm();
 
     CHECK(xdot.head<3>().norm() < 1e-9);
-    CHECK_THAT(xdot(3), WithinAbs(0.0, 1e-9));
+    CHECK_THAT(xdot(3), WithinAbs(-g0 / cm.norm(), 1e-9)); // 1.5e-6
     CHECK_THAT(xdot(4), WithinAbs(0.0, 1e-9));
     CHECK_THAT(xdot(5), WithinAbs(-g0, 1e-9));
     CHECK_THAT(g0, WithinAbs(9.798, 1e-3));
@@ -153,7 +161,7 @@ TEMPLATE_TEST_CASE("Gravity wrench: a body at rest accelerates at g at every poi
     const SE3d g = pitchedPose(30'000.0, 55.0 * std::numbers::pi / 180.0);
 
     const Vec7 xdot = vf(0.0, g, restState(ip.mass_kg));
-    const Vec3 a_body = vf.gravity(g, ip.mass_kg).f.template tail<3>() / ip.mass_kg;
+    const Vec3 a_body = vf.gravity(atCentreOfMass(g, ip), ip.mass_kg).f.template tail<3>() / ip.mass_kg;
 
     CHECK(xdot.head<3>().norm() < 1e-9);
     CHECK((xdot.segment<3>(3) - a_body).norm() < 1e-9);
@@ -204,14 +212,13 @@ TEST_CASE("Gravity wrench: the moment added for a CG ahead of the MRC is the roc
 {
     // The two-stage rocket integrates about the MRC with the CG DXCG ahead of
     // it. Its RocketGravityPolicy used to add this moment itself; the example
-    // now uses J2GravityPolicy and VectorField adds the same moment, so the
-    // trajectory does not change.
+    // now uses J2GravityPolicy and VectorField adds the same moment.
     constexpr double xcg = 3.5;
     const InertialParameters ip = params(280'000.0, { 330'000.0, 32e6, 32e6 }, { xcg, 0.0, 0.0 });
     const VectorField<FlightDynamics::J2GravityPolicy> vf(ip);
     const SE3d g = pitchedPose(30'000.0, 55.0 * std::numbers::pi / 180.0);
 
-    const Vec3 F = vf.gravity(g, ip.mass_kg).f.tail<3>();
+    const Vec3 F = vf.gravity(atCentreOfMass(g, ip), ip.mass_kg).f.tail<3>();
     const Vec7 xdot = vf(0.0, g, restState(ip.mass_kg));
     const Vec6 W = vf.M * xdot.head<6>();
 

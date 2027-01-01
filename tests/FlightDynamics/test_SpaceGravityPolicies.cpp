@@ -378,3 +378,40 @@ TEST_CASE("BodyOrientation: polar motion is part of the tape", "[gravity][orient
     CHECK_FALSE(a.identical(b));
     CHECK((b.fixedFromInertial(100.0) - (b.fixedFromPole * a.fixedFromInertial(100.0))).norm() == 0.0);
 }
+
+TEST_CASE("VectorField: the orbit does not depend on where the body origin is", "[gravity][stepper][com]")
+{
+    // The same tumbling body twice, once with its origin at the centre of mass and once 5 m away, as in NASA's model
+    // of the ISS. With gravity taken at the origin the two are 52 m apart after two hours.
+    using Gravity = WithGravityGradient<J2GravityPolicy>;
+    using VF = RigidBody::VectorField<Gravity>;
+    using Stepper = RigidBody::SixDoFStepper<VF, 7,
+        ODE::RKMK::Integrators::ExplicitDop853_RKMK_ProductSE3<RigidBody::KinematicsXiField, VF, 7>>;
+    const Vector3d offset(3.0, -2.0, 3.5);
+    const Vector3d inertia(1.0e6, 2.5e6, 3.0e6);
+
+    const auto fly = [&](const Vector3d& c) {
+        RigidBody::InertialParameters ip{};
+        ip.mass_kg = 4.0e5;
+        ip.Ixx = inertia.x();
+        ip.Iyy = inertia.y();
+        ip.Izz = inertia.z();
+        ip.xbar_m = c.x();
+        ip.ybar_m = c.y();
+        ip.zbar_m = c.z();
+        const Stepper stepper(VF(ip, { .base = {}, .inertia_kg_m2 = inertia.asDiagonal() }));
+        const Vector3d w(0.0005, -0.00113, 0.0003);
+        RigidBody::StateD s{};
+        s.g = pose(someAttitude(), kPosition - (someAttitude() * c));
+        s.nu_B << w, (s.g.R.transpose() * kVelocity) - w.cross(c);
+        s.m = ip.mass_kg;
+        for (int k = 0; k < 360; ++k) s = Stepper::unpack(stepper.step(k * 20.0, s, 20.0));
+        s.g.p += s.g.R * c; // the centre of mass
+        return s;
+    };
+    const auto at = fly(Vector3d::Zero());
+    const auto away = fly(offset);
+    CAPTURE((at.g.p - away.g.p).norm(), (at.g.R - away.g.R).norm());
+    CHECK((at.g.p - away.g.p).norm() < 1e-4);
+    CHECK((at.g.R - away.g.R).norm() < 1e-7); // rounding of the momentum terms, 2e-8
+}

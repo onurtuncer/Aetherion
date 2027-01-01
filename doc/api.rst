@@ -368,8 +368,8 @@ All policies satisfy their concept for both ``S = double`` and
 ``S = CppAD::AD<double>`` (enforced by ``static_assert`` at definition time).
 
 **Reference point.**  ``VectorField`` writes the equations of motion about the
-body origin, where its spatial inertia is taken.  A ``GravityPolicy`` returns
-its wrench at the centre of mass, where gravity acts: force :math:`m\,\mathbf{g}`
+body origin, where its spatial inertia is taken.  A ``GravityPolicy`` gets the pose
+with the position of the centre of mass and returns its wrench there, where gravity acts: force :math:`m\,\mathbf{g}`
 in body axes and no moment (a gravity-gradient torque, if the model has one).
 ``VectorField`` moves it to the origin, adding the moment
 :math:`\mathbf{c} \times \mathbf{F}` with :math:`\mathbf{c}` the centre of mass
