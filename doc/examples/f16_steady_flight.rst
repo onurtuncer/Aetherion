@@ -568,8 +568,9 @@ All three model classes — :cpp:class:`DAVEMLAeroModel`,
 :cpp:class:`DAVEMLPropModel`, and the two policy wrappers — are templated
 on the scalar type ``S`` and support ``S = CppAD::AD<double>``.
 
-The implicit Radau IIA RKMK integrator records a CppAD tape through the
-complete VectorField (gravity + aero + prop) at each Newton stage.  The two
+The flight itself uses the explicit DOP853 and needs no derivatives.  The trim
+solver does, and so does the implicit Radau IIA integrator, which records a CppAD
+tape through the complete VectorField (gravity + aero + prop).  The two
 critical compatibility fixes required for the DAVE-ML lookup tables are:
 
 * **Index selection** — the breakpoint segment index is a step function
@@ -607,7 +608,7 @@ Architecture
 
    Simulation::ISimulator<F16VF, Snapshot1>
        └── F16SteadyFlightSimulator
-               step()                Radau IIA RKMK (order 5, 3-stage)
+               step()                DOP853 RKMK (explicit, order 8)
                snapshot()            state → Snapshot1 (ECI → geodetic, US1976)
                snapshot2()           Snapshot1 → Snapshot2 (31-col NASA format)
                currentTheta()        θ(t) = θ₀ + ωE · t

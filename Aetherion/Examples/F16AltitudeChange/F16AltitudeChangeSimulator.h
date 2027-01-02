@@ -32,7 +32,7 @@
 #include <Aetherion/Serialization/DAVEML/DAVEMLControlModel.h>
 #include <Aetherion/FlightDynamics/Trim/TrimSolver.h>
 #include <Aetherion/RigidBody/InertialParameters.h>
-#include <Aetherion/ODE/RKMK/Core/NewtonOptions.h>
+#include <Aetherion/ODE/RKMK/Core/StepErrorLimits.h>
 #include <Aetherion/Coordinate/InertialToLocal.h>
 #include <Aetherion/Coordinate/RotatingEarth.h>
 #include <Aetherion/Environment/Atmosphere.h>
@@ -94,7 +94,7 @@ namespace Aetherion::Examples::F16AltitudeChange {
     };
 
     class F16AltitudeChangeSimulator
-        : public Simulation::ISimulator<F16VF, Simulation::Snapshot1>
+        : public Simulation::ISimulator<F16VF, Simulation::Snapshot1, RigidBody::RigidBody6DoFEuclidDim, F16SteadyFlight::F16ExplicitIntegrator>
     {
     public:
         static constexpr double kOmegaEarth_rad_s = Environment::WGS84::kRotationRate_rad_s;
@@ -117,15 +117,15 @@ namespace Aetherion::Examples::F16AltitudeChange {
             double theta0,
             AutopilotCmds cmds = {},
             double xcg_from_ac_m = 0.0,
-            ODE::RKMK::Core::NewtonOptions opt = {})
-            : ISimulator<F16VF, Simulation::Snapshot1>(
+            ODE::RKMK::Core::StepErrorLimits opt = {})
+            : ISimulator<F16VF, Simulation::Snapshot1, RigidBody::RigidBody6DoFEuclidDim, F16SteadyFlight::F16ExplicitIntegrator>(
                   F16VF(
                       ip,
                       FlightDynamics::J2GravityPolicy{},
                       FlightDynamics::F16AeroPolicy(aero_model, trim.el_deg, 0.0, 0.0,
                           xcg_from_ac_m),
                       FlightDynamics::F16PropPolicy(prop_model, trim.pwr_pct)),
-                  std::move(x0), std::move(opt))
+                  std::move(x0), opt)
             , m_theta0(theta0)
             , m_ctrl(ctrl_model)
             , m_cmds(cmds)
@@ -151,7 +151,7 @@ namespace Aetherion::Examples::F16AltitudeChange {
                 const auto out = m_ctrl->evaluate(fb);
                 applyControls(out);
             }
-            return ISimulator<F16VF, Simulation::Snapshot1>::step(h);
+            return ISimulator<F16VF, Simulation::Snapshot1, RigidBody::RigidBody6DoFEuclidDim, F16SteadyFlight::F16ExplicitIntegrator>::step(h);
         }
 
         // ── Snapshot ──────────────────────────────────────────────────────────────

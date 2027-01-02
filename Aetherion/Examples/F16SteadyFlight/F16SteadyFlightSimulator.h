@@ -24,14 +24,14 @@
 #include <Aetherion/FlightDynamics/Observation/MakeSnapshot1.h>
 #include <Aetherion/RigidBody/InertialParameters.h>
 #include <Aetherion/FlightDynamics/Trim/TrimSolver.h>
-#include <Aetherion/ODE/RKMK/Core/NewtonOptions.h>
+#include <Aetherion/ODE/RKMK/Core/StepErrorLimits.h>
 
 #include <memory>
 
 namespace Aetherion::Examples::F16SteadyFlight {
 
     class F16SteadyFlightSimulator
-        : public Simulation::ISimulator<F16VF, Simulation::Snapshot1>
+        : public Simulation::ISimulator<F16VF, Simulation::Snapshot1, RigidBody::RigidBody6DoFEuclidDim, F16SteadyFlight::F16ExplicitIntegrator>
     {
     public:
         static constexpr double kOmegaEarth_rad_s = Aetherion::Environment::WGS84::kRotationRate_rad_s;
@@ -42,7 +42,7 @@ namespace Aetherion::Examples::F16SteadyFlight {
         /// @param prop_model  Parsed F16_prop.dml model.
         /// @param x0          Initial state (ECI frame).
         /// @param theta0      Earth Rotation Angle at t = 0 [rad].
-        /// @param opt         Newton solver options (tolerances, max iterations).
+        /// @param opt         Error limits above which a step is reported as poor.
         /// @param xcg_from_ac_m  CG distance aft of aerodynamic reference centre [m].
         ///                       Used in F16AeroPolicy to transfer moments from AC to CG.
         ///                       Must equal TrimSolver::xcg_from_ac_ft × kFt_m.
@@ -54,15 +54,15 @@ namespace Aetherion::Examples::F16SteadyFlight {
             RigidBody::StateD x0,
             double theta0,
             double xcg_from_ac_m = 0.0,
-            ODE::RKMK::Core::NewtonOptions opt = {})
-            : ISimulator<F16VF, Simulation::Snapshot1>(
+            ODE::RKMK::Core::StepErrorLimits opt = {})
+            : ISimulator<F16VF, Simulation::Snapshot1, RigidBody::RigidBody6DoFEuclidDim, F16SteadyFlight::F16ExplicitIntegrator>(
                   F16VF(
                       ip,
                       FlightDynamics::J2GravityPolicy{},
                       FlightDynamics::F16AeroPolicy(aero_model, trim.el_deg, 0.0, 0.0,
                           xcg_from_ac_m),
                       FlightDynamics::F16PropPolicy(prop_model, trim.pwr_pct)),
-                  std::move(x0), std::move(opt))
+                  std::move(x0), opt)
             , m_theta0(theta0)
         {}
 

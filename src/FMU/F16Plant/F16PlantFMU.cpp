@@ -160,10 +160,7 @@
 
 // Initial state construction
 #include <Aetherion/ODE/RKMK/Concepts.h>
-#include <Aetherion/ODE/RKMK/Integrators/ExplicitDop853_RKMK_ProductSE3.h>
 #include <Aetherion/RigidBody/InertialParameters.h>
-#include <Aetherion/RigidBody/KinematicsXiField.h>
-#include <Aetherion/RigidBody/SixDofStepper.h>
 #include <Aetherion/RigidBody/BuildInitialState.h>
 #include <Aetherion/RigidBody/Config.h>
 #include <Aetherion/RigidBody/StateLayout.h>
@@ -199,10 +196,9 @@ namespace AE_EX = Aetherion::Examples::F16SteadyFlight;
 namespace AE_ENV = Aetherion::Environment;
 
 // ── Type aliases ──────────────────────────────────────────────────────────────
-using F16VF = AE_EX::F16VF;            // VectorField<J2Gravity, F16Aero, F16Prop, ConstMass>
-using F16Implicit = AE_EX::F16Stepper; // Radau IIA
-using F16Explicit = Aetherion::RigidBody::SixDoFStepper<F16VF, 7,
-    Aetherion::ODE::RKMK::Integrators::ExplicitDop853_RKMK_ProductSE3<Aetherion::RigidBody::KinematicsXiField, F16VF, 7>>;
+using F16VF = AE_EX::F16VF;                    // VectorField<J2Gravity, F16Aero, F16Prop, ConstMass>
+using F16Implicit = AE_EX::F16Stepper;         // Radau IIA
+using F16Explicit = AE_EX::F16ExplicitStepper; // DOP853
 
 // ── Module-level constants ────────────────────────────────────────────────────
 namespace {

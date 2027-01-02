@@ -108,7 +108,7 @@ Step-Size Convergence
 ---------------------
 
 Unlike the closed-loop scenarios (13.1–13.4), the supersonic trim is an
-**open-loop** problem with no stiff controller gains.  The Radau IIA implicit
+**open-loop** problem with no stiff controller gains.  The explicit DOP853
 integrator converges to the same trajectory for all tested step sizes:
 
 .. list-table::
