@@ -14,11 +14,11 @@ How to choose an integrator
      - Use it for
    * - ``RadauIIA_RKMK_ProductSE3`` (default)
      - 5
-     - Stiff problems: aircraft and rockets with fast damping or control loops, table
-       data with kinks. Implicit; it needs automatic differentiation.
+     - Stiff problems: fast damping or control loops. Derivatives of a step
+       (:doc:`linearize_step`). Implicit; it needs automatic differentiation.
    * - ``ExplicitDop853_RKMK_ProductSE3``
      - 8
-     - Smooth problems that are not stiff, orbits first of all.
+     - Problems that are not stiff: orbits, and the two-stage rocket. It estimates its error.
    * - ``ExplicitRK4_RKMK_ProductSE3``
      - 4
      - Short steps that something else dictates, and comparisons.
@@ -35,10 +35,35 @@ Fly an orbit with the explicit integrator
        RigidBody::KinematicsXiField, VF, 7>;
    using Stepper = RigidBody::SixDoFStepper<VF, 7, Dop853>;
 
-The step length is yours to choose, and the integrator does not judge it: ``converged`` is
-true for every finite result. Halve the step and compare. In a low orbit with a slowly
+The step length is yours to choose. In a low orbit with a slowly
 turning body, 30 s to 60 s is a good start. A body that tumbles needs about 20 steps per
 turn. With the pressure of sunlight, stay near 10 s (:doc:`add_solar_radiation`).
+
+See whether the step is short enough
+------------------------------------
+
+DOP853 estimates the error of each step and compares it with limits. It reports a poor step and
+does not change it:
+
+.. code-block:: cpp
+
+   Stepper::Options limits;      // 1e-6 rad, 0.01 m, 1e-6 rad/s, 1e-4 m/s
+   limits.position_m = 1.0;      // for example, if a metre per step is good enough
+
+   const auto r = stepper.step(t, x, h, limits);
+   if (r.poor) {
+       // r.error_over_limit: how many times the limit
+       // r.pose_error: rad and m;  r.state_error: rad/s, m/s, kg
+   }
+
+The example programs print a warning at the first poor step and the number of them at the end.
+
+* If steps are poor, halve the step. One halving makes the estimate about 100 times smaller where
+  the motion is smooth.
+* The estimate is larger than the error of a good step, often a thousand times. A few poor steps
+  where a table has a corner or an engine starts do no harm.
+* ``converged`` is not a measure of accuracy. It is true for every finite result.
+* The implicit integrator and RK4 have no estimate. There, halve the step and compare.
 
 What it costs
 -------------

@@ -77,6 +77,8 @@ namespace Aetherion::ODE::RKMK::Integrators {
         /// True when the stage residual's tape is kept across steps.
         static constexpr bool kKeepsTape = Core::TapeParameterised<Residual>;
 
+        using Options = Core::NewtonOptions;
+
         struct StepResult
         {
             SE3d g1;

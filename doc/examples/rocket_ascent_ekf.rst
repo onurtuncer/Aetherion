@@ -27,8 +27,8 @@ Running it
    RocketAscentEkf --seeds 100 --truth ascent_truth.csv --gnss-update single-pass --output once
    python3 scripts/plot_rocket_ascent_ekf.py ascent rocket_ascent_ekf.png
 
-The first run takes several minutes, nearly all of it to integrate the rocket
-at the 1 ms step that the NASA report asks for. ``--truth`` reuses that flight.
+The first run integrates the rocket at the 1 ms step that the NASA report asks
+for. ``--truth`` reuses that flight.
 ``RocketAscentEkf --help`` lists the options.
 
 Outputs: ``<prefix>_truth.csv`` (the flight and the ideal IMU, full precision),

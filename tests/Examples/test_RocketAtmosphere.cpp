@@ -13,7 +13,7 @@
 #include <Aetherion/Environment/Atmosphere.h>
 #include <Aetherion/Environment/GroundToSpaceAtmosphere.h>
 #include <Aetherion/FlightDynamics/TwoStageRocket/TwoStageRocketSimulator.h>
-#include <Aetherion/ODE/RKMK/Integrators/ExplicitDop853_RKMK_ProductSE3.h>
+#include <Aetherion/ODE/RKMK/Integrators/RadauIIA_RKMK_ProductSE3.h>
 #include <Aetherion/RigidBody/State.h>
 #include <Aetherion/Serialization/DAVEML/DAVEMLAeroModel.h>
 
@@ -34,8 +34,8 @@ using Catch::Matchers::WithinRel;
 
 namespace {
 
-    using Explicit = TwoStageRocketSimulator<7,
-        ODE::RKMK::Integrators::ExplicitDop853_RKMK_ProductSE3<RigidBody::KinematicsXiField, TwoStageRocketVF, 7>>;
+    using Implicit = TwoStageRocketSimulator<7,
+        ODE::RKMK::Integrators::RadauIIA_RKMK_ProductSE3<RigidBody::KinematicsXiField, TwoStageRocketVF, 7>>;
 
     auto model(const char* name)
     {
@@ -112,12 +112,16 @@ TEST_CASE("Rocket: a day that is not standard, near the ground and not in space"
 
 TEST_CASE("Rocket: both integrators end at the same place, and the air above 85 km moves it", "[rocket][atmosphere]")
 {
-    auto implicit = onThePad();
-    auto dop = onThePad<Explicit>();
-    auto old = onThePad<Explicit>();
+    auto implicit = onThePad<Implicit>();
+    auto dop = onThePad();
+    auto old = onThePad();
     old.setAtmosphere(nullptr);
     fly(implicit, 2000, 0.1);
-    fly(dop, 2000, 0.1);
+    for (int i = 0; i < 2000; ++i) {
+        const auto r = dop.step(0.1);
+        REQUIRE(r.converged);
+        REQUIRE(r.error_over_limit < 1.0);
+    }
     fly(old, 2000, 0.1);
     const auto a = implicit.snapshot2(), b = dop.snapshot2(), c = old.snapshot2();
     CAPTURE(a.altitudeMsl_m, b.altitudeMsl_m, c.altitudeMsl_m, a.eulerAngle_rad_Pitch, b.eulerAngle_rad_Pitch);

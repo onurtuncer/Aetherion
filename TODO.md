@@ -406,7 +406,7 @@ untouched. ctest in `out/build/windows-release`: 760/760.
 - [x] NASA cases 5, 6, 9 and FULL.
 - [x] Solar radiation pressure (ADR-0021).
 - [x] Joined to the lower atmosphere for launch and reentry (ADR-0022); the two-stage rocket flies in it.
-- [ ] Rocket example and FMU with the explicit integrator: the same flight in 1/47 of the time.
+- [x] Rocket example and FMU with the explicit integrator (ADR-0024): the same flight in 1/47 of the time.
 - [x] Solar panels with their own attitude, in the air and in the light (ADR-0023).
 - [ ] Light reflected by the Earth.
 

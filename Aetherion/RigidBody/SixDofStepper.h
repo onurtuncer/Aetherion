@@ -31,7 +31,6 @@
 #include <Aetherion/RigidBody/VectorField.h>
 #include <Aetherion/RigidBody/KinematicsXiField.h>
 #include <Aetherion/ODE/RKMK/Concepts.h>
-#include <Aetherion/ODE/RKMK/Core/NewtonOptions.h>
 #include <Aetherion/ODE/RKMK/Core/StepLinearization.h>
 #include <Aetherion/Math/Lie/SE3.h>
 
@@ -89,8 +88,8 @@ namespace Aetherion::RigidBody {
     /// @c VectorField (Newton-Euler ODE) into a single @c step() call that advances
     /// the full state @f$ (g, \nu_B, m, \ldots) \in SE(3) \times \mathbb{R}^{\text{EuclidDim}} @f$.
     ///
-    /// Internally uses a 3-stage Radau IIA RKMK integrator with implicit Newton solve.
-    /// The Newton convergence options can be tuned via @c options().
+    /// The default is a 3-stage Radau IIA RKMK integrator with implicit Newton solve, whose
+    /// convergence options can be tuned via @c options(). Each integrator has its own.
     ///
     /// @tparam VectorField    Must satisfy @c VectorFieldOnProductSE3\<VF, EuclidDim, double\>.
     /// @tparam EuclidDim      Euclidean state dimension (default 7: 6 twist + 1 mass).
@@ -135,6 +134,7 @@ namespace Aetherion::RigidBody {
         using VecE = Eigen::Matrix<double, EuclidDim, 1>;
         using Integrator = IntegratorPolicy;
         using StepResult = typename Integrator::StepResult;
+        using Options = typename Integrator::Options; ///< Newton options for Radau IIA (ADR-0024).
 
         // ------------------------------------------------------------------
         // Constructors
@@ -142,10 +142,10 @@ namespace Aetherion::RigidBody {
 
         /// @brief Construct from a fully-built @c VectorField.
         /// @param vf   Vector-field instance (moved in).
-        /// @param opt  Newton solver options (tolerance, max iterations).
+        /// @param opt  Options of the integrator.
         explicit SixDoFStepper(
             VectorField vf,
-            ODE::RKMK::Core::NewtonOptions opt = {})
+            Options opt = {})
             : vf_(std::move(vf))
             , integrator_(KinematicsField{}, vf_)
             , opt_(std::move(opt))
@@ -157,10 +157,10 @@ namespace Aetherion::RigidBody {
         /// Only participates in overload resolution when @c VectorField is
         /// constructible from @c InertialParameters (concept-constrained).
         /// @param ip   Inertial parameters.
-        /// @param opt  Newton solver options.
+        /// @param opt  Options of the integrator.
         explicit SixDoFStepper(
             const InertialParameters& ip,
-            ODE::RKMK::Core::NewtonOptions opt = {})
+            Options opt = {})
             requires ODE::RKMK::ConstructibleFromInertialParameters<VectorField>
             : vf_(ip)
             , integrator_(KinematicsField{}, vf_)
@@ -171,15 +171,15 @@ namespace Aetherion::RigidBody {
         // ------------------------------------------------------------------
         // step()
         // ------------------------------------------------------------------
-        /// @brief Advance the state by one time step using Radau IIA RKMK.
+        /// @brief Advance the state by one time step.
         ///
         /// @param t0  Start of the step [s].
         /// @param s   Current state @f$(g, \nu_B, m)@f$.
         /// @param h   Step size [s] (must be positive).
         /// @return    @c StepResult containing @c g1, @c x1, and @c converged.
-        ///            If @c converged is @c false the Newton iteration did not
-        ///            reach the requested tolerance; the returned state is the
-        ///            last iterate and should be treated with caution.
+        ///            If @c converged is @c false the new state is not to be used: an
+        ///            implicit integrator did not solve its equations, or a number
+        ///            is not finite.
         [[nodiscard]]
         StepResult step(double t0, const StateD& s, double h) const
         {
@@ -218,10 +218,7 @@ namespace Aetherion::RigidBody {
         /// holds only the mass equation's own dependence.
         [[nodiscard]] auto linearize(double t0, const StateD& s, double h,
             const ODE::RKMK::Core::SensitivityRequest& request = {}) const
-            requires requires(Integrator& i, const VectorField& vf, const VecE& x) {
-                i.setVectorField(vf);
-                i.linearize(t0, s.g, x, h, request);
-            }
+            requires ODE::RKMK::DifferentiableIntegrator<Integrator, EuclidDim>
         {
             integrator_.setVectorField(vf_);
             return integrator_.linearize(t0, s.g, pack(s), h, request, opt_, euclideanCoordinates());
@@ -302,15 +299,15 @@ namespace Aetherion::RigidBody {
         [[nodiscard]] VectorField& vectorField() noexcept { return vf_; }
 
         // ------------------------------------------------------------------
-        // Newton options -- readable and writable for per-phase tuning
+        // Options of the integrator -- readable and writable for per-phase tuning
         // ------------------------------------------------------------------
         [[nodiscard]]
-        const ODE::RKMK::Core::NewtonOptions& options() const noexcept
+        const Options& options() const noexcept
         {
             return opt_;
         }
 
-        ODE::RKMK::Core::NewtonOptions& options() noexcept
+        Options& options() noexcept
         {
             return opt_;
         }
@@ -321,7 +318,7 @@ namespace Aetherion::RigidBody {
         // accessor on the deeper integrator internals.
         VectorField vf_;
         mutable Integrator integrator_;
-        ODE::RKMK::Core::NewtonOptions opt_;
+        Options opt_;
     };
 
 } // namespace Aetherion::RigidBody

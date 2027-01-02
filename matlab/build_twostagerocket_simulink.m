@@ -96,8 +96,8 @@ add_block('FMIKit/FMU', PLANT, 'Position', p(280, 80, 160, 380));
 FMIKit.loadFMU(PLANT, plantFmu);
 
 % NASA coast-then-fire S2 sequencing + fine internal sub-stepping (the
-% reference integrates at 0.01 s; without this the implicit Radau IIA stage
-% takes the whole communication step at once and fails to converge).
+% reference integrates at 0.01 s; mass and thrust are held during a step, so
+% without this they would be held for the whole communication step).
 FMIKit.setStartValue(PLANT, 'stg2.ignition_time_s', num2str(STG2_IGNITION_S));
 FMIKit.setStartValue(PLANT, 'solver.max_step_s',    '0.01');
 

@@ -39,10 +39,9 @@
 //
 // Integrator template parameter
 // ──────────────────────────────
-// The IntegratorPolicy parameter follows the same pattern as ISimulator: it
-// defaults to RadauIIA_RKMK_ProductSE3 and must satisfy IntegratorFor<>.
-// A custom integrator (e.g. an explicit RKMK4 for the non-stiff coast phase)
-// can be substituted without any other changes to this class.
+// The flight is not stiff, so the default is the explicit method of order 8,
+// ExplicitDop853_RKMK_ProductSE3: the end of the implicit one to 1 mm in 1/47 of
+// the time. Any integrator that satisfies IntegratorFor<> can take its place.
 // ------------------------------------------------------------------------------
 
 #pragma once
@@ -65,6 +64,7 @@
 #include <Aetherion/Environment/GroundToSpaceAtmosphere.h>
 #include <Aetherion/Environment/WGS84.h>
 #include <Aetherion/ODE/RKMK/Concepts.h>
+#include <Aetherion/ODE/RKMK/Integrators/ExplicitDop853_RKMK_ProductSE3.h>
 
 #include <algorithm>
 #include <chrono>
@@ -87,7 +87,7 @@ namespace Aetherion::Examples::TwoStageRocket {
 
     template <int EuclidDim = RigidBody::RigidBody6DoFEuclidDim,
         class IntegratorPolicy =
-            ODE::RKMK::Integrators::RadauIIA_RKMK_ProductSE3<
+            ODE::RKMK::Integrators::ExplicitDop853_RKMK_ProductSE3<
                 RigidBody::KinematicsXiField,
                 TwoStageRocketVF,
                 EuclidDim>>
@@ -109,6 +109,7 @@ namespace Aetherion::Examples::TwoStageRocket {
         {
             bool converged = true;
             double residual_norm = 0.0;
+            double error_over_limit = 0.0; ///< Largest of its sub-steps; above 1 the step is poor (ADR-0024).
         };
 
         // ── Atmosphere ────────────────────────────────────────────────────────────
@@ -174,7 +175,8 @@ namespace Aetherion::Examples::TwoStageRocket {
             // burnout is not seen one step late, the last sub-step of a burn does not
             // carry full thrust past the end of the propellant, and S2 ignites at its
             // gate time rather than at the next step boundary.
-            StepObservation obs{ true, 0.0 };
+            StepObservation obs{};
+            double error = 0.0;
             double remaining = h;
             // The loop runs until the whole of h is consumed, however small the
             // remainder: the caller's own clock advances by what step() reports, so a
@@ -183,6 +185,8 @@ namespace Aetherion::Examples::TwoStageRocket {
                 const double toEvent = m_stageModel.timeToNextEvent(m_time);
                 const double hs = std::max((toEvent < remaining) ? toEvent : remaining, 1.0e-12);
                 obs = subStep(hs);
+                error = std::max(error, obs.error_over_limit);
+                obs.error_over_limit = error;
                 if (!obs.converged)
                     return obs;
                 remaining -= hs;
@@ -255,15 +259,11 @@ namespace Aetherion::Examples::TwoStageRocket {
             const double mdot_kgs = m_stageModel.propulsion(m_time).mdot_kgs;
 
             auto res = m_stepper.step(m_time, m_state, h);
-            const double residual = [&res] {
-                if constexpr (requires { res.residual_norm; })
-                    return static_cast<double>(res.residual_norm);
-                else
-                    return 0.0; // an explicit integrator solves no equation
-            }();
+            const double residual = ODE::RKMK::ResidualNorm(res);
+            const double error = ODE::RKMK::ErrorOverLimit(res);
 
             if (!res.converged)
-                return { false, residual };
+                return { false, residual, error };
 
             m_state = Stepper::unpack(res);
             m_time += h;
@@ -275,7 +275,7 @@ namespace Aetherion::Examples::TwoStageRocket {
                 updateVectorField();
             }
 
-            return { true, residual };
+            return { true, residual, error };
         }
 
         /// Thrust and mdot are those of the current firing phase. The spatial inertia

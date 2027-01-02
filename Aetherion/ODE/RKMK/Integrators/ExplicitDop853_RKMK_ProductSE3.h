@@ -14,18 +14,19 @@
 //
 // For smooth problems that are not stiff, orbits first of all. It has no Newton
 // iteration and no tape, so it needs no automatic differentiation. The step is
-// fixed and the method does not judge it: the embedded error estimates of DOP853
-// are not used. See doc/howto/choose_integrator.rst.
+// fixed. The error estimate of DOP853 is reported and a poor step is marked, and
+// the step is never changed for it (ADR-0024). See doc/howto/choose_integrator.rst.
 // ------------------------------------------------------------------------------
 
 #pragma once
 
 #include <Aetherion/Math/Lie/SE3.h>
-#include <Aetherion/ODE/RKMK/Core/NewtonOptions.h>
+#include <Aetherion/ODE/RKMK/Core/StepErrorLimits.h>
 
 #include <Eigen/Dense>
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <utility>
 
@@ -55,6 +56,10 @@ namespace Aetherion::ODE::RKMK::Integrators {
         static constexpr std::array<double, kStages> kB{ 0.054293734116568765, 0.0, 0.0, 0.0, 0.0, 4.450312892752409, 1.8915178993145003, -5.801203960010585, 0.3111643669578199, -0.1521609496625161, 0.20136540080403034, 0.04471061572777259 };
         static constexpr std::array<double, kStages> kC{ 0.0, 0.05260015195876773, 0.0789002279381516, 0.1183503419072274, 0.2816496580927726, 0.3333333333333333, 0.25, 0.3076923076923077, 0.6512820512820513, 0.6, 0.8571428571428571, 1.0 };
 
+        /// Differences to the two embedded methods, of order 5 and 3.
+        static constexpr std::array<double, kStages> kE5{ 0.01312004499419488, 0.0, 0.0, 0.0, 0.0, -1.2251564463762044, -0.4957589496572502, 1.6643771824549864, -0.35032884874997366, 0.3341791187130175, 0.08192320648511571, -0.022355307863886294 };
+        static constexpr std::array<double, kStages> kE3{ -0.18980075407240762, 0.0, 0.0, 0.0, 0.0, 4.450312892752409, 1.8915178993145003, -5.801203960010585, -0.4226823213237919, -0.1521609496625161, 0.20136540080403034, 0.02265179219836082 };
+
         /// a(i,j) for j < i, both from 0.
         [[nodiscard]] static constexpr double a(std::size_t i, std::size_t j) noexcept
         {
@@ -73,11 +78,20 @@ namespace Aetherion::ODE::RKMK::Integrators {
         using VecE = Eigen::Matrix<double, EuclidDim, 1>;
         using Tableau = Dop853Tableau;
 
+        using Options = Core::StepErrorLimits;
+
         struct StepResult
         {
             SE3d g1;
             VecE x1{ VecE::Zero() };
             bool converged{ true }; ///< Nothing is iterated; false only if the new state is not finite.
+
+            /// Estimated error of this step: rotation [rad] and translation [m] in body axes, and that of x1. For a
+            /// good step it is far too large, because the estimate is of lower order than the step.
+            Vec6 pose_error{ Vec6::Zero() };
+            VecE state_error{ VecE::Zero() };
+            double error_over_limit{ 0.0 }; ///< The largest of them over its limit in the options.
+            bool poor{ false };             ///< error_over_limit is above 1. The state may still be used.
         };
 
         explicit ExplicitDop853_RKMK_ProductSE3(XiField xi, FField f)
@@ -86,10 +100,10 @@ namespace Aetherion::ODE::RKMK::Integrators {
         {
         }
 
-        /// @brief One step of length @p h. The Newton options are part of the
-        ///        interface of the implicit integrators and are not used.
+        /// @brief One step of length @p h.
+        /// @param limits  When to call the step poor. They have no effect on the step.
         StepResult step(double t0, const SE3d& g0, const VecE& x0, double h,
-            const Core::NewtonOptions& /*opt*/ = Core::NewtonOptions{}) const
+            const Options& limits = Options{}) const
         {
             constexpr std::size_t s = Tableau::kStages;
             std::array<Vec6, s> K; // rates of the algebra coordinate of the pose
@@ -114,14 +128,30 @@ namespace Aetherion::ODE::RKMK::Integrators {
 
             Vec6 eta = Vec6::Zero();
             VecE dx = VecE::Zero();
+            Vec6 pose5 = Vec6::Zero(), pose3 = Vec6::Zero();
+            VecE state5 = VecE::Zero(), state3 = VecE::Zero();
             for (std::size_t i = 0; i < s; ++i) {
                 eta += Tableau::kB[i] * K[i];
                 dx += Tableau::kB[i] * k[i];
+                pose5 += Tableau::kE5[i] * K[i];
+                pose3 += Tableau::kE3[i] * K[i];
+                state5 += Tableau::kE5[i] * k[i];
+                state3 += Tableau::kE3[i] * k[i];
             }
             StepResult out;
             out.g1 = g0 * SE3d::Exp((h * eta).eval());
             out.x1 = x0 + (h * dx);
             out.converged = out.x1.allFinite() && out.g1.p.allFinite() && out.g1.R.allFinite();
+
+            // The combination of DOP853: |e5|^2 / sqrt(|e5|^2 + 0.01 |e3|^2), for each component.
+            const auto estimate = [h](double e5, double e3) {
+                const double n = (e5 * e5) + (0.01 * e3 * e3);
+                return n == 0.0 ? 0.0 : std::abs(h) * e5 * e5 / std::sqrt(n);
+            };
+            out.pose_error = pose5.binaryExpr(pose3, estimate);
+            out.state_error = state5.binaryExpr(state3, estimate);
+            out.error_over_limit = limits.ratio(out.pose_error, out.state_error);
+            out.poor = out.error_over_limit > 1.0;
             return out;
         }
 

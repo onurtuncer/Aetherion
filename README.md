@@ -20,7 +20,7 @@
   <img src="assets/logo.svg" width="180" alt="AETHERION Monogram"/>
 </p>
 
-**AETHERION** is a high-precision, research-grade C++ library for **rocket and aerospace flight dynamics**, built on:
+**AETHERION** is a high-precision, research-grade C++ library for the **flight dynamics of aircraft, rockets and satellites**, from the ground to orbit, built on:
 
 - **Featherstone 6-D Spatial Vector Algebra (SVA)**
 - **ECI / WGS84 frame transformations**
@@ -34,13 +34,30 @@ The name *ΑΙΘΕΡΙΟΝ* (Aetherion) is inspired by the Greek word **Αιθή
 
 ## Two-Stage Rocket to Orbit — NASA Validation
 
-The flagship simulation is a full 6-DOF two-stage rocket gravity-turn ascent from the equator, validated against **NASA TM-2015-218675 Atmospheric Scenario 17**. The trajectory below was produced entirely by Aetherion using Featherstone SVA dynamics, the US1976 atmosphere joined to a thermosphere, WGS84 gravity, and an implicit RADAU-IIA integrator.
+The flagship simulation is a full 6-DOF two-stage rocket gravity-turn ascent from the equator, validated against **NASA TM-2015-218675 Atmospheric Scenario 17**. The trajectory below was produced entirely by Aetherion using Featherstone SVA dynamics, the US1976 atmosphere joined to a thermosphere, WGS84 gravity, and an explicit integrator of order 8 on SE(3).
 
 <p align="center">
   <img src="doc/_static/atmos17/trajectory_3d.png" width="680" alt="Two-Stage Rocket 3D Trajectory — Aetherion between NASA Sims 04 and 06"/>
 </p>
 
 Through the first-stage burn and the coast, altitude and speed stay within 0.2 % of the NASA reference runs (Δt = 1 ms). After the second-stage burn the two NASA reference implementations themselves differ by 17 km in altitude and 10° in pitch; Aetherion ends between them: **248 km** against 251 km (Sim 04) and 234 km (Sim 06), **8 363 m/s** against 8 336 and 8 381 m/s.
+
+The 200 s flight takes about 0.6 s of computing at Δt = 10 ms and 8 s at Δt = 1 ms.
+
+---
+
+## Orbital Flight — NASA Validation
+
+A test flies the **26 orbital check cases** of the same NASA report. After eight hours:
+
+| Cases | Distance from the closest NASA simulation |
+|-------|-------------------------------------------|
+| 4 with drag in the full atmosphere model | 1 m or less |
+| The other 22 | 12 mm or less, 19 of them 1.5 mm or less |
+
+[Results case by case](doc/examples/orbital_cases.rst) · [Tutorial: your first orbit](doc/tutorials/first_orbit.rst)
+
+Eight hours of ISS orbit in central gravity take 3.5 ms of computing with steps of 60 s ([costs](doc/howto/choose_integrator.rst)).
 
 ---
 
@@ -54,7 +71,10 @@ Through the first-stage burn and the coast, altitude and speed stay within 0.2 %
 
 ### Numerical Methods
 - **Lie-structure-preserving Runge-Kutta-Munthe-Kaas (RKMK) integrators** on SE(3) and product SE(3) × ℝⁿ manifolds
-- **Explicit RK4** and **fully implicit RADAU-IIA** schemes (Newton-solved stages) for stiff ascent phases
+- **Fully implicit RADAU-IIA** (Newton-solved stages) for stiff problems, **explicit DOP853** with an error estimate for orbits and ascent, and **explicit RK4**
+- **One small integrator concept** ([ADR-0024](doc/adr/0024-integrator-concepts.rst)): bring your own integrator with its own options. Every one is tested to stay on the manifold
+- **Poor steps are reported, not hidden**: DOP853 compares its error estimate with a limit for each quantity and never changes your step
+- **Derivative of a step** with respect to state, controls and parameters, from the implicit integrator ([how-to](doc/howto/linearize_step.rst))
 - **Two-stage Newton-Raphson trim solver** for straight-and-level fixed-wing flight, with aerodynamic moment transfer from the reference centre to the CG
 
 ### State Estimation
@@ -77,14 +97,19 @@ See [`doc/sensor_fusion.rst`](doc/sensor_fusion.rst) and [`TODO-sensor-fusion.md
 
 ### Environment Models
 - **US1976 Standard Atmosphere** (temperature, pressure, density, speed of sound), with ISA + dT and sea-level pressure offsets re-integrated hydrostatically
+- **One atmosphere for launch and reentry**: US1976 up to 90 km, joined to the thermosphere by 120 km as in NASA's Earth-GRAM, smooth and differentiable from the ground to orbit ([how-to](doc/howto/fly_launch_and_reentry.rst))
 - **Steady wind and Dryden turbulence (MIL-F-8785C)** on the F-16 and rocket plants, exposed as FMU ports
 - **WGS84 gravity model** with ECI/ECEF/geodetic coordinate conversions
-- **Spherical-harmonic gravity fields** for orbital flight: GEM-T1 to 8x8 or any static ICGEM model, with gravity-gradient torque, the **Sun and Moon** from JPL ephemerides, and the Earth's orientation in J2000 from UTC
-- **Thermosphere and drag in orbit**: NASA's Marshall Engineering Thermosphere from 90 km up, for any solar activity
-- **One atmosphere for launch and reentry**: the US Standard Atmosphere 1976 joined to the thermosphere as in NASA's Earth-GRAM, smooth and differentiable from the ground to orbit
-- **Solar panels that turn to the Sun**: free-molecular drag and light pressure on each panel, with its torque
-- **Solar radiation pressure** with umbra and penumbra of the Earth
 - **Branch-free formulations** designed for AD and Kalman filtering
+
+### Space Environment
+- **Spherical-harmonic gravity**: GEM-T1 to 8x8 or any static ICGEM model, with gravity-gradient torque ([how-to](doc/howto/use_gravity_field.rst))
+- **Sun and Moon** from JPL ephemerides ([how-to](doc/howto/add_sun_and_moon.rst)), and the Earth's orientation in J2000 from UTC ([how-to](doc/howto/set_earth_orientation.rst))
+- **Drag in orbit**: NASA's Marshall Engineering Thermosphere from 90 km up, for any solar activity ([how-to](doc/howto/add_drag_in_orbit.rst))
+- **Pressure of sunlight** with umbra and penumbra of the Earth ([how-to](doc/howto/add_solar_radiation.rst))
+- **Solar panels that turn to the Sun**: drag and light pressure on each panel, with its torque ([how-to](doc/howto/add_solar_panels.rst))
+
+How the models fit together: [Space environment](doc/space_environment.rst).
 
 ### Aerodynamics & Propulsion
 - **DAVE-ML (DML) aerodynamic model loader** — table-driven aero/inertia/propulsion data, with a strict import and a runner for the check cases embedded in the files
@@ -94,6 +119,7 @@ See [`doc/sensor_fusion.rst`](doc/sensor_fusion.rst) and [`TODO-sensor-fusion.md
 ### Interoperability
 - **FMI/FMU export** via fmu4cpp — drop Aetherion plants into any FMI-compliant simulator. Shipped FMUs: `F16Plant`, `F16Autopilot`, `TwoStageRocket` (steady wind, Dryden turbulence and atmosphere offsets exposed as ports)
 - **`generateFMU()`** ([`cmake/generate_fmu.cmake`](cmake/generate_fmu.cmake)) packages your own model class as an FMI 2 or FMI 3 FMU — from Aetherion's build tree or from an installed Aetherion found with `find_package(Aetherion)`, which exports the fmu4cpp wrappers and the description generator it needs. [`tests/InstallConsumer`](tests/InstallConsumer) builds one against a relocated installation and steps it under FMPy in CI
+- **PX4 SITL bridge** (`aetherion_px4_bridge`): steps a plant FMU and sensor FMUs in lockstep with PX4, shown on the F-16 ([how-to](doc/howto/fly_f16_with_px4_bridge.rst))
 - **Simulink models** built from the FMUs by [`matlab/build_f16_simulink.m`](matlab/build_f16_simulink.m) (run in CI) and [`matlab/build_twostagerocket_simulink.m`](matlab/build_twostagerocket_simulink.m)
 - JSON configuration files for initial conditions and simulation parameters
 - CSV output compatible with NASA reference data formats
@@ -177,7 +203,9 @@ notation for spatial transforms, keeping the frame algebra explicit and AD-frien
 
 ## Validated Examples
 
-Each example below runs an atmospheric check case from **NASA TM-2015-218675** (NESC 6-DOF flight simulation check cases). How closely it reproduces the reference runs -- per scenario, per quantity, and against the spread among the NASA implementations themselves, which for some scenarios exceeds Aetherion's difference from any one of them -- is tabulated in the [validation chapter](https://onurtuncer.github.io/Aetherion/examples.html); `scripts/checkpoint_tables.py` regenerates those tables from a run. NASA's **26 orbital cases** are flown by a test, and agree with the closest NASA simulation to 12 mm after eight hours without drag and to 1 m with it ([results](doc/examples/orbital_cases.rst)). (`EkfReplay`, a sensor-fusion tool, and [`IssOrbit`](src/Examples/IssOrbit/IssOrbit.cpp), the program of the orbit tutorial, are not check cases.)
+Each example below runs an atmospheric check case from **NASA TM-2015-218675** (NESC 6-DOF flight simulation check cases). How closely it reproduces the reference runs -- per scenario, per quantity, and against the spread among the NASA implementations themselves, which for some scenarios exceeds Aetherion's difference from any one of them -- is tabulated in the [validation chapter](https://onurtuncer.github.io/Aetherion/examples.html); `scripts/checkpoint_tables.py` regenerates those tables from a run. The orbital cases are [above](#orbital-flight--nasa-validation).
+
+Three more programs are not check cases: [`IssOrbit`](src/Examples/IssOrbit/IssOrbit.cpp) (the orbit tutorial), [`RocketAscentEkf`](src/Examples/RocketAscentEkf) (the filter on the rocket's ascent) and [`EkfReplay`](src/Examples/EkfReplay) (the filter on recorded logs).
 
 | Example | Vehicle | Scenario |
 |---------|---------|----------|
@@ -206,7 +234,7 @@ Each example below runs an atmospheric check case from **NASA TM-2015-218675** (
 - **Mutation testing (opt-in):** [Mull replay pilot](tools/mutation/README.md), with survivor reports for CSV parsing, log loading and time-base fitting.
 
 - **Catch2 unit tests** covering every module
-- **Numerical validation** against the NASA TM-2015-218675 reference runs, scenario by scenario (see the validation chapter for the quantities, tolerances and reference spread)
+- **Numerical validation** against the NASA TM-2015-218675 reference runs, in the air and in orbit, scenario by scenario (see the validation chapter for the quantities, tolerances and reference spread)
 - **Estimator validation**: Jacobians against finite differences and CppAD; filter consistency (NEES/NIS) in both error conventions on an analytic manoeuvring truth
 - **AddressSanitizer + UBSanitizer** run on every pull request and push to `main` that changes more than documentation
 - **Clang-Tidy static analysis** and **IWYU** include hygiene enforced on every PR
@@ -232,9 +260,14 @@ Each example below runs an atmospheric check case from **NASA TM-2015-218675** (
 
 ## Documentation
 
-Full API reference and simulation guides are hosted on GitHub Pages:
+The documentation is on [GitHub Pages](https://onurtuncer.github.io/Aetherion/), arranged after [Diátaxis](https://diataxis.fr):
 
-- [Detailed Documentation](https://onurtuncer.github.io/Aetherion/)
+| To | Start with |
+|----|------------|
+| learn | [First simulation](doc/tutorials/first_simulation.rst) · [Drag and wind](doc/tutorials/drag_and_wind.rst) · [F-16 trim](doc/tutorials/f16_trim.rst) · [First orbit](doc/tutorials/first_orbit.rst) |
+| get something done | [Use an installed Aetherion](doc/howto/use_installed_package.rst) · [Choose an integrator](doc/howto/choose_integrator.rst) · [Run an FMU](doc/howto/run_fmu.rst) · [all how-to guides](doc/howto) |
+| look something up | [API](doc/api.rst) · [FMU ports](doc/fmus.rst) · [Build options](doc/build_options.rst) · [Gravity models](doc/gravity_models.rst) |
+| understand why | [Integrators on manifolds](doc/rkmk.rst) · [Space environment](doc/space_environment.rst) · [Design decisions](doc/adr/index.rst) |
 
 ---
 
@@ -291,7 +324,7 @@ CI checks this on a checkout without submodules (the *Estimator-only build* work
 ### Without CppAD
 
 `-DAETHERION_WITH_AD=OFF` builds without CppAD: no implicit integrators, trim solver or plant FMUs, but the
-double-precision models, the explicit RK4 stepper and the estimator remain. See
+double-precision models, the explicit integrators (DOP853 and RK4) and the estimator remain. See
 [How to build without CppAD](doc/howto/build_without_ad.rst).
 
 ### Windows — Visual Studio

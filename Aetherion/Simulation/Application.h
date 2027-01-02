@@ -95,13 +95,14 @@ namespace Aetherion::Simulation {
         /// @brief Observable quantities returned by stepAndRecord() for the generic loop log line.
         struct StepObservation
         {
-            double time_s = 0.0;        ///< Simulation time at the end of the step [s].
-            double altitude_m = 0.0;    ///< Geometric altitude above MSL [m].
-            double speed_mps = 0.0;     ///< Earth-relative speed [m/s].
-            double latitude_rad = 0.0;  ///< Geodetic latitude [rad].
-            double longitude_rad = 0.0; ///< Geodetic longitude [rad].
-            bool converged = true;      ///< Whether the implicit solver converged on this step.
-            double residual = 0.0;      ///< Final Newton residual norm (0 for explicit integrators).
+            double time_s = 0.0;           ///< Simulation time at the end of the step [s].
+            double altitude_m = 0.0;       ///< Geometric altitude above MSL [m].
+            double speed_mps = 0.0;        ///< Earth-relative speed [m/s].
+            double latitude_rad = 0.0;     ///< Geodetic latitude [rad].
+            double longitude_rad = 0.0;    ///< Geodetic longitude [rad].
+            bool converged = true;         ///< Whether the new state may be used.
+            double residual = 0.0;         ///< Final Newton residual norm (0 for explicit integrators).
+            double error_over_limit = 0.0; ///< Estimated error of the step over its limit, above 1 for a poor step (0 without an estimate).
         };
 
         /// @brief Advances the simulation by one step and optionally writes a CSV row.
