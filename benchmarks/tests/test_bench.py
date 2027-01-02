@@ -63,6 +63,11 @@ class Statistics(unittest.TestCase):
         self.assertEqual(r["cpu_ns"]["max"], 2e6)  # it waited; it did not compute
 
 
+    def test_waiting_does_not_lower_the_real_time_factor(self):
+        r = bench.summarise([sample(k, 5.0, 0.05) for k in range(9)], 0.01)
+        self.assertAlmostEqual(bench.real_time_factor(r, 0.01), 200.0)
+
+
 class Comparison(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
@@ -197,6 +202,11 @@ class RealRuns(unittest.TestCase):
         self.assertGreater(r["wall_ns"]["max"], 150e6)
         self.assertLess(r["slowest"][0]["cpu_ns"], 100e6)
         self.assertGreaterEqual(r["over_interval"], 1)
+
+    def test_a_step_that_is_too_slow_fails(self):
+        for required, status in ((1, 0), (1e9, 1)):
+            arguments = ["steps", "--build", BUILD, "--out", str(self.root / f"rtf{required:g}"), "--steps", "100"]
+            self.assertEqual(bench.main([*arguments, "--min-real-time-factor", str(required)]), status)
 
     def test_calm_and_turbulent_air_are_not_comparable(self):
         bench.run_steps(BUILD, self.root / "calm", "case11-calm-10ms", 100)

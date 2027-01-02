@@ -117,7 +117,7 @@ How the models fit together: [Space environment](doc/space_environment.rst).
 - Stage-aware propellant tracking with automatic separation logic
 
 ### Interoperability
-- **FMI/FMU export** via fmu4cpp — drop Aetherion plants into any FMI-compliant simulator. Shipped FMUs: `F16Plant`, `F16Autopilot`, `TwoStageRocket` (steady wind, Dryden turbulence and atmosphere offsets exposed as ports)
+- **FMI/FMU export** via fmu4cpp — drop Aetherion plants into any FMI-compliant simulator. The plants step **more than 100 times faster than real time**, which CI checks ([ADR-0025](doc/adr/0025-faster-than-real-time.rst)). Shipped FMUs: `F16Plant`, `F16Autopilot`, `TwoStageRocket` (steady wind, Dryden turbulence and atmosphere offsets exposed as ports)
 - **`generateFMU()`** ([`cmake/generate_fmu.cmake`](cmake/generate_fmu.cmake)) packages your own model class as an FMI 2 or FMI 3 FMU — from Aetherion's build tree or from an installed Aetherion found with `find_package(Aetherion)`, which exports the fmu4cpp wrappers and the description generator it needs. [`tests/InstallConsumer`](tests/InstallConsumer) builds one against a relocated installation and steps it under FMPy in CI
 - **PX4 SITL bridge** (`aetherion_px4_bridge`): steps a plant FMU and sensor FMUs in lockstep with PX4, shown on the F-16 ([how-to](doc/howto/fly_f16_with_px4_bridge.rst))
 - **Simulink models** built from the FMUs by [`matlab/build_f16_simulink.m`](matlab/build_f16_simulink.m) (run in CI) and [`matlab/build_twostagerocket_simulink.m`](matlab/build_twostagerocket_simulink.m)

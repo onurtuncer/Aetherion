@@ -101,8 +101,7 @@
       ],
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "CMAKE_CXX_COMPILER": "g++",
-        "CMAKE_CXX_FLAGS": "-ffloat-store"
+        "CMAKE_CXX_COMPILER": "g++"
       },
       "environment": {
         "CXXFLAGS": ""

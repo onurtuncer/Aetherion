@@ -142,7 +142,7 @@ size independently of the sensor sample rate.
    On a controlled runner alternate baseline and candidate runs after
    warm-up. Report paired changes and dispersion. Calibrate per-workload
    thresholds with repeated unchanged builds before making a regression
-   blocking. Shared-runner timing remains advisory.
+   blocking. Shared-runner timing remains advisory, except for the coarse limit of :ref:`adr-0025`.
 
 Alternatives and consequences
 -----------------------------
@@ -245,4 +245,4 @@ Not done:
 
 * No valid ``perf`` report: the machine had neither ``perf`` nor the right to
   install it. The parser is tested on recorded formats only.
-* No thresholds: they need a machine of its own.
+* No thresholds for small changes: they need a machine of its own. :ref:`adr-0025` holds a coarse one.

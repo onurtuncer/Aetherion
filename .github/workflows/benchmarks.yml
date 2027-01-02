@@ -1,7 +1,8 @@
 name: Benchmarks
 
 # ADR-0017: the benchmark programs and the trace zones build in all four combinations of their options, the runner's
-# tests pass, and short runs work. The times of a shared runner are advisory: nothing here fails on a time.
+# tests pass, and short runs work. The times of a shared runner are advisory, with one exception (ADR-0025): a plant FMU
+# that is not 100 times faster than real time fails. That leaves room for a slow runner, and not for a slow integrator.
 
 on:
   push:
@@ -47,7 +48,7 @@ jobs:
               cmake --preset=gcc-release -B $dir -DAETHERION_BUILD_BENCHMARKS=$bench -DAETHERION_ENABLE_TRACY=$tracy \
                 -DAETHERION_BUILD_TESTS=OFF -DAETHERION_BUILD_EXAMPLES=OFF -DAETHERION_WITH_CPPADCG=OFF
               targets="F16Plant_fmi2"
-              if [ $bench = ON ]; then targets="$targets aetherion_kernels aetherion_step_host"; fi
+              if [ $bench = ON ]; then targets="$targets TwoStageRocket_fmi2 aetherion_kernels aetherion_step_host"; fi
               cmake --build $dir --target $targets
               echo "::endgroup::"
             done
@@ -72,10 +73,15 @@ jobs:
           done
           cmp runs/tracy-OFF/run.outputs.f64 runs/tracy-ON/run.outputs.f64
 
+      - name: The plant FMUs are 100 times faster than real time
+        run: |
+          for w in case11-w20-8-10ms rocket-10ms; do
+            python3 benchmarks/bench.py steps --build build/bench-ON-tracy-OFF --out runs/$w --workload $w --min-real-time-factor 100
+          done
+
       - name: Advisory times
         run: |
           python3 benchmarks/bench.py kernels --build build/bench-ON-tracy-OFF --out runs/kernels
-          python3 benchmarks/bench.py steps --build build/bench-ON-tracy-OFF --out runs/steps
           # Hardware counters are usually not available here. That is an error message, never a zero.
           python3 benchmarks/bench.py perf --build build/bench-ON-tracy-OFF --out runs/perf --steps 1000 || true
 

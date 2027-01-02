@@ -101,8 +101,7 @@ new_system(MDL);
 
 % Discrete fixed-step, 30 s.  Neither FMU contributes continuous states, so
 % a variable-step solver would stride at its default max step of
-% StopTime/50 = 0.6 s, a single Radau step far too long for the plant's
-% Newton iteration to converge (fmi2Discard at t = 0.6 s).
+% StopTime/50 = 0.6 s, far too long for the plant and its controller.
 set_param(MDL, 'Solver','FixedStepDiscrete', 'FixedStep',CS_STEP, 'StopTime','30');
 
 p = @(x,y,w,h) [x, y, x+w, y+h];  % position helper

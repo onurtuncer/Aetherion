@@ -171,7 +171,7 @@ but the last need vcpkg with the code generator.
      - Release with debug information
    * - ``gcc-release``
      - Linux
-     - Release, with ``-ffloat-store``
+     - Release
    * - ``gcc-debug``
      - Linux
      - Debug with coverage and the undefined behaviour sanitizer

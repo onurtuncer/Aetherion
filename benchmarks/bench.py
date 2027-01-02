@@ -41,6 +41,7 @@ WORKLOADS = {
     "case11-w20-8-10ms": {"step_s": 0.01, "steps": 20000, "parameters": TURBULENCE},
     "case11-calm-4ms": {"step_s": 0.004, "steps": 50000, "parameters": {}},
     "case11-w20-8-4ms": {"step_s": 0.004, "steps": 50000, "parameters": TURBULENCE},
+    "rocket-10ms": {"fmu": "TwoStageRocket", "step_s": 0.01, "steps": 20000, "parameters": {}},
 }
 KERNEL_FLAGS = {"benchmark_repetitions": 10, "benchmark_min_warmup_time": 0.2, "benchmark_min_time": "0.2s",
                 "benchmark_enable_random_interleaving": "true"}
@@ -206,10 +207,11 @@ def read_samples(path):
 def run_steps(build, out, workload_name, steps=None, delay=None, pause=0.0, wrap=None, kind="steps"):
     """Runs the step host into the directory `out`. `wrap(command)` may run it inside another program."""
     workload = dict(WORKLOADS[workload_name])
+    model = workload.get("fmu", "F16Plant")
     count = steps or workload["steps"]
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    archive = Path(build) / "models" / "fmi2" / "F16Plant" / "F16Plant.fmu"
+    archive = Path(build) / "models" / "fmi2" / model / f"{model}.fmu"
     host = program(build, "aetherion_step_host")
     with tempfile.TemporaryDirectory(prefix="aetherion_bench_", ignore_cleanup_errors=True) as directory:
         fmu = Fmu(archive, directory)
@@ -235,6 +237,11 @@ def run_steps(build, out, workload_name, steps=None, delay=None, pause=0.0, wrap
         result["perf"] = extra
     write_json(out / "result.json", result)
     return result
+
+
+def real_time_factor(result, step_s):
+    """Simulated time over computing time of the median step. CPU time: a busy computer must not fail a check."""
+    return step_s * 1e9 / result["cpu_ns"]["median"]
 
 
 def print_steps(result):
@@ -495,12 +502,13 @@ def main(argv=None):
     kernels = common("kernels", "Google Benchmark kernels")
     kernels.add_argument("--filter", help="regular expression for the kernels")
     kernels.add_argument("--quick", action="store_true", help="one repetition of one iteration: a smoke test, not a measurement")
-    for name, help_text in (("steps", "every fmi2DoStep of the F-16 plant"), ("perf", "the same steps under perf stat")):
+    for name, help_text in (("steps", "every fmi2DoStep of a plant FMU"), ("perf", "the same steps under perf stat")):
         p = common(name, help_text)
         p.add_argument("--workload", choices=WORKLOADS, default="case11-w20-8-10ms")
         p.add_argument("--steps", type=int, help="fewer steps than the workload has")
         if name == "steps":
             p.add_argument("--pause", type=float, default=0.0, help="wait before the first step [s], to connect a viewer")
+            p.add_argument("--min-real-time-factor", type=float, help="exit status 1 if the median step is slower than this many times real time")
     p = commands.add_parser("compare", help="two recorded runs")
     p.add_argument("baseline")
     p.add_argument("candidate")
@@ -521,6 +529,11 @@ def main(argv=None):
         elif a.command == "steps":
             result = run_steps(a.build, a.out, a.workload, a.steps, pause=a.pause)
             print_steps(result)
+            factor = real_time_factor(result, WORKLOADS[a.workload]["step_s"])
+            print(f"{factor:.0f} times real time (median CPU time)")
+            if a.min_real_time_factor and factor < a.min_real_time_factor:
+                print(f"too slow: at least {a.min_real_time_factor:g} times real time is required (ADR-0025)", file=sys.stderr)
+                return 1
             return 1 if result["failed_steps"] else 0
         elif a.command == "perf":
             steps = a.steps or WORKLOADS[a.workload]["steps"]
