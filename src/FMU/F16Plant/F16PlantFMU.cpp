@@ -12,7 +12,8 @@
 //
 // Model identity : F16Plant
 // FMI standard   : FMI 2.0 (Co-Simulation)
-// Integrator     : Radau IIA RKMK (3-stage implicit, Lie-group preserving)
+// Integrator     : DOP853 RKMK (explicit, order 8, Lie-group preserving), or
+//                  Radau IIA RKMK (implicit, order 5) with solver.implicit = 1
 //
 // The FMU owns a SixDoFStepper<F16VF> directly (bypassing ISimulator) so that
 // the integration state (m_state : RigidBody::StateD) and the FMU POD state
@@ -31,6 +32,7 @@
 //    solver.abs_tol   Newton absolute residual tolerance [-]      def 1e-12
 //    solver.rel_tol   Newton relative residual tolerance [-]      def 1e-10
 //    solver.max_step_s Max internal integrator step      [s]      def 0.0 (= comm. step)
+//    solver.implicit  0 = DOP853, 1 = Radau IIA           [-]      def 0
 //    solver.jacobian_single_sweep  Newton Jacobian in one AD sweep  [-]  def 1 (0 = one sweep per unknown)
 //    wind.north_mps   Steady wind, NED north             [m/s]    def   0.0
 //    wind.east_mps    Steady wind, NED east              [m/s]    def   0.0
@@ -124,7 +126,7 @@
 //                               seed state_ and populate output cache
 //  fmi2DoStep(t, dt)        → do_step(dt):
 //                               push ctrl.* into VectorField policies
-//                               call m_stepper->step(currentTime(), m_state, dt)
+//                               call advance(currentTime(), dt)
 //                               sync m_state → state_, update output cache
 //  fmi2GetFMUstate /
 //  fmi2SetFMUstate          → save/restore F16PlantState (POD struct)
@@ -142,6 +144,8 @@
 #include <memory>
 #include <numbers>
 #include <optional>
+#include <utility>
+#include <variant>
 #include <stdexcept>
 #include <string>
 
@@ -155,7 +159,11 @@
 #include <Aetherion/FlightDynamics/Observation/BodySpecificForce.h>
 
 // Initial state construction
+#include <Aetherion/ODE/RKMK/Concepts.h>
+#include <Aetherion/ODE/RKMK/Integrators/ExplicitDop853_RKMK_ProductSE3.h>
 #include <Aetherion/RigidBody/InertialParameters.h>
+#include <Aetherion/RigidBody/KinematicsXiField.h>
+#include <Aetherion/RigidBody/SixDofStepper.h>
 #include <Aetherion/RigidBody/BuildInitialState.h>
 #include <Aetherion/RigidBody/Config.h>
 #include <Aetherion/RigidBody/StateLayout.h>
@@ -191,8 +199,10 @@ namespace AE_EX = Aetherion::Examples::F16SteadyFlight;
 namespace AE_ENV = Aetherion::Environment;
 
 // ── Type aliases ──────────────────────────────────────────────────────────────
-using F16VF = AE_EX::F16VF;           // VectorField<J2Gravity, F16Aero, F16Prop, ConstMass>
-using F16Stepper = AE_EX::F16Stepper; // SixDoFStepper<F16VF>
+using F16VF = AE_EX::F16VF;            // VectorField<J2Gravity, F16Aero, F16Prop, ConstMass>
+using F16Implicit = AE_EX::F16Stepper; // Radau IIA
+using F16Explicit = Aetherion::RigidBody::SixDoFStepper<F16VF, 7,
+    Aetherion::ODE::RKMK::Integrators::ExplicitDop853_RKMK_ProductSE3<Aetherion::RigidBody::KinematicsXiField, F16VF, 7>>;
 
 // ── Module-level constants ────────────────────────────────────────────────────
 namespace {
@@ -222,6 +232,7 @@ namespace {
     // bit (measured; see detail::tape_jacobian in ODE/RKMK/Core/Newton.h), the
     // first at about an eighth of the cost.
     constexpr double kDefault_jacobian_single_sweep = 1.0;
+    constexpr double kDefault_implicit = 0.0; // the flight is not stiff, and DOP853 takes a fraction of the time (ADR-0025)
 
     // Environment defaults: calm air on a standard day.
     constexpr double kDefault_wind_mps = 0.0;
@@ -423,18 +434,21 @@ public:
 
         // 6. Construct the stepper with a VectorField initialised at trim values
         const double xcg_m = p_xcg_from_ac_ft_ * kFt_m;
-        m_stepper.emplace(
-            F16VF(m_ip,
-                AE_FD::J2GravityPolicy{},
-                AE_FD::F16AeroPolicy(m_aeroModel, trim.el_deg, 0.0, 0.0, xcg_m),
-                AE_FD::F16PropPolicy(m_propModel, trim.pwr_pct)),
-            newton_opts);
+        F16VF forces(m_ip,
+            AE_FD::J2GravityPolicy{},
+            AE_FD::F16AeroPolicy(m_aeroModel, trim.el_deg, 0.0, 0.0, xcg_m),
+            AE_FD::F16PropPolicy(m_propModel, trim.pwr_pct));
+        if (p_implicit_ != 0.0)
+            m_stepper.emplace<F16Implicit>(std::move(forces), newton_opts);
+        else
+            m_stepper.emplace<F16Explicit>(std::move(forces));
+        m_poorStepTold = false;
 
         // 6b. Environment on the aero policy: steady wind (NED at the start
         //     point, converted to ECEF once), atmosphere offsets, and the Dryden
         //     filter bank if any gust intensity is non-zero.
         {
-            auto& vf = m_stepper->vectorField();
+            auto& vf = field();
             vf.aero.setWindECEF(windECEF());
             vf.aero.setAtmosphereOffsets(atmosphereOffsets());
             vf.aero.setGust(AE_ENV::GustState{});
@@ -470,7 +484,7 @@ public:
     // The FMI master has already written any updated ctrl.* inputs before this call.
     bool do_step(double dt) override
     {
-        if (!m_stepper.has_value())
+        if (!hasStepper())
             return false;
 
         AETHERION_ZONE("communication step");
@@ -487,7 +501,7 @@ public:
             const double step = std::min(remaining, h);
 
             // Push the latest control inputs into the VectorField policies
-            auto& vf = m_stepper->vectorField();
+            auto& vf = field();
             vf.aero.setControls(state_.el_deg, state_.ail_deg, state_.rdr_deg);
             vf.thrust.pwr_pct = state_.pwr_pct;
 
@@ -510,12 +524,10 @@ public:
                 vf.thrust.setGust(gust);
             }
 
-            const auto res = m_stepper->step(t_local, m_state, step);
-            if (!res.converged) {
-                debugLog(fmiWarning, "F16PlantFMU: Radau IIA Newton did not converge.");
+            if (!advance(t_local, step)) {
+                debugLog(fmiWarning, "F16PlantFMU: the integrator did not converge.");
                 return false;
             }
-            m_state = F16Stepper::unpack(res);
             t_local += step;
             remaining -= step;
         }
@@ -531,19 +543,47 @@ public:
         return true;
     }
 
+    // ── integrator ────────────────────────────────────────────────────────────
+    [[nodiscard]] bool hasStepper() const { return !std::holds_alternative<std::monostate>(m_stepper); }
+
+    /// The force model of whichever stepper there is.
+    [[nodiscard]] F16VF& field()
+    {
+        if (auto* s = std::get_if<F16Explicit>(&m_stepper)) return s->vectorField();
+        return std::get<F16Implicit>(m_stepper).vectorField();
+    }
+
+    /// One step of @ref m_state. False, and no change, if the new state may not be used.
+    bool advance(double t, double h)
+    {
+        const auto take = [&](const auto& stepper) {
+            const auto res = stepper.step(t, m_state, h);
+            if (!res.converged) return false;
+            if (Aetherion::ODE::RKMK::ErrorOverLimit(res) > 1.0 && !m_poorStepTold) {
+                m_poorStepTold = true;
+                debugLog(fmiWarning, "F16PlantFMU: the estimated error of a step is above its limit; set solver.max_step_s "
+                                     "to a shorter step. Further ones are not reported.");
+            }
+            m_state = stepper.unpack(res);
+            return true;
+        };
+        if (const auto* s = std::get_if<F16Explicit>(&m_stepper)) return take(*s);
+        return take(std::get<F16Implicit>(m_stepper));
+    }
+
     // ── setFmuState ───────────────────────────────────────────────────────────
     // Overridden to keep m_state (Eigen) consistent with the restored state_ (POD).
     void setFmuState(void* fmuState) override
     {
         fmu_base::setFmuState(fmuState); // copies saved F16PlantState → state_
-        if (m_stepper.has_value())
+        if (hasStepper())
             unpackState(); // re-derives m_state from state_
     }
 
     // ── reset ─────────────────────────────────────────────────────────────────
     void reset() override
     {
-        m_stepper.reset();
+        m_stepper.emplace<std::monostate>();
         m_aeroModel.reset();
         m_propModel.reset();
         m_ip = {};
@@ -564,6 +604,7 @@ public:
         p_newton_rel_tol_ = kDefault_newton_rel_tol;
         p_max_step_s_ = kDefault_max_step_s;
         p_jacobian_single_sweep_ = kDefault_jacobian_single_sweep;
+        p_implicit_ = kDefault_implicit;
 
         p_wind_north_mps_ = kDefault_wind_mps;
         p_wind_east_mps_ = kDefault_wind_mps;
@@ -634,13 +675,13 @@ private:
             .setCausality(causality_t::PARAMETER)
             .setVariability(variability_t::FIXED)
             .setInitial(initial_t::EXACT)
-            .setDescription("Radau IIA Newton absolute residual tolerance [-]");
+            .setDescription("Radau IIA Newton absolute residual tolerance [-] (only with solver.implicit = 1)");
 
         register_real("solver.rel_tol", &p_newton_rel_tol_)
             .setCausality(causality_t::PARAMETER)
             .setVariability(variability_t::FIXED)
             .setInitial(initial_t::EXACT)
-            .setDescription("Radau IIA Newton relative residual tolerance [-]");
+            .setDescription("Radau IIA Newton relative residual tolerance [-] (only with solver.implicit = 1)");
 
         register_real("solver.max_step_s", &p_max_step_s_)
             .setCausality(causality_t::PARAMETER)
@@ -652,7 +693,13 @@ private:
             .setCausality(causality_t::PARAMETER)
             .setVariability(variability_t::FIXED)
             .setInitial(initial_t::EXACT)
-            .setDescription("How the Newton Jacobian is taken from the AD tape [-]: 1 (default) = one first-order sweep carrying all directions; 0 = one sweep per unknown (CppAD dense driver, as up to 0.19.0). Same matrix and same trajectory, about an eighth of the cost.");
+            .setDescription("Only with solver.implicit = 1. How the Newton Jacobian is taken from the AD tape [-]: 1 (default) = one first-order sweep carrying all directions; 0 = one sweep per unknown (CppAD dense driver, as up to 0.19.0). Same matrix and same trajectory, about an eighth of the cost.");
+
+        register_real("solver.implicit", &p_implicit_)
+            .setCausality(causality_t::PARAMETER)
+            .setVariability(variability_t::FIXED)
+            .setInitial(initial_t::EXACT)
+            .setDescription("Integrator [-]: 0 (default) = explicit DOP853, order 8; any other value = implicit Radau IIA, order 5, the only one up to 0.24.1");
 
         // ── Environment ──────────────────────────────────────────────────────
         register_real("wind.north_mps", &p_wind_north_mps_)
@@ -1055,7 +1102,7 @@ private:
         state_.mass_kg = m_state.m;
         state_.turb_x = m_turb.has_value() ? m_turb->states() : std::array<double, 8>{};
         state_.turb_noise = m_turb.has_value() ? m_turb->noiseState() : AE_ENV::DrydenTurbulence::NoiseState{};
-        state_.held_gust = m_stepper.has_value() ? m_stepper->vectorField().aero.gust() : AE_ENV::GustState{};
+        state_.held_gust = hasStepper() ? field().aero.gust() : AE_ENV::GustState{};
     }
 
     // ── unpackState ───────────────────────────────────────────────────────────
@@ -1082,8 +1129,8 @@ private:
 
         // Re-sync control surface state and the held gust into VF (also
         // restored from POD).
-        if (!m_stepper.has_value()) return;
-        auto& vf = m_stepper->vectorField();
+        if (!hasStepper()) return;
+        auto& vf = field();
         vf.aero.setControls(state_.el_deg, state_.ail_deg, state_.rdr_deg);
         vf.thrust.pwr_pct = state_.pwr_pct;
         vf.aero.setGust(state_.held_gust);
@@ -1100,14 +1147,14 @@ private:
     //           because fmu_base only advances time_ after do_step returns.
     void populateOutputCache(double t)
     {
-        if (!m_stepper.has_value()) return;
+        if (!hasStepper()) return;
 
         // t is absolute FMI time and theta0 already holds the rotation up to
         // t0: adding omega t counted the start time twice, and a run started at
         // t0 = 100 s reported its initial longitude 0.42 deg west of the
         // configured one (second pre-DOI audit, finding N07).
         const double theta_GST = m_theta0 + (kOmegaEarth_rad_s * (t - m_t0));
-        const auto& vf = m_stepper->vectorField();
+        const auto& vf = field();
 
         // MakeSnapshot1 (two-policy overload) fills kinematics, atmosphere, and
         // aero forces/moments.  aero_bodyMoment_Nm_M is reported about the AC
@@ -1250,6 +1297,7 @@ private:
     double p_newton_rel_tol_{ kDefault_newton_rel_tol };
     double p_max_step_s_{ kDefault_max_step_s };
     double p_jacobian_single_sweep_{ kDefault_jacobian_single_sweep };
+    double p_implicit_{ kDefault_implicit };
 
     double p_wind_north_mps_{ kDefault_wind_mps };
     double p_wind_east_mps_{ kDefault_wind_mps };
@@ -1279,7 +1327,8 @@ private:
     double m_theta0{ 0.0 }; // Earth Rotation Angle at m_t0 [rad]
 
     // Stepper is empty until exit_initialisation_mode; cleared on reset.
-    std::optional<F16Stepper> m_stepper;
+    std::variant<std::monostate, F16Explicit, F16Implicit> m_stepper;
+    bool m_poorStepTold = false; ///< One warning for each run (ADR-0024).
 
     // Authoritative Eigen integration state — the stepper is stateless and takes
     // this by const-ref.  Managed separately from state_ so the two can be
@@ -1300,7 +1349,7 @@ model_info fmu4cpp::get_model_info()
     // shipped modelDescription.xml rather than trusting the build tree it was found in.
     info.version = AETHERION_VERSION;
     info.description = "Aetherion F-16 6-DoF plant "
-                       "(Radau IIA RKMK on SE(3), DAVE-ML aero/prop, J2 gravity)";
+                       "(DOP853 or Radau IIA on SE(3), DAVE-ML aero/prop, J2 gravity)";
     info.canGetAndSetFMUstate = true;
     info.canSerializeFMUstate = true;
     return info;

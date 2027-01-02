@@ -42,8 +42,9 @@ Build options
      - Runs the kernels: 0.2 s warm-up, 10 repetitions of at least 0.2 s in random
        order. ``--filter`` selects, ``--quick`` runs each once as a smoke test.
    * - ``steps``
-     - Times every ``fmi2DoStep`` of F16Plant. ``--workload``, ``--steps``,
-       ``--pause``.
+     - Times every ``fmi2DoStep`` of a plant FMU. ``--workload``, ``--steps``,
+       ``--pause``. ``--min-real-time-factor`` sets how many times faster than real time
+       the median step must be.
    * - ``perf``
      - The same steps under ``perf stat``: user-mode cycles, instructions, branches
        and branch misses of the step loop alone.
@@ -53,7 +54,7 @@ Build options
      - Runs two builds in turn, after one discarded run of each. ``--rounds``
        (default 5).
 
-Exit status: 0; 1 if a step failed; 2 if a run or a comparison was refused.
+Exit status: 0; 1 if a step failed or the median step is slower than ``--min-real-time-factor``; 2 if a run or a comparison was refused.
 
 Workloads
 ---------
@@ -80,6 +81,9 @@ F16Plant's default start, NASA case 11: trimmed level flight at 10 013 ft and
    * - ``case11-w20-8-4ms``
      - 50 000 × 4 ms
      - Dryden, W20 = 8 m/s, seed 1
+   * - ``rocket-10ms``
+     - 20 000 × 10 ms
+     - ``TwoStageRocket`` with its defaults, from the launch pad; calm
 
 Kernels
 -------

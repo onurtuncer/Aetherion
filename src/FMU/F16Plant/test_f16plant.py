@@ -35,6 +35,10 @@ Tests
    instantiated FMU as exactly that value.  The description used to print
    six significant digits (lat0_deg 36.01917 -> "36.0192").
 
+6. Both integrators
+   DOP853 (default) and Radau IIA (solver.implicit = 1) must fly the same
+   turbulent flight, and must not be the same numbers (ADR-0025).
+
 Usage
 ─────
   pip install fmpy numpy
@@ -459,6 +463,31 @@ def test_description_start_values(fmu_path: pathlib.Path):
 # ─────────────────────────────────────────────────────────────────────────────
 # Entry point
 # ─────────────────────────────────────────────────────────────────────────────
+def test_integrators(fmu_path: pathlib.Path, dt: float, n: int = 250):
+    print(f"\n{'─'*60}")
+    print(f"Test 6: DOP853 against Radau IIA in turbulence  dt={dt} s  {n} steps")
+    print(f"{'─'*60}")
+
+    names = ["out.alt_m", "out.vt_m_s", "out.roll_rad", "out.pitch_rad", "out.yaw_rad"]
+    unzipdir = tempfile.mkdtemp(prefix="f16plant_integrators_")
+    try:
+        extract(str(fmu_path), unzipdir)
+        runs = []
+        for implicit in (0.0, 1.0):
+            slave, vrs, _ = _boot(fmu_path, unzipdir, params={**_TURB, "solver.implicit": implicit})
+            runs.append(_run(slave, vrs, names, 0.0, dt, n)[0])
+            slave.terminate()
+            slave.freeInstance()
+        d = np.abs(runs[0] - runs[1]).max(axis=0)
+        for name, value in zip(names, d):
+            print(f"  {name:14s} max |diff| {value:.2e}")
+        ok = bool(0.0 < d.max() and d.max() < 1.0e-6)
+        print(f"\n  {'PASS' if ok else 'FAIL'}")
+        return ok
+    finally:
+        shutil.rmtree(unzipdir, ignore_errors=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description="F16Plant FMU smoke tests via FMPy")
     parser.add_argument(
@@ -514,6 +543,7 @@ def main():
     results.append(test_turbulent_restore(fmu_path, dt=args.dt))
     results.append(test_nonzero_start(fmu_path, dt=args.dt))
     results.append(test_description_start_values(fmu_path))
+    results.append(test_integrators(fmu_path, dt=args.dt))
 
     print(f"\n{'═'*60}")
     passed = sum(results)

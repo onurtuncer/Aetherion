@@ -611,7 +611,8 @@ the step cost for this machine.
 **Hemerion's sensors.** With its IMU, barometer, GNSS and magnetometer FMUs and its
 drivers in the loop, and an ideal airspeed sensor, 5 of 5 seeds at 1e-3 stay within
 the limits; the worst are 11.0 m, 8.6 m/s and 4.7 deg, about as on ideal sensors.
-The run is 1.4 times faster than real time with one flight at a time. For this the
+The run is 1.4 times faster than real time with one flight at a time (7.9 times since
+:ref:`adr-0025`). For this the
 profile gained inputs in other units, inputs set once, sensor FMUs slower than the
 run, and the magnetic field as a source. The launcher is in Hemerion
 (``examples/f16_px4/fly_bridge.py``).

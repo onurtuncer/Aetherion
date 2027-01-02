@@ -426,6 +426,7 @@ untouched. ctest in `out/build/windows-release`: 760/760.
 - [x] F16Plant on Linux (two-core VM, GCC 13): p99 2.15 ms per 10 ms step in
       turbulence.
 - [ ] A `perf stat` report on a computer that offers hardware counters.
+- [x] F16Plant and TwoStageRocket 100 times faster than real time, held by CI (ADR-0025).
 - [ ] A fixed machine for regression thresholds.
 - [x] `linearize()` (ADR-0011) in the kernels.
 

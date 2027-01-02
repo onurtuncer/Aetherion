@@ -12,8 +12,8 @@ Shipped FMUs and Their Ports
 ============================
 
 Aetherion ships three FMI 2.0 **Co-Simulation** FMUs.  Each is a self-contained
-archive carrying its own integrator (explicit DOP853 in ``TwoStageRocket``, implicit
-Radau IIA in the other two), its DAVE-ML data files under
+archive carrying its own integrator (explicit DOP853; ``F16Plant`` can also
+use the implicit Radau IIA), its DAVE-ML data files under
 ``resources/``, and a ``modelDescription.xml`` naming every port below.
 
 .. contents:: Units
@@ -157,10 +157,10 @@ changed between steps.
 **Communication step.** Each FMU integrates internally with the master's
 communication step unless ``solver.max_step_s`` is set, in which case the step is
 subdivided.  For ``F16Plant`` at the scenario-11 trim point, communication steps
-from 0.01 s to 0.5 s give trajectories identical to plotting precision; at 1 s
-the Radau step visibly degrades, and derived quantities such as ``out.specificForce_*``
+from 0.01 s to 0.5 s give trajectories identical to plotting precision with Radau IIA; at 1 s
+its step visibly degrades, and derived quantities such as ``out.specificForce_*``
 degrade with it.  If outputs are only needed at a coarse rate, set
-``solver.max_step_s`` rather than slowing the master.  ``TwoStageRocket`` logs one warning
+``solver.max_step_s`` rather than slowing the master.  ``F16Plant`` and ``TwoStageRocket`` log one warning
 if the estimated error of a step is above its limit (:doc:`howto/choose_integrator`).
 
 .. _fmu_specific_force:
@@ -277,11 +277,11 @@ Parameters
    * - ``solver.abs_tol``
      - –
      - 1e-12
-     - Radau IIA Newton absolute residual tolerance.
+     - Radau IIA Newton absolute residual tolerance. Only with ``solver.implicit`` = 1.
    * - ``solver.rel_tol``
      - –
      - 1e-10
-     - Radau IIA Newton relative residual tolerance.
+     - Radau IIA Newton relative residual tolerance. Only with ``solver.implicit`` = 1.
    * - ``solver.max_step_s``
      - s
      - 0
@@ -289,12 +289,18 @@ Parameters
    * - ``solver.jacobian_single_sweep``
      - –
      - 1
-     - How the Newton Jacobian is taken from the AD tape of the stage
+     - Only with ``solver.implicit`` = 1. How the Newton Jacobian is taken from the AD tape of the stage
        residual: 1 carries all 39 directions through one first-order sweep,
        0 makes one sweep per unknown (CppAD's dense driver, the only way up
        to 0.19.0).  The two give the same matrix and the same trajectory bit
        for bit on the build they were compared on; see
        :ref:`fmu_f16plant_step_cost`.
+   * - ``solver.implicit``
+     - –
+     - 0
+     - Integrator: 0 is the explicit DOP853 of order 8, any other value the
+       implicit Radau IIA of order 5, the only one up to 0.24.1.  In the NASA
+       cases the two agree to 0.03 mm (:ref:`adr-0025`).
    * - ``wind.north_mps``
      - m/s
      - 0
@@ -530,7 +536,12 @@ Outputs
 Cost of a step
 ~~~~~~~~~~~~~~
 
-A step solves the 39 stage equations of Radau IIA by Newton's method, the
+The median step takes 0.026 ms of computing in turbulence, about 370 times
+faster than real time at a 0.01 s step.  CI fails below 100 times
+(:ref:`adr-0025`).  A DOP853 step evaluates the forces twelve times and needs
+no derivatives.
+
+With ``solver.implicit`` = 1 a step takes 20 to 30 times longer.  It solves the 39 stage equations of Radau IIA by Newton's method, the
 Jacobian coming from a CppAD tape of the stage residual (J2 gravity, the
 atmosphere and the DAVE-ML aero and engine tables, three times over).  Up to
 0.19.0 nearly all of a step went into Jacobians: the residual was recorded on
