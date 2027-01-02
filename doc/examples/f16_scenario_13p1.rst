@@ -61,9 +61,11 @@ Initial and command conditions
 Numerical step-size requirement
 -------------------------------
 
-The closed-loop LQR plant is **stiff** — the high gains create fast
-eigenvalues that exceed the Radau IIA stability boundary at dt = 0.1 s.
-A convergence study confirms:
+The controller is evaluated once per step and its commands are held during the step.
+At dt = 0.1 s that delay is too long for the gains of the LQR, and the aircraft
+oscillates, with DOP853 and with the implicit Radau IIA alike.  The equations of
+motion are not stiff.  DOP853 reports 128 poor steps at 0.1 s, 21 at 0.05 s and none
+from 0.02 s down:
 
 .. list-table::
    :header-rows: 1
@@ -75,24 +77,24 @@ A convergence study confirms:
      - pitch [°]
      - roll [°]
    * - 0.10
-     - 10 085.7
-     - −27.3 ❌
-     - 3.77
-     - −4.08
+     - 10 103.6
+     - −9.4 ❌
+     - 3.81
+     - −20.41
    * - 0.05
-     - 10 109.1
-     - −3.9
-     - 2.83
-     - −2.16
+     - 10 108.7
+     - −4.3
+     - 2.85
+     - −1.29
    * - **0.02**
-     - **10 113.1**
-     - **+0.1** ✓
-     - **2.65**
+     - **10 112.9**
+     - **−0.1** ✓
+     - **2.66**
      - **−0.10**
    * - 0.01
-     - 10 113.1
-     - +0.1 ✓
-     - 2.65
+     - 10 112.9
+     - −0.1 ✓
+     - 2.66
      - −0.10
 
 Use ``--timeStep 0.02`` (or smaller) for accurate closed-loop results.

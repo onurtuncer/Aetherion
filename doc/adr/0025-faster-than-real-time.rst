@@ -25,6 +25,8 @@ Decision
 **The F-16 plant flies with DOP853.** ``solver.implicit = 1`` brings Radau back. The three other ``solver`` parameters
 that concern Newton's method stay, and act only then. A step above the error limits of :ref:`adr-0024` is logged once.
 
+**So do the F-16 example programs**, by ``F16ExplicitIntegrator``.
+
 **No -ffloat-store.** The ``gcc-release`` preset had this flag. It writes every intermediate number to memory. That
 matters on the old x87 unit of 32-bit processors; x86-64 and ARM64 compute in double precision anyway.
 
@@ -123,6 +125,7 @@ That is 32 times less on average, and about 370 times faster than real time at t
 The flights pass the same checks. The plant is no longer the limit: its 50 000 steps take about 1.5 s. Hemerion's sensors add 9 s.
 Their drivers and models talk through shared memory, and both sides wait for each other by yielding the processor. Most of the rest is PX4,
 which spends 14 of its 20 s of processor time in the operating system.
+Hemerion's ADR-0002 has since removed most of that waiting: about 10 times real time.
 
 Alternatives
 ------------
@@ -138,5 +141,6 @@ Consequences
 * A new parameter ``solver.implicit`` on ``F16Plant``. Value references behind it move by one; names do not change.
 * Recorded runs of ``F16Plant`` differ from earlier ones in the last digits. A comparison bit for bit needs
   ``solver.implicit = 1``.
-* The example programs keep Radau, and so do their published tables.
+* The F-16 example programs fly with DOP853 too, 10 to 30 times faster. No digit of their published tables changes. The
+  default of ``ISimulator`` stays Radau, which the other examples use.
 * A plant that turns out stiff, with fast actuators for example, can return to Radau by its parameter.
