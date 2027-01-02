@@ -127,7 +127,7 @@ predate the spatial-inertia fix `3600b66` of 2026-10-15):
 Two things to know when reading these. Sims 04 and 05 are effectively the same
 implementation (6.6 m apart over 200 s); sim 06 is the only independent second
 reference, so the "spread" is really a two-way disagreement, and Aetherion ends
-between the two (247.7 km against 251.4 and 234.5 km; 18.95° against 22.26° and
+between the two (247.6 km against 251.4 and 234.5 km; 18.91° against 22.26° and
 12.16°). Down-range is still outside the sim-06 envelope (10.7 km vs 7.36 km),
 and against sims 04/05 it is 17.3 km. The remaining difference is the S2-burn
 rotational treatment (the NASA runs let the pitch rate grow as the stage
@@ -405,7 +405,8 @@ untouched. ctest in `out/build/windows-release`: 760/760.
 - [x] Compared with NASA's JEOD: 0.8 %, or 0.08 % with its count of the days.
 - [x] NASA cases 5, 6, 9 and FULL.
 - [x] Solar radiation pressure (ADR-0021).
-- [x] Joined to the lower atmosphere for launch and reentry (ADR-0022).
+- [x] Joined to the lower atmosphere for launch and reentry (ADR-0022); the two-stage rocket flies in it.
+- [ ] Rocket example and FMU with the explicit integrator: the same flight in 1/47 of the time.
 - [x] Solar panels with their own attitude, in the air and in the light (ADR-0023).
 - [ ] Light reflected by the Earth.
 

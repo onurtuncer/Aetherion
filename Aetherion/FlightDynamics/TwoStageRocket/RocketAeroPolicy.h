@@ -41,8 +41,10 @@
 #include <Aetherion/FlightDynamics/Policies/PolicyConcepts.h>
 #include <Aetherion/FlightDynamics/Policies/AirRelative.h>
 #include <Aetherion/Environment/Atmosphere.h>
+#include <Aetherion/Environment/GroundToSpaceAtmosphere.h>
 #include <Aetherion/Environment/WGS84.h>
 #include <Aetherion/Environment/detail/MathWrappers.h>
+#include <Aetherion/ODE/RKMK/Core/TapeParameters.h>
 #include <Aetherion/Spatial/Wrench.h>
 #include <Aetherion/Math/Lie/SE3.h>
 
@@ -50,6 +52,7 @@
 #include <array>
 #include <memory>
 #include <numbers>
+#include <utility>
 #include <unordered_map>
 #include <string>
 
@@ -61,8 +64,8 @@ namespace Aetherion::Examples::TwoStageRocket {
     /// alpha/beta angles and applies the wind-to-body rotation to yield body-frame
     /// forces and moments about the MRC.
     ///
-    /// All quantities in SI (N, N·m). Dynamic pressure uses US 1976 density at
-    /// geocentric altitude.
+    /// All quantities in SI (N, N·m). The density is that of the atmosphere given to
+    /// setSpaceAtmosphere(), or US 1976 at geocentric altitude without one.
     class RocketAeroPolicy
     {
     public:
@@ -94,6 +97,16 @@ namespace Aetherion::Examples::TwoStageRocket {
         void setAtmosphereOffsets(const Environment::AtmosphereOffsets& o) noexcept { m_atm = o; }
         [[nodiscard]] const Environment::AtmosphereOffsets& atmosphereOffsets() const noexcept { return m_atm; }
 
+        /// @brief Air from the ground to space (ADR-0022), for a flight that leaves the US 1976 atmosphere.
+        /// @param air        nullptr for US1976Atmosphere, which decays at constant temperature above 84.852 km.
+        /// @param angle0_rad Earth rotation angle at t = 0. The thermosphere has its own epoch at t = 0.
+        void setSpaceAtmosphere(std::shared_ptr<const Environment::GroundToSpaceAtmosphere> air, double angle0_rad) noexcept
+        {
+            m_space = std::move(air);
+            m_angle0_rad = angle0_rad;
+        }
+        [[nodiscard]] const std::shared_ptr<const Environment::GroundToSpaceAtmosphere>& spaceAtmosphere() const noexcept { return m_space; }
+
         // ── AeroPolicy interface ──────────────────────────────────────────────────
 
         template <class S>
@@ -114,7 +127,6 @@ namespace Aetherion::Examples::TwoStageRocket {
             // ── Atmosphere-relative velocity in body frame ────────────────────────
             // Earth-surface velocity and the steady wind, through the shared helper
             // (FlightDynamics/Policies/AirRelative.h); no gust on the rocket.
-            (void)kOmegaE;
             const Environment::GustState noGust{};
             const Eigen::Matrix<S, 3, 1> v_rel =
                 FlightDynamics::AirRelativeVelocity_B(g, nu_B, t, m_windECEF, noGust);
@@ -137,14 +149,23 @@ namespace Aetherion::Examples::TwoStageRocket {
             constexpr double b = a * (1.0 - Environment::WGS84::kFlattening);
             constexpr double a2 = a * a;
             constexpr double b2 = b * b;
-            const S r = SquareRoot(g.p.squaredNorm() + S(1.0e-30));
-            const S sin_gc = g.p(2) / r;              // sin(geocentric lat)
-            const S cos2_gc = S(1) - sin_gc * sin_gc; // cos²(geocentric lat)
-                                                      // Ellipsoid surface radius: r_s = a·b / sqrt(b²cos²φ + a²sin²φ)
-            const S r_surf = SquareRoot(S(a2 * b2) /
-                                        (S(b2) * cos2_gc + S(a2) * sin_gc * sin_gc + S(1.0e-30)));
-            const S alt = r - r_surf;
-            const S rho = Environment::US1976Atmosphere(alt, m_atm).rho;
+            const auto us1976Density = [&]() -> S {
+                const S r = SquareRoot(g.p.squaredNorm() + S(1.0e-30));
+                const S sin_gc = g.p(2) / r;              // sin(geocentric lat)
+                const S cos2_gc = S(1) - sin_gc * sin_gc; // cos²(geocentric lat)
+                                                          // Ellipsoid surface radius: r_s = a·b / sqrt(b²cos²φ + a²sin²φ)
+                const S r_surf = SquareRoot(S(a2 * b2) /
+                                            (S(b2) * cos2_gc + S(a2) * sin_gc * sin_gc + S(1.0e-30)));
+                const S alt = r - r_surf;
+                return Environment::US1976Atmosphere(alt, m_atm).rho;
+            };
+            const auto joinedDensity = [&]() -> S {
+                const S angle = m_angle0_rad + (kOmegaE * t);
+                const S c = Cosine(angle), s = Sine(angle);
+                const Environment::Vec3<S> ecef{ (c * g.p(0)) + (s * g.p(1)), (c * g.p(1)) - (s * g.p(0)), g.p(2) };
+                return m_space->evaluate(ecef, t, m_atm).density_kg_m3;
+            };
+            const S rho = m_space ? joinedDensity() : us1976Density();
             const S qbar = S(0.5) * rho * vt * vt;
             const S qS = qbar * S(kSref_m2);
 
@@ -186,6 +207,21 @@ namespace Aetherion::Examples::TwoStageRocket {
             return wrench;
         }
 
+        /// @brief Tape parameters (ODE/RKMK/Core/TapeParameters.h): none.
+        template <class Visitor>
+        void forEachTapeParameter(const Visitor& /*visit*/) const noexcept
+        {}
+
+        /// @brief True when @p other has the same tables, wind and air. The tape then lasts as long as the mass does,
+        ///        which is the whole coast.
+        [[nodiscard]] bool tapeConstantsIdentical(const RocketAeroPolicy& other) const noexcept
+        {
+            using ODE::RKMK::Core::BitIdentical;
+            return m_model == other.m_model && m_space == other.m_space && BitIdentical(m_angle0_rad, other.m_angle0_rad) &&
+                   BitIdentical(m_windECEF, other.m_windECEF) && BitIdentical(m_atm.deltaT_K, other.m_atm.deltaT_K) &&
+                   BitIdentical(m_atm.deltaP_sl_Pa, other.m_atm.deltaP_sl_Pa);
+        }
+
     private:
         using Port = Serialization::DAVEMLPort;
         static constexpr std::array kInputs{ Port{ "alpha", "deg" }, Port{ "beta", "deg" } };
@@ -199,8 +235,11 @@ namespace Aetherion::Examples::TwoStageRocket {
         Serialization::DAVEMLBinding m_binding;
         Eigen::Vector3d m_windECEF{ Eigen::Vector3d::Zero() }; ///< Steady wind, ECEF [m/s]
         Environment::AtmosphereOffsets m_atm{};                ///< ISA + dT, dP_sl
+        std::shared_ptr<const Environment::GroundToSpaceAtmosphere> m_space;
+        double m_angle0_rad{ 0.0 };
     };
 
     static_assert(FlightDynamics::AeroPolicy<RocketAeroPolicy>);
+    static_assert(ODE::RKMK::Core::TapeParameterised<RocketAeroPolicy>);
 
 } // namespace Aetherion::Examples::TwoStageRocket

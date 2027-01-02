@@ -62,11 +62,14 @@
 #include <Aetherion/FlightDynamics/Observation/MakeSnapshot2.h>
 #include <Aetherion/FlightDynamics/Observation/BodySpecificForce.h>
 #include <Aetherion/Serialization/DAVEML/DAVEMLModel.h>
+#include <Aetherion/Environment/GroundToSpaceAtmosphere.h>
 #include <Aetherion/Environment/WGS84.h>
 #include <Aetherion/ODE/RKMK/Concepts.h>
 
 #include <algorithm>
+#include <chrono>
 #include <memory>
+#include <utility>
 
 namespace Aetherion::Examples::TwoStageRocket {
 
@@ -108,6 +111,25 @@ namespace Aetherion::Examples::TwoStageRocket {
             double residual_norm = 0.0;
         };
 
+        // ── Atmosphere ────────────────────────────────────────────────────────────
+
+        /// @brief The air of a simulator that is not given another: from the ground to space (ADR-0022), at the
+        ///        average solar activity and the epoch of NASA's orbital check cases.
+        ///
+        /// Scenario 17 has no date. Below 90 km, where the air matters, there is none in it.
+        [[nodiscard]] static std::shared_ptr<const Environment::GroundToSpaceAtmosphere> defaultAtmosphere()
+        {
+            using namespace std::chrono;
+            return std::make_shared<const Environment::GroundToSpaceAtmosphere>(Environment::MarshallThermosphere(
+                { .f107 = 128.8, .f107Mean = 128.8, .ap = 15.7 }, sys_days{ year{ 2007 } / 11 / 20 }));
+        }
+
+        /// @brief Another air before stepping; nullptr for US1976Atmosphere alone.
+        void setAtmosphere(std::shared_ptr<const Environment::GroundToSpaceAtmosphere> air) noexcept
+        {
+            aero().setSpaceAtmosphere(std::move(air), m_theta0);
+        }
+
         // ── Construction ──────────────────────────────────────────────────────────
 
         /// @brief Construct the simulator.
@@ -135,6 +157,7 @@ namespace Aetherion::Examples::TwoStageRocket {
             , m_stageModel(std::move(inertiaDml), std::move(propDml))
         {
             m_stageModel.stg2IgnitionTime_s = stg2IgnitionTime_s;
+            setAtmosphere(defaultAtmosphere());
             updateVectorField();
         }
 
@@ -232,9 +255,15 @@ namespace Aetherion::Examples::TwoStageRocket {
             const double mdot_kgs = m_stageModel.propulsion(m_time).mdot_kgs;
 
             auto res = m_stepper.step(m_time, m_state, h);
+            const double residual = [&res] {
+                if constexpr (requires { res.residual_norm; })
+                    return static_cast<double>(res.residual_norm);
+                else
+                    return 0.0; // an explicit integrator solves no equation
+            }();
 
             if (!res.converged)
-                return { false, res.residual_norm };
+                return { false, residual };
 
             m_state = Stepper::unpack(res);
             m_time += h;
@@ -246,7 +275,7 @@ namespace Aetherion::Examples::TwoStageRocket {
                 updateVectorField();
             }
 
-            return { true, res.residual_norm };
+            return { true, residual };
         }
 
         /// Thrust and mdot are those of the current firing phase. The spatial inertia

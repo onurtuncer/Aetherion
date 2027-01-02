@@ -106,6 +106,9 @@ namespace Aetherion::Examples::RocketAscentEkf {
         s0.m = flat[Layout::IDX_M];
 
         TwoStageRocketSimulator<> sim(cfg.inertialParameters, s0, 0.0, inertia, prop, aero, ignition2);
+        // The published results of the study (doc/examples/rocket_ascent_ekf.rst) were flown in this air. That of
+        // ADR-0022 moves the end by 85 m, for truth and filter alike.
+        sim.setAtmosphere(nullptr);
 
         AscentTruth out;
         out.dt = dt;

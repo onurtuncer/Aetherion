@@ -49,9 +49,11 @@ namespace Aetherion::Environment {
         /// standard (tests/Environment/data/us1976_upper.py), cubic between the nodes with equal slopes at
         /// them. It is constant above 120 km and below sea level.
         ///
-        /// @param z  Geometric altitude [km].
+        /// @param z        Geometric altitude [km].
+        /// @param offsets  Another day, as in US1976Atmosphere. Above 86 km the density and the pressure keep
+        ///                 the ratio to the standard day that they have there.
         template <class S>
-        [[nodiscard]] StandardAirState<S> StandardAir(const S& z)
+        [[nodiscard]] StandardAirState<S> StandardAir(const S& z, const AtmosphereOffsets& offsets = {})
         {
             using L = Us1976Layers;
             struct Node
@@ -80,13 +82,14 @@ namespace Aetherion::Environment {
             // To 86 km: layers of constant lapse rate in geopotential altitude.
             const S below = clamp(z, 0.0, 86.0);
             const S H = 6356.766 * below / (6356.766 + below);
-            S T(L::Tb_K[0]), ln(0.0);
+            S T(L::Tb_K[0] + offsets.deltaT_K), ln(0.0);
             for (std::size_t i = 0; i + 1 < L::Hb_km.size(); ++i) {
                 const S dH = clamp(H, L::Hb_km[i], L::Hb_km[i + 1]) - L::Hb_km[i];
+                const double Tb = L::Tb_K[i] + offsets.deltaT_K;
                 if (L::Lb_K_per_km[i] == 0.0) {
-                    ln -= dH * (1e3 * L::g0 / (L::R * L::Tb_K[i]));
+                    ln -= dH * (1e3 * L::g0 / (L::R * Tb));
                 } else {
-                    ln -= Logarithm(S(1.0 + (dH * (L::Lb_K_per_km[i] / L::Tb_K[i])))) * (1e3 * L::g0 / (L::R * L::Lb_K_per_km[i]));
+                    ln -= Logarithm(S(1.0 + (dH * (L::Lb_K_per_km[i] / Tb)))) * (1e3 * L::g0 / (L::R * L::Lb_K_per_km[i]));
                     T += L::Lb_K_per_km[i] * dH;
                 }
             }
@@ -111,7 +114,8 @@ namespace Aetherion::Environment {
             const S v = (clamp(z, 80.0, 86.0) - 80.0) / 6.0;
             T = T - ((186.946 - 186.8673) * v * v * v) + (76.3232 * (1.0 - SquareRoot(S(1.0 - (u * u))))) +
                 (12.0 * (clamp(z, 110.0, 120.0) - 110.0));
-            return { L::p_sl * Exponential(lnRho), T, L::p_sl * Exponential(lnP) };
+            const double ground = L::p_sl + offsets.deltaP_sl_Pa;
+            return { ground * Exponential(lnRho), T, ground * Exponential(lnP) };
         }
 
     } // namespace detail
@@ -139,8 +143,9 @@ namespace Aetherion::Environment {
 
         /// @param ecef  Position in Earth-fixed axes [m]. Below the ellipsoid it is the air at sea level.
         /// @param t     Time since the epoch of the thermosphere [s].
+        /// @param offsets  A day that is not standard, for the lower model. It fades out from 90 to 120 km.
         template <class S>
-        [[nodiscard]] GroundToSpaceState<S> evaluate(const Vec3<S>& ecef, const S& t) const
+        [[nodiscard]] GroundToSpaceState<S> evaluate(const Vec3<S>& ecef, const S& t, const AtmosphereOffsets& offsets = {}) const
         {
             using detail::Cosine, detail::Maximum, detail::Minimum, detail::SquareRoot;
             const auto place = detail::ToGeodeticPlace(ecef);
@@ -151,7 +156,7 @@ namespace Aetherion::Environment {
             // The same numbers sooner. A tape needs both models.
             if constexpr (std::is_same_v<S, double>) {
                 if (z <= kJoinFrom_km) {
-                    const auto low = detail::StandardAir(z);
+                    const auto low = detail::StandardAir(z, offsets);
                     return state(low.density_kg_m3, low.temperature_K, low.pressure_Pa);
                 }
                 if (z >= kJoinTo_km) {
@@ -159,7 +164,7 @@ namespace Aetherion::Environment {
                     return state(high.density_kg_m3, high.temperature_K, high.pressure_Pa);
                 }
             }
-            const auto low = detail::StandardAir(z);
+            const auto low = detail::StandardAir(z, offsets);
             const auto high = m_upper.over(ecef, place, S(Maximum(z, S(kJoinFrom_km))), t);
             const S c = Cosine(S((Minimum(Maximum(z, S(kJoinFrom_km)), S(kJoinTo_km)) - kJoinFrom_km) *
                                  (std::numbers::pi / 2.0 / (kJoinTo_km - kJoinFrom_km))));

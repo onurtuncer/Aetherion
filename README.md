@@ -34,7 +34,7 @@ The name *ΑΙΘΕΡΙΟΝ* (Aetherion) is inspired by the Greek word **Αιθή
 
 ## Two-Stage Rocket to Orbit — NASA Validation
 
-The flagship simulation is a full 6-DOF two-stage rocket gravity-turn ascent from the equator, validated against **NASA TM-2015-218675 Atmospheric Scenario 17**. The trajectory below was produced entirely by Aetherion using Featherstone SVA dynamics, the US1976 atmosphere, WGS84 gravity, and an implicit RADAU-IIA integrator.
+The flagship simulation is a full 6-DOF two-stage rocket gravity-turn ascent from the equator, validated against **NASA TM-2015-218675 Atmospheric Scenario 17**. The trajectory below was produced entirely by Aetherion using Featherstone SVA dynamics, the US1976 atmosphere joined to a thermosphere, WGS84 gravity, and an implicit RADAU-IIA integrator.
 
 <p align="center">
   <img src="doc/_static/atmos17/trajectory_3d.png" width="680" alt="Two-Stage Rocket 3D Trajectory — Aetherion between NASA Sims 04 and 06"/>
